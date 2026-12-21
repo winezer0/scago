@@ -26,7 +26,7 @@
 要求 Go 1.24 或以上。在仓库源码同步后，可通过提交对应的 Go 伪版本或后续版本标签固定依赖；当前不承诺已有 `v0.1.0` 标签。
 
 ```sh
-go get github.com/winezer0/scago@latest
+go get github.com/winezer0/scago@v0.1.0
 ```
 
 ```go
