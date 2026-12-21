@@ -1,0 +1,94 @@
+package inventory
+
+// WithOrigin binds a native or imported inventory to its actual host execution.
+// Producer tool declarations remain untouched. Occurrences are namespaced to avoid
+// collisions between CLI and SDK variants using the same native record IDs.
+func WithOrigin(document Document, origin Origin) Document {
+	document = Normalize(document)
+	document.Origin = origin
+	componentIDs := make(map[string]string)
+	bind := func(components []Component) {
+		for i := range components {
+			component := &components[i]
+			previous := component.ID
+			component.ID = ComponentID(*component, origin)
+			componentIDs[previous] = component.ID
+			component.Evidence = bindReferences(component.Evidence, origin)
+			for j := range component.Declarations {
+				component.Declarations[j].Evidence = bindReferences(component.Declarations[j].Evidence, origin)
+			}
+		}
+	}
+	bind(document.Components)
+	bind(document.ProjectComponents)
+	nodeIDs := make(map[string]string, len(document.Nodes))
+	for i := range document.Nodes {
+		node := &document.Nodes[i]
+		previous := node.ID
+		if next, exists := componentIDs[node.ComponentID]; exists {
+			node.ComponentID = next
+		}
+		node.ID = identity(nodePrefix, origin.Kind, origin.AnalyzerID, node.OriginalRef, node.ComponentID, identityContext(node.Context), node.Project)
+		node.Evidence = bindReferences(node.Evidence, origin)
+		nodeIDs[previous] = node.ID
+	}
+	for i := range document.Relations {
+		relation := &document.Relations[i]
+		if next, ok := nodeIDs[relation.From]; ok {
+			relation.From = next
+		}
+		if next, ok := nodeIDs[relation.To]; ok {
+			relation.To = next
+		}
+		relation.ID = identity(relationPrefix, relation.From, relation.To, relation.Relationship)
+		relation.Evidence = bindReferences(relation.Evidence, origin)
+	}
+	declarationIDs := make(map[string]string)
+	bindDeclarations := func(declarations []Declaration) {
+		for i := range declarations {
+			declaration := &declarations[i]
+			previous := declaration.ID
+			if next, ok := nodeIDs[declaration.NodeID]; ok {
+				declaration.NodeID = next
+			}
+			declaration.Evidence = bindReferences(declaration.Evidence, origin)
+			declaration.ID = identity(declarationPrefix, declaration.NodeID, declaration.Version, declaration.Scope, declaration.DeclaredScope, declaration.EffectiveScope, declaration.Optional, declaration.Conditions, declaration.Exclusions, declaration.Evidence)
+			declarationIDs[previous] = declaration.ID
+		}
+	}
+	for i := range document.Components {
+		bindDeclarations(document.Components[i].Declarations)
+	}
+	for i := range document.ProjectComponents {
+		bindDeclarations(document.ProjectComponents[i].Declarations)
+	}
+	bindDeclarations(document.Declarations)
+	for i := range document.Relations {
+		document.Relations[i].DeclarationIDs = append([]string(nil), document.Relations[i].DeclarationIDs...)
+		for j, id := range document.Relations[i].DeclarationIDs {
+			if next, ok := declarationIDs[id]; ok {
+				document.Relations[i].DeclarationIDs[j] = next
+			}
+		}
+	}
+	for i := range document.Decisions {
+		document.Decisions[i].Evidence = bindReferences(document.Decisions[i].Evidence, origin)
+		document.Decisions[i].ID = decisionID(document.Decisions[i])
+	}
+	return document
+}
+
+func bindReferences(references []Reference, origin Origin) []Reference {
+	result := append([]Reference(nil), references...)
+	for i := range result {
+		result[i].AnalyzerID = origin.AnalyzerID
+		result[i].RunID = origin.RunID
+		if result[i].InputSnapshot == "" {
+			result[i].InputSnapshot = origin.InputSnapshot
+			if result[i].InputSnapshot == "" {
+				result[i].InputSnapshot = origin.InputFingerprint
+			}
+		}
+	}
+	return result
+}

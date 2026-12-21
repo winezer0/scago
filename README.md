@@ -1,10 +1,12 @@
 # scago
 
-为 SCA 扫描引擎提供可复用的 Go 基础能力。当前提供 Maven 远程依赖元数据缓存，供 OpenSCA、MurphySec 和 TanSpec 共用。
+为 SCA 扫描引擎提供可复用的 Go 基础能力。提供公共组件清单、身份与来源证据、SBOM 转换和 Maven 远程依赖元数据缓存，供 OpenSCA、MurphySec 和 TanSpec 共用。
 
 ## 项目定位
 
-`scago` 是独立 Go 库，缓存实现位于 `dependencycache/`。它只依赖 Go 标准库，不依赖 TanSpec 的业务代码、数据库或运行中的服务。扫描器将库编译进自己的 CLI 或 SDK，可以独立运行。
+`scago` 是独立 Go 库，不依赖 TanSpec 的业务代码、数据库或运行中的服务。`inventory/` 定义清单契约，`sbom/` 负责标准格式转换；两包使用 packageurl-go 归一化身份。`dependencycache/` 仍只依赖 Go 标准库。扫描器将库编译进自己的 CLI 或 SDK，可以独立运行。
+
+公共清单的接口、证据边界和示例见 [inventory 契约](inventory/README.md)。当前分支新增的清单接口尚未发布；消费仓通过隔离 Go workspace 联验，正式发布后再固定依赖，不能用此前缓存版本构建新接口。
 
 缓存库负责存储、有效期、完整性校验、并发下载协调和容量淘汰。仓库顺序、镜像、认证、代理、重定向检查、Maven 语义及覆盖诊断仍由扫描引擎负责。
 
@@ -26,7 +28,7 @@
 要求 Go 1.24 或以上。在仓库源码同步后，可通过提交对应的 Go 伪版本或后续版本标签固定依赖；当前不承诺已有 `v0.1.0` 标签。
 
 ```sh
-go get github.com/winezer0/scago@v0.1.0
+go get github.com/winezer0/scago@<已发布的版本或提交伪版本>
 ```
 
 ```go
@@ -73,6 +75,8 @@ OpenSCA 旧 Maven 文件缓存已由统一实现替代，旧缓存不读取或�
 ```sh
 go test ./dependencycache -cover -count=1 -timeout=90s
 go vet ./dependencycache
+go test ./inventory ./sbom -cover -count=1
+go vet ./inventory ./sbom
 ```
 
 测试覆盖持久化复读、有效期边界、404、强制刷新、条件请求、并发锁、认证隔离、重定向、取消、损坏条目和容量淘汰。扫描引擎的 CLI、SDK 及平台集成回归在各消费项目中执行。

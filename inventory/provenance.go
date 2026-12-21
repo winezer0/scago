@@ -1,0 +1,122 @@
+package inventory
+
+import "encoding/json"
+
+const (
+	SchemaVersion       = "1.0"
+	FormatJSON          = "scago-inventory-json"
+	OriginAnalyzer      = "analyzer"
+	OriginImport        = "import"
+	StatusComplete      = "complete"
+	StatusPartial       = "partial"
+	StatusFailed        = "failed"
+	DecisionMediation   = "mediation"
+	DecisionReplacement = "replacement"
+	DecisionOverride    = "override"
+)
+
+// Origin records execution provenance, independently of tools declared in an input SBOM.
+type Origin struct {
+	InputSnapshot     string `json:"input_snapshot,omitempty"`
+	Kind              string `json:"kind"`
+	AnalyzerID        string `json:"analyzer_id,omitempty"`
+	AnalyzerVersion   string `json:"analyzer_version,omitempty"`
+	RunID             string `json:"run_id,omitempty"`
+	InputFingerprint  string `json:"input_fingerprint,omitempty"`
+	ConfigFingerprint string `json:"config_fingerprint,omitempty"`
+}
+
+// Reference points to an original record in an independently retained analyzer graph.
+type Reference struct {
+	AnalyzerID    string    `json:"analyzer_id"`
+	RunID         string    `json:"run_id,omitempty"`
+	NodeID        string    `json:"node_id,omitempty"`
+	EdgeID        string    `json:"edge_id,omitempty"`
+	InputSnapshot string    `json:"input_snapshot,omitempty"`
+	Location      *Location `json:"location,omitempty"`
+}
+
+// Location uses explicit coordinate conventions; a nil coordinate means unknown.
+// EndExclusive describes the end of a half-open interval when an end is available.
+type Location struct {
+	Path         string `json:"path"`
+	Snapshot     string `json:"snapshot,omitempty"`
+	Line         *int   `json:"line,omitempty"`
+	Column       *int   `json:"column,omitempty"`
+	EndLine      *int   `json:"end_line,omitempty"`
+	EndColumn    *int   `json:"end_column,omitempty"`
+	LineBase     int    `json:"line_base"`
+	ColumnBase   int    `json:"column_base"`
+	ColumnUnit   string `json:"column_unit,omitempty"`
+	EndExclusive bool   `json:"end_exclusive"`
+}
+
+// Tool is a producer assertion from an imported document, not execution provenance.
+type Tool struct {
+	Name    string `json:"name"`
+	Version string `json:"version,omitempty"`
+}
+
+// Node is an occurrence of a component in a module, framework or platform context.
+type Node struct {
+	ID          string            `json:"id"`
+	ComponentID string            `json:"component_id"`
+	OriginalRef string            `json:"original_ref,omitempty"`
+	Context     map[string]string `json:"context,omitempty"`
+	Evidence    []Reference       `json:"evidence,omitempty"`
+	Project     bool              `json:"project,omitempty"`
+}
+
+// Relation preserves occurrence endpoints; package-level edges are only a projection.
+type Relation struct {
+	ID             string      `json:"id"`
+	From           string      `json:"from"`
+	To             string      `json:"to"`
+	Relationship   string      `json:"relationship"`
+	DeclarationIDs []string    `json:"declaration_ids,omitempty"`
+	Evidence       []Reference `json:"evidence,omitempty"`
+}
+
+// Declaration preserves per-path semantics. Optional nil means not reported.
+type Declaration struct {
+	DeclaredScope  string      `json:"declared_scope,omitempty"`
+	EffectiveScope string      `json:"effective_scope,omitempty"`
+	ID             string      `json:"id"`
+	NodeID         string      `json:"node_id,omitempty"`
+	Version        string      `json:"version,omitempty"`
+	Scope          string      `json:"scope,omitempty"`
+	Optional       *bool       `json:"optional,omitempty"`
+	Conditions     []string    `json:"conditions,omitempty"`
+	Exclusions     []string    `json:"exclusions,omitempty"`
+	Evidence       []Reference `json:"evidence,omitempty"`
+}
+
+// Decision records an override, replacement, or mediation without overwriting declarations.
+type Decision struct {
+	ID        string            `json:"id"`
+	Kind      string            `json:"kind"`
+	Original  string            `json:"original"`
+	Effective string            `json:"effective"`
+	Context   map[string]string `json:"context,omitempty"`
+	Evidence  []Reference       `json:"evidence,omitempty"`
+	Native    json.RawMessage   `json:"native,omitempty"`
+}
+
+// Diagnostic describes coverage limitations instead of implying complete analysis.
+type Diagnostic struct {
+	Code      string `json:"code"`
+	Message   string `json:"message"`
+	Ecosystem string `json:"ecosystem,omitempty"`
+}
+
+// Result is the latest published result of one analyzer (or one SBOM import).
+type Result struct {
+	SchemaVersion string       `json:"schema_version"`
+	Origin        Origin       `json:"origin"`
+	Status        string       `json:"status"`
+	Diagnostics   []Diagnostic `json:"diagnostics,omitempty"`
+	Document      Document     `json:"document"`
+}
+
+// Results is atomically published with the merged inventory by the host platform.
+type Results map[string]Result
