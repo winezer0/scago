@@ -77,7 +77,7 @@ func NormalizeProjectRoots(document Document) Document {
 	}
 
 	unique := make([]Component, 0, len(roots))
-	seen := make(map[string]struct{}, len(roots))
+	seen := make(map[string]int, len(roots))
 	for _, root := range roots {
 		root.BOMRef = strings.TrimSpace(root.BOMRef)
 		root.PURL = canonicalProjectPURL(root.PURL)
@@ -94,10 +94,11 @@ func NormalizeProjectRoots(document Document) Document {
 			componentID = ComponentID(root, document.Origin)
 		}
 		key = componentID + "\x00" + key
-		if _, exists := seen[key]; exists {
+		if index, exists := seen[key]; exists {
+			MergeComponentEvidence(&unique[index], root)
 			continue
 		}
-		seen[key] = struct{}{}
+		seen[key] = len(unique)
 		unique = append(unique, root)
 	}
 	document.ProjectComponents = unique
@@ -162,7 +163,10 @@ type Edge struct {
 // ForMatching keeps versioned components while preserving the original inventory.
 func ForMatching(document Document) Document {
 	document = NormalizeProjectRoots(document)
-	originalRootRefs := ProjectRootReferences(document)
+	projectIDs := make(map[string]bool, len(document.ProjectComponents))
+	for _, root := range document.ProjectComponents {
+		projectIDs[ComponentID(root, document.Origin)] = true
+	}
 	rootRefChanges := make(map[string]string, len(document.ProjectComponents))
 	for index := range document.ProjectComponents {
 		root := &document.ProjectComponents[index]
@@ -196,7 +200,7 @@ func ForMatching(document Document) Document {
 		if DevelopmentOnly(component) || component.PURL == "" || component.Ecosystem == "" {
 			continue
 		}
-		if _, isRoot := originalRootRefs[component.PURL]; isRoot {
+		if projectIDs[ComponentID(component, document.Origin)] {
 			continue
 		}
 		if component.Version == "" {

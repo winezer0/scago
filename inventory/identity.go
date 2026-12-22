@@ -90,6 +90,7 @@ func Normalize(document Document) Document {
 			}
 		}
 	}
+	document = separateProjectFacts(document)
 	declarationsByNode := make(map[string][]string)
 	for _, component := range append(append([]Component(nil), document.Components...), document.ProjectComponents...) {
 		for _, declaration := range component.Declarations {
@@ -150,7 +151,13 @@ func normalizeComponents(components []Component, origin Origin) []Component {
 }
 
 // Marshal preserves full internal evidence; standard SBOM exports are intentionally narrower.
-func Marshal(document Document) ([]byte, error) { return json.Marshal(Normalize(document)) }
+func Marshal(document Document) ([]byte, error) {
+	document = Normalize(document)
+	if err := validateDocument(document); err != nil {
+		return nil, err
+	}
+	return json.Marshal(document)
+}
 
 // Unmarshal rejects unknown schemas rather than guessing a possibly lossy conversion.
 func Unmarshal(data []byte) (Document, error) {
@@ -162,13 +169,20 @@ func Unmarshal(data []byte) (Document, error) {
 		return Document{}, fmt.Errorf("%w: %q", ErrSchema, document.SchemaVersion)
 	}
 	document = Normalize(document)
-	if err := ValidateReferences(document); err != nil {
+	if err := validateDocument(document); err != nil {
 		return Document{}, err
 	}
-	if len(document.Components)+len(document.ProjectComponents) > DefaultMaxComponents || len(document.Nodes) > DefaultMaxNodes || len(document.Relations) > DefaultMaxEdges {
-		return Document{}, fmt.Errorf("inventory exceeds graph limits")
-	}
 	return document, nil
+}
+
+func validateDocument(document Document) error {
+	if err := ValidateReferences(document); err != nil {
+		return err
+	}
+	if len(document.Components)+len(document.ProjectComponents) > DefaultMaxComponents || len(document.Nodes) > DefaultMaxNodes || len(document.Relations) > DefaultMaxEdges {
+		return fmt.Errorf("inventory exceeds graph limits")
+	}
+	return nil
 }
 
 // Merge combines matching identities and preserves all original declarations and evidence.
@@ -207,15 +221,7 @@ func Merge(results Results) Document {
 			}
 			if index, exists := components[component.ID]; exists {
 				target := &document.Components[index]
-				MergeVersionEvidence(target, component)
-				target.Direct = target.Direct || component.Direct
-				if target.Scope == "" {
-					target.Scope = component.Scope
-				}
-				target.Evidence = append(target.Evidence, component.Evidence...)
-				target.Declarations = append(target.Declarations, component.Declarations...)
-				target.SourceEngines = append(target.SourceEngines, key)
-				target.ToolDeclarations = append(target.ToolDeclarations, component.ToolDeclarations...)
+				MergeComponentEvidence(target, component)
 				continue
 			}
 			components[component.ID] = len(document.Components)

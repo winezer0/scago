@@ -81,21 +81,15 @@ func parseCycloneDXComponents(document *Document, metadata *cdxComponent, compon
 			})
 		}
 	}
-	normalizedRefs := make(map[string]bool, len(refs))
-	normalizedRootRefs := make(map[string]bool, len(rootRefs))
-	for ref := range refs {
-		normalizedRefs[firstNonEmpty(aliases[ref], ref)] = true
-	}
-	for ref := range rootRefs {
-		normalizedRootRefs[firstNonEmpty(aliases[ref], ref)] = true
-	}
-	directRefs := inferCycloneDXDirectRefs(normalizedRefs, normalizedRootRefs, dependencies, aliases)
+	// Classify original occurrences before aliasing them to package identities.
+	// A consumed module may share a PURL with an independently scanned source root.
+	directRefs := inferCycloneDXDirectRefs(refs, rootRefs, dependencies)
 	graphKnown := len(edges) > 0
 	if metadata != nil {
 		appendCDXComponent(document, *metadata, false, directRefs, graphKnown, true)
 	}
 	for _, component := range components {
-		appendCDXComponent(document, component, !graphKnown || directRefs[component.BOMRef] || directRefs[component.PURL], directRefs, graphKnown, isCDXProjectRoot(component))
+		appendCDXComponent(document, component, !graphKnown || directRefs[firstNonEmpty(component.BOMRef, component.PURL)], directRefs, graphKnown, isCDXProjectRoot(component))
 	}
 	document.Edges = edges
 	retainCDXOccurrences(document, dependencies)
@@ -147,15 +141,15 @@ func cdxComponentReference(component cdxComponent) string {
 }
 
 // inferCycloneDXDirectRefs identifies direct dependencies from project-root and component graph edges.
-func inferCycloneDXDirectRefs(componentRefs, rootRefs map[string]bool, dependencies []cdxDependency, aliases map[string]string) map[string]bool {
+func inferCycloneDXDirectRefs(componentRefs, rootRefs map[string]bool, dependencies []cdxDependency) map[string]bool {
 	directRefs := make(map[string]bool)
 	hasProjectEdges := false
 	for _, dependency := range dependencies {
-		from := firstNonEmpty(aliases[dependency.Ref], dependency.Ref)
+		from := dependency.Ref
 		if rootRefs[from] {
 			hasProjectEdges = true
 			for _, target := range dependency.DependsOn {
-				directRefs[firstNonEmpty(aliases[target], target)] = true
+				directRefs[target] = true
 			}
 		}
 	}
@@ -164,13 +158,13 @@ func inferCycloneDXDirectRefs(componentRefs, rootRefs map[string]bool, dependenc
 	}
 	externalRootFound := false
 	for _, dependency := range dependencies {
-		from := firstNonEmpty(aliases[dependency.Ref], dependency.Ref)
+		from := dependency.Ref
 		if from == "" || componentRefs[from] {
 			continue
 		}
 		externalRootFound = true
 		for _, target := range dependency.DependsOn {
-			directRefs[firstNonEmpty(aliases[target], target)] = true
+			directRefs[target] = true
 		}
 	}
 	if externalRootFound {
@@ -179,11 +173,11 @@ func inferCycloneDXDirectRefs(componentRefs, rootRefs map[string]bool, dependenc
 	incoming := make(map[string]bool)
 	hasComponentEdges := false
 	for _, dependency := range dependencies {
-		from := firstNonEmpty(aliases[dependency.Ref], dependency.Ref)
+		from := dependency.Ref
 		if componentRefs[from] {
 			hasComponentEdges = true
 			for _, target := range dependency.DependsOn {
-				to := firstNonEmpty(aliases[target], target)
+				to := target
 				if componentRefs[to] {
 					incoming[to] = true
 				}
@@ -223,7 +217,7 @@ func appendCDXComponent(document *Document, value cdxComponent, direct bool, dir
 		}
 	}
 	for _, child := range value.Components {
-		appendCDXComponent(document, child, graphKnown && (directRefs[child.BOMRef] || directRefs[child.PURL]), directRefs, graphKnown, isCDXProjectRoot(child))
+		appendCDXComponent(document, child, graphKnown && directRefs[firstNonEmpty(child.BOMRef, child.PURL)], directRefs, graphKnown, isCDXProjectRoot(child))
 	}
 }
 

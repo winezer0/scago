@@ -231,8 +231,7 @@ func validateComponents(doc Document) (Parsed, error) {
 			result.Unscannable = append(result.Unscannable, Unscannable{PURL: component.PURL, Name: component.Name, Reason: UnscannableReasonUnsupportedEcosystem, SourceEngines: component.SourceEngines})
 		}
 		if index, ok := seen[inventory.ComponentID(component, doc.Origin)]; ok {
-			components[index].Evidence = append(components[index].Evidence, component.Evidence...)
-			components[index].Declarations = append(components[index].Declarations, component.Declarations...)
+			inventory.MergeComponentEvidence(&components[index], component)
 			continue
 		}
 		seen[inventory.ComponentID(component, doc.Origin)] = len(components)
