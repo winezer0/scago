@@ -6,6 +6,13 @@ package inventory
 func WithOrigin(document Document, origin Origin) Document {
 	document = Normalize(document)
 	document.Origin = origin
+	for i := range document.Diagnostics {
+		diagnostic := &document.Diagnostics[i]
+		if len(diagnostic.Evidence) == 0 {
+			diagnostic.Evidence = []Reference{{NodeID: diagnostic.ComponentRef}}
+		}
+		diagnostic.Evidence = bindReferences(diagnostic.Evidence, origin)
+	}
 	componentIDs := make(map[string]string)
 	bind := func(components []Component) {
 		for i := range components {

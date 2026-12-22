@@ -1,5 +1,12 @@
 # Implementation notes
 
+## 2026-12-22: Maven target environment and structured diagnostics (branch candidate)
+
+- The inventory contract owns diagnostic category, coverage impact, POM/component/Profile, unknown conditions and execution evidence. Identical diagnostics are deduplicated by the complete JSON identity; different owners and evidence survive. Normalization and origin binding own their slices.
+- MavenEnvironment freezes target JDK, explicit profile selections and user properties. Empty fields remain unknown. Typed metadata failure classification distinguishes missing, authentication, connection, timeout, cancellation and invalid metadata without inspecting error wording or exposing repository credentials.
+- Moved OpenSCA's tested JDK activation matching into versionaudit/mavenversion.MatchJDK. Both engines use it for explicit target environments; unsupported or unresolved selectors remain unknown.
+- Passed inventory and mavenversion tests and scoped vet. Statement coverage: inventory 72.8%, mavenversion 94.5%; these are actual package measurements, not a repository-wide threshold claim. Four-repository source integration uses TanSpec's go.work.example. No release or remote publication in this task.
+
 ## 2026-12-22: Common inventory candidate
 
 - Baseline `91cdc49c63ec17062799237168e3e982e29ea453`; isolated `feat/unified-inventory`. Public ownership: `inventory` owns facts/identities/evidence/merge; `sbom` owns standard conversion and aliases the common types. Neither package imports either scanner or TanSpec. The old TanSpec standard parser was moved rather than duplicated.

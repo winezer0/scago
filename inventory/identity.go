@@ -17,6 +17,7 @@ const (
 	queryPrefix       = "query:"
 	declarationPrefix = "declaration:"
 	decisionPrefix    = "decision:"
+	diagnosticPrefix  = "diagnostic:"
 )
 
 var ErrSchema = errors.New("unsupported inventory schema version")
@@ -54,6 +55,7 @@ func QueryID(component Component, version string) string {
 func Normalize(document Document) Document {
 	document = NormalizeProjectRoots(document)
 	document.SchemaVersion, document.Format = SchemaVersion, FormatJSON
+	document.Diagnostics = NormalizeDiagnostics(document.Diagnostics)
 	document.Components = normalizeComponents(document.Components, document.Origin)
 	document.ProjectComponents = normalizeComponents(document.ProjectComponents, document.Origin)
 	document.Nodes = append([]Node(nil), document.Nodes...)

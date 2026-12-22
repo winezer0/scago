@@ -107,9 +107,16 @@ type Decision struct {
 
 // Diagnostic describes coverage limitations instead of implying complete analysis.
 type Diagnostic struct {
-	Code      string `json:"code"`
-	Message   string `json:"message"`
-	Ecosystem string `json:"ecosystem,omitempty"`
+	Code              string      `json:"code"`
+	Message           string      `json:"message"`
+	Ecosystem         string      `json:"ecosystem,omitempty"`
+	Category          string      `json:"category,omitempty"`
+	CoverageImpact    string      `json:"coverage_impact,omitempty"`
+	ComponentRef      string      `json:"component_ref,omitempty"`
+	POM               string      `json:"pom,omitempty"`
+	Profile           string      `json:"profile,omitempty"`
+	UnknownConditions []string    `json:"unknown_conditions,omitempty"`
+	Evidence          []Reference `json:"evidence,omitempty"`
 }
 
 // Result is the latest published result of one analyzer (or one SBOM import).
