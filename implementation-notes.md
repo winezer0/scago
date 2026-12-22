@@ -28,3 +28,9 @@
 - The subpackage depends on the generic IsConcreteVersion ecosystem validation entry point; the parent never imports the child. Existing concrete validation is reused, including selector rejection. Graph traversal and catalog selection remain caller-owned. Native Maven selection and platform minimum-candidate policy are unchanged.
 - Verification: standalone scago versionaudit/... tests and vet; MurphySec module/maven and inspector tests/vet; OpenSCA Java and inventory tests/vet; TanSpec scoped Worker audit regression. Platform SDK adapter packages compiled under the local four-repository workspace. No release pins, service replacement, schema changes, full-suite or race testing.
 - Supplementary SDK/CLI endpoint parity passes with both binaries built from this workspace and explicit TANSPEC_TEST_OPENSCA_BINARY / TANSPEC_MURPHYSEC_BINARY. The first run selected bundled older CLIs and failed the inventory format contract; no production binaries were replaced. Go import inspection confirms no parent-to-child dependency.
+
+## 2026-12-22: Shared version audit split and standalone checks
+
+- Common normalization and concrete-version checks live in scago/versionaudit; Maven syntax and ordering live in scago/versionaudit/mavenversion. The native consumers no longer duplicate this boundary.
+- The candidate is scago commit 8891a35a3e8d76ae3c42764a9435de66b4b2c1b3, fixed by consumer modules as v0.1.1-0.20261222092353-8891a35a3e8d.
+- GOWORK=off versionaudit tests and vet pass. No ecosystem parser migration beyond the Maven version rules is claimed.
