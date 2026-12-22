@@ -13,6 +13,7 @@ const (
 	DecisionMediation   = "mediation"
 	DecisionReplacement = "replacement"
 	DecisionOverride    = "override"
+	DecisionExclusion   = "exclusion"
 )
 
 // Origin records execution provenance, independently of tools declared in an input SBOM.
@@ -93,13 +94,15 @@ type Declaration struct {
 
 // Decision records an override, replacement, or mediation without overwriting declarations.
 type Decision struct {
-	ID        string            `json:"id"`
-	Kind      string            `json:"kind"`
-	Original  string            `json:"original"`
-	Effective string            `json:"effective"`
-	Context   map[string]string `json:"context,omitempty"`
-	Evidence  []Reference       `json:"evidence,omitempty"`
-	Native    json.RawMessage   `json:"native,omitempty"`
+	NodeID         string            `json:"node_id,omitempty"`
+	DeclarationIDs []string          `json:"declaration_ids,omitempty"`
+	ID             string            `json:"id"`
+	Kind           string            `json:"kind"`
+	Original       string            `json:"original"`
+	Effective      string            `json:"effective"`
+	Context        map[string]string `json:"context,omitempty"`
+	Evidence       []Reference       `json:"evidence,omitempty"`
+	Native         json.RawMessage   `json:"native,omitempty"`
 }
 
 // Diagnostic describes coverage limitations instead of implying complete analysis.

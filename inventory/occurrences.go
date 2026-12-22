@@ -85,6 +85,16 @@ func ValidateReferences(document Document) error {
 			return fmt.Errorf("relation %s references missing occurrence", relation.ID)
 		}
 	}
+	for _, decision := range document.Decisions {
+		if decision.NodeID != "" && !nodes[decision.NodeID] {
+			return fmt.Errorf("decision %s references missing occurrence", decision.ID)
+		}
+		for _, id := range decision.DeclarationIDs {
+			if !declarations[id] {
+				return fmt.Errorf("decision %s references missing declaration %s", decision.ID, id)
+			}
+		}
+	}
 	return nil
 }
 

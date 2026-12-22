@@ -246,5 +246,5 @@ func DeclarationID(componentID string, declaration Declaration) string {
 }
 
 func decisionID(d Decision) string {
-	return identity(decisionPrefix, d.Kind, d.Original, d.Effective, d.Context, d.Evidence, d.Native)
+	return identity(decisionPrefix, d.Kind, d.NodeID, d.DeclarationIDs, d.Original, d.Effective, d.Context, d.Evidence, d.Native)
 }

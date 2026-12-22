@@ -72,6 +72,16 @@ func WithOrigin(document Document, origin Origin) Document {
 		}
 	}
 	for i := range document.Decisions {
+		decision := &document.Decisions[i]
+		if next, ok := nodeIDs[decision.NodeID]; ok {
+			decision.NodeID = next
+		}
+		decision.DeclarationIDs = append([]string(nil), decision.DeclarationIDs...)
+		for j, id := range decision.DeclarationIDs {
+			if next, ok := declarationIDs[id]; ok {
+				decision.DeclarationIDs[j] = next
+			}
+		}
 		document.Decisions[i].Evidence = bindReferences(document.Decisions[i].Evidence, origin)
 		document.Decisions[i].ID = decisionID(document.Decisions[i])
 	}
