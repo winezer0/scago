@@ -1,8 +1,8 @@
-package versionaudit
+package mavenversion
 
 import "testing"
 
-func TestNativeMavenConstraintsKeepLiteralBoundsAndPreferences(t *testing.T) {
+func TestNativeConstraintsKeepLiteralBoundsAndPreferences(t *testing.T) {
 	for _, tc := range []struct {
 		name           string
 		raw            []string
@@ -15,13 +15,13 @@ func TestNativeMavenConstraintsKeepLiteralBoundsAndPreferences(t *testing.T) {
 		{"dynamic is not concrete", []string{"[1,4)", "2.+"}, "", ""},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
-			constraints, err := ParseMavenConstraints(tc.raw)
+			constraints, err := ParseConstraints(tc.raw)
 			if err != nil || constraints.Preferred(tc.raw) != tc.preferred || constraints.Pin != tc.pin {
 				t.Fatalf("constraints=%+v preferred=%q err=%v", constraints, constraints.Preferred(tc.raw), err)
 			}
 		})
 	}
-	if _, err := ParseMavenConstraints([]string{"[broken"}); err == nil {
+	if _, err := ParseConstraints([]string{"[broken"}); err == nil {
 		t.Fatal("invalid interval accepted")
 	}
 }

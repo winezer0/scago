@@ -57,6 +57,13 @@ func matcher(request Request) (func(string) bool, error) {
 	}, nil
 }
 
+// IsConcreteVersion reports whether raw is a concrete version under the named
+// ecosystem's semantics. Unknown ecosystems and unresolved selectors return false.
+func IsConcreteVersion(ecosystem, raw string) bool {
+	system, supported := System(ecosystem)
+	return supported && validVersion(system, raw) == nil
+}
+
 // validVersion rejects declaration syntax before parsing a concrete version.
 func validVersion(system semver.System, raw string) error {
 	if raw == "" || system == semver.Maven && (strings.HasSuffix(raw, "+") || strings.HasPrefix(raw, "latest.")) || wildcardVersion.MatchString(raw) || strings.ContainsAny(raw, "${}[](),*^~<>=@ \t\r\n") {

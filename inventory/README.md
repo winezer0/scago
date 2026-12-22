@@ -1,6 +1,6 @@
 # 公共清单契约
 
-`github.com/winezer0/scago/inventory` 拥有与平台无关的模型、确定性身份、来源绑定、合并、图引用校验和 JSON 保存读回。`github.com/winezer0/scago/sbom` 拥有 CycloneDX JSON/XML、SPDX JSON/Tag-Value 导入与 CycloneDX JSON 导出。`github.com/winezer0/scago/versionaudit` 提供共享声明解析、版本比较、Maven 约束、显式端点候选和目录缓存工具；原生图遍历、版本目录配置、审计策略、漏洞匹配、数据库、权限和任务调度由调用方负责。
+`github.com/winezer0/scago/inventory` 拥有与平台无关的模型、确定性身份、来源绑定、合并、图引用校验和 JSON 保存读回。`github.com/winezer0/scago/sbom` 拥有 CycloneDX JSON/XML、SPDX JSON/Tag-Value 导入与 CycloneDX JSON 导出。`github.com/winezer0/scago/versionaudit` 提供共享声明解析、版本比较、具体版本校验、显式端点候选和目录缓存工具；`github.com/winezer0/scago/versionaudit/mavenversion` 提供 Maven 原生硬约束解析、满足性判断和普通版本偏好。依赖方向为 Maven 子包调用通用包，通用包不依赖子包。原生图遍历、版本目录配置、审计策略、漏洞匹配、数据库、权限和任务调度由调用方负责。
 
 内部格式为 `scago-inventory-json`，`schema_version` 为 `1.0`。`Unmarshal` 拒绝未知版本、悬空引用和超出图预算的输入；HTTP/CLI 适配器还须限制原始字节数。标准 SBOM 经过导入转换进入该格式，不使用平台专属属性作为事实。
 
