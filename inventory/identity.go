@@ -12,12 +12,13 @@ import (
 )
 
 const (
-	componentPrefix   = "component:"
-	nodePrefix        = "node:"
-	queryPrefix       = "query:"
-	declarationPrefix = "declaration:"
-	decisionPrefix    = "decision:"
-	diagnosticPrefix  = "diagnostic:"
+	componentPrefix     = "component:"
+	nodePrefix          = "node:"
+	queryPrefix         = "query:"
+	declarationPrefix   = "declaration:"
+	decisionPrefix      = "decision:"
+	diagnosticPrefix    = "diagnostic:"
+	identityDigestBytes = 8
 )
 
 var ErrSchema = errors.New("unsupported inventory schema version")
@@ -28,9 +29,8 @@ func CanonicalPURL(value string) string { return canonicalProjectPURL(value) }
 func identity(prefix string, values ...any) string {
 	encoded, _ := json.Marshal(values) // Values are JSON primitives and model records only.
 	digest := sha256.Sum256(encoded)
-	// A 128-bit prefix of SHA-256 keeps internal IDs compact while preserving
-	// deterministic, collision-resistant identities for inventory references.
-	return prefix + hex.EncodeToString(digest[:sha256.Size/2])
+	// A 64-bit prefix of SHA-256 keeps generated inventory IDs to 16 hex characters.
+	return prefix + hex.EncodeToString(digest[:identityDigestBytes])
 }
 
 // ComponentID includes canonical qualifiers and matching-relevant instance context.

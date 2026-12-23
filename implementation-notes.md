@@ -1,5 +1,11 @@
 # Implementation notes
 
+## 2026-12-23: 16-character inventory identity hashes
+
+- New inventory identities use the first 64 bits of SHA-256, rendered as 16 lowercase hexadecimal characters. Component, node, declaration, relation, query, decision and diagnostic aggregation identities share this size; package-cache digests remain full length.
+- `Normalize` continues preserving existing non-empty identifiers, including the prior 32-character format. `WithOrigin` regenerates bound identifiers as 16 characters and remaps references. No schema or database migration is needed; historical persisted results keep their identifiers until rescanned.
+- This reduces the hash space from 128 to 64 bits. Collisions remain theoretically possible, so these identifiers are only for deterministic inventory references, not security tokens.
+
 ## 2026-12-23: Compact inventory identity hashes
 
 - `inventory.identity` now emits the first 128 bits of SHA-256 as 32 lowercase hexadecimal characters for every generated typed inventory ID. Component, node, declaration, relation, query and decision references and diagnostic aggregation keys use the same format; package-cache digests remain full SHA-256.

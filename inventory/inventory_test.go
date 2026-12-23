@@ -35,7 +35,7 @@ func TestIdentitySeparatesQualifiersContextsAndUnknownSources(t *testing.T) {
 	}
 }
 
-func TestGeneratedIdentityDigestsUse32HexCharacters(t *testing.T) {
+func TestGeneratedIdentityDigestsUse16HexCharacters(t *testing.T) {
 	component := Component{PURL: "pkg:maven/example/library@1.0.0"}
 	origin := Origin{Kind: OriginAnalyzer, AnalyzerID: "test"}
 	componentID := ComponentID(component, origin)
@@ -51,8 +51,8 @@ func TestGeneratedIdentityDigestsUse32HexCharacters(t *testing.T) {
 	}
 	for _, id := range ids {
 		_, digest, found := strings.Cut(id, ":")
-		if !found || len(digest) != 32 {
-			t.Fatalf("identity %q does not contain a 32-character digest", id)
+		if !found || len(digest) != 16 {
+			t.Fatalf("identity %q does not contain a 16-character digest", id)
 		}
 		if _, err := hex.DecodeString(digest); err != nil {
 			t.Fatalf("identity %q has a non-hex digest: %v", id, err)
@@ -61,8 +61,8 @@ func TestGeneratedIdentityDigestsUse32HexCharacters(t *testing.T) {
 }
 
 func TestNormalizeKeepsLegacyIDsAndWithOriginRebindsCompactIDs(t *testing.T) {
-	legacyComponentID := componentPrefix + strings.Repeat("a", 64)
-	legacyNodeID := nodePrefix + strings.Repeat("b", 64)
+	legacyComponentID := componentPrefix + strings.Repeat("a", 32)
+	legacyNodeID := nodePrefix + strings.Repeat("b", 32)
 	document := Document{
 		Components: []Component{{ID: legacyComponentID, PURL: "pkg:maven/example/library@1.0.0"}},
 		Nodes:      []Node{{ID: legacyNodeID, ComponentID: legacyComponentID, OriginalRef: "library"}},
@@ -79,8 +79,8 @@ func TestNormalizeKeepsLegacyIDsAndWithOriginRebindsCompactIDs(t *testing.T) {
 	}
 	for _, id := range []string{componentID, nodeID} {
 		_, digest, found := strings.Cut(id, ":")
-		if !found || len(digest) != 32 {
-			t.Fatalf("rebound identity %q does not contain a 32-character digest", id)
+		if !found || len(digest) != 16 {
+			t.Fatalf("rebound identity %q does not contain a 16-character digest", id)
 		}
 	}
 	if err := ValidateReferences(rebound); err != nil {
