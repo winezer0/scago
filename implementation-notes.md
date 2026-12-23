@@ -4,7 +4,7 @@
 
 - `inventory.identity` now emits the first 128 bits of SHA-256 as 32 lowercase hexadecimal characters for every generated typed inventory ID. Component, node, declaration, relation, query and decision references and diagnostic aggregation keys use the same format; package-cache digests remain full SHA-256.
 - Existing non-empty IDs in serialized inventories remain readable and are preserved by `Normalize`. `WithOrigin` regenerates IDs and remaps references using the new format. The JSON shape is unchanged, so schema version 1.0 remains in place. Existing persisted results are not rewritten; rescans publish the compact IDs.
-- Local TanSpec, MurphySec and OpenSCA worktrees consume this source through TanSpec's ignored `go.work`. Consumer module pins still name the previously published scago commit; standalone dependency pin updates require the scago commit to be published.
+- TanSpec, MurphySec and OpenSCA module files now pin scago pseudo-version `v0.1.1-0.20261223032730-cc646bedc06b`. Local worktree acceptance uses TanSpec's ignored `go.work`; standalone consumers can fetch this version after the scago commit is published.
 
 ## 2026-12-22: Maven target environment and structured diagnostics (branch candidate)
 
