@@ -60,12 +60,13 @@ type Tool struct {
 
 // Node is an occurrence of a component in a module, framework or platform context.
 type Node struct {
-	ID          string            `json:"id"`
-	ComponentID string            `json:"component_id"`
-	OriginalRef string            `json:"original_ref,omitempty"`
-	Context     map[string]string `json:"context,omitempty"`
-	Evidence    []Reference       `json:"evidence,omitempty"`
-	Project     bool              `json:"project,omitempty"`
+	DiagnosticRef string            `json:"diagnostic_ref,omitempty"`
+	ID            string            `json:"id"`
+	ComponentID   string            `json:"component_id"`
+	OriginalRef   string            `json:"original_ref,omitempty"`
+	Context       map[string]string `json:"context,omitempty"`
+	Evidence      []Reference       `json:"evidence,omitempty"`
+	Project       bool              `json:"project,omitempty"`
 }
 
 // Relation preserves occurrence endpoints; package-level edges are only a projection.
@@ -107,16 +108,33 @@ type Decision struct {
 
 // Diagnostic describes coverage limitations instead of implying complete analysis.
 type Diagnostic struct {
-	Code              string      `json:"code"`
-	Message           string      `json:"message"`
-	Ecosystem         string      `json:"ecosystem,omitempty"`
-	Category          string      `json:"category,omitempty"`
-	CoverageImpact    string      `json:"coverage_impact,omitempty"`
-	ComponentRef      string      `json:"component_ref,omitempty"`
-	POM               string      `json:"pom,omitempty"`
-	Profile           string      `json:"profile,omitempty"`
-	UnknownConditions []string    `json:"unknown_conditions,omitempty"`
-	Evidence          []Reference `json:"evidence,omitempty"`
+	Severity            string                 `json:"severity,omitempty"`
+	Occurrences         []DiagnosticOccurrence `json:"occurrences,omitempty"`
+	OccurrenceCount     int                    `json:"occurrence_count,omitempty"`
+	AttributionComplete bool                   `json:"attribution_complete,omitempty"`
+	Code                string                 `json:"code"`
+	Message             string                 `json:"message"`
+	Ecosystem           string                 `json:"ecosystem,omitempty"`
+	Category            string                 `json:"category,omitempty"`
+	CoverageImpact      string                 `json:"coverage_impact,omitempty"`
+	ComponentRef        string                 `json:"component_ref,omitempty"`
+	POM                 string                 `json:"pom,omitempty"`
+	Profile             string                 `json:"profile,omitempty"`
+	UnknownConditions   []string               `json:"unknown_conditions,omitempty"`
+	Evidence            []Reference            `json:"evidence,omitempty"`
+}
+
+// DiagnosticOccurrence identifies an affected dependency instance. Unknown scope
+// remains empty and never proves that an issue is outside the audit policy.
+type DiagnosticOccurrence struct {
+	ComponentRef   string      `json:"component_ref,omitempty"`
+	NodeRef        string      `json:"node_ref,omitempty"`
+	DeclarationRef string      `json:"declaration_ref,omitempty"`
+	Module         string      `json:"module,omitempty"`
+	Scope          string      `json:"scope,omitempty"`
+	DeclaredScope  string      `json:"declared_scope,omitempty"`
+	EffectiveScope string      `json:"effective_scope,omitempty"`
+	Evidence       []Reference `json:"evidence,omitempty"`
 }
 
 // Result is the latest published result of one analyzer (or one SBOM import).

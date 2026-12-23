@@ -17,7 +17,7 @@ func TestMetadataFailureCode(t *testing.T) {
 	}{
 		{"not found", MetadataHTTPError{Status: 404}, MetadataNotFound},
 		{"authentication", fmt.Errorf("wrapped: %w", MetadataHTTPError{Status: 401}), MetadataAuthentication},
-		{"forbidden", MetadataHTTPError{Status: 403}, MetadataAuthentication},
+		{"forbidden", MetadataHTTPError{Status: 403}, MetadataAuthorization},
 		{"connection", &net.OpError{Op: "dial", Net: "tcp", Err: errors.New("refused")}, MetadataConnection},
 		{"timeout", context.DeadlineExceeded, MetadataTimeout},
 		{"cancel", context.Canceled, MetadataCanceled},

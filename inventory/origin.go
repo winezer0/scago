@@ -92,6 +92,21 @@ func WithOrigin(document Document, origin Origin) Document {
 		document.Decisions[i].Evidence = bindReferences(document.Decisions[i].Evidence, origin)
 		document.Decisions[i].ID = decisionID(document.Decisions[i])
 	}
+	for i := range document.Diagnostics {
+		for j := range document.Diagnostics[i].Occurrences {
+			occurrence := &document.Diagnostics[i].Occurrences[j]
+			if next, ok := nodeIDs[occurrence.NodeRef]; ok {
+				occurrence.NodeRef = next
+			}
+			if next, ok := componentIDs[occurrence.ComponentRef]; ok {
+				occurrence.ComponentRef = next
+			}
+			if next, ok := declarationIDs[occurrence.DeclarationRef]; ok {
+				occurrence.DeclarationRef = next
+			}
+			occurrence.Evidence = bindReferences(occurrence.Evidence, origin)
+		}
+	}
 	return document
 }
 

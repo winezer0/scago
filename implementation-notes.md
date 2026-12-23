@@ -41,3 +41,10 @@
 - Common normalization and concrete-version checks live in scago/versionaudit; Maven syntax and ordering live in scago/versionaudit/mavenversion. The native consumers no longer duplicate this boundary.
 - The candidate is scago commit 8891a35a3e8d76ae3c42764a9435de66b4b2c1b3, fixed by consumer modules as v0.1.1-0.20261222092353-8891a35a3e8d.
 - GOWORK=off versionaudit tests and vet pass. No ecosystem parser migration beyond the Maven version rules is claimed.
+
+## 2026-12-23: Structured diagnostic instance attribution
+
+- Extended inventory.Diagnostic with occurrence references, count, explicit attribution completeness and optional severity. A diagnostic subject (POM/Profile/condition) remains distinct from affected dependency instances. Unknown attribution never proves development-only impact.
+- AggregateDiagnostics groups structured subjects, canonicalizes condition/evidence order, retains distinct instances and combines attribution conservatively. Incomplete preserves raw coverage semantics; IncompleteForScope is the explicit audit-policy projection. WithOrigin remaps diagnostic component/node/declaration references. ValidateReferences checks occurrence links; explicit graph filtering clears removed links and revokes attribution completeness.
+- Repository HTTP 401 and 403 now have distinct authentication/permission diagnostic codes. No URL or credential inspection is used.
+- Local four-worktree verification uses TanSpec's ignored go.work. Public packages remain independent of TanSpec. Targeted inventory tests and graph round trips passed; inventory package statement coverage was 73.4%. Source publication and consumer dependency pinning remain separate delivery steps.

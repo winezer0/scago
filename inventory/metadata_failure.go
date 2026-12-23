@@ -13,6 +13,7 @@ import (
 const (
 	MetadataNotFound       = "mvn_metadata_not_found"
 	MetadataAuthentication = "mvn_metadata_authentication_failed"
+	MetadataAuthorization  = "mvn_metadata_permission_denied"
 	MetadataConnection     = "mvn_metadata_connection_failed"
 	MetadataTimeout        = "mvn_metadata_timeout"
 	MetadataCanceled       = "mvn_metadata_canceled"
@@ -46,8 +47,10 @@ func MetadataFailureCode(err error) string {
 		switch status.Status {
 		case http.StatusNotFound, http.StatusGone:
 			return MetadataNotFound
-		case http.StatusUnauthorized, http.StatusForbidden:
+		case http.StatusUnauthorized:
 			return MetadataAuthentication
+		case http.StatusForbidden:
+			return MetadataAuthorization
 		case http.StatusRequestTimeout, http.StatusGatewayTimeout:
 			return MetadataTimeout
 		default:

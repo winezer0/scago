@@ -95,6 +95,19 @@ func ValidateReferences(document Document) error {
 			}
 		}
 	}
+	for _, diagnostic := range document.Diagnostics {
+		for _, occurrence := range diagnostic.Occurrences {
+			if occurrence.NodeRef != "" && !nodes[occurrence.NodeRef] {
+				return fmt.Errorf("diagnostic %s references missing occurrence %s", diagnostic.Code, occurrence.NodeRef)
+			}
+			if occurrence.ComponentRef != "" && !components[occurrence.ComponentRef] {
+				return fmt.Errorf("diagnostic %s references missing component %s", diagnostic.Code, occurrence.ComponentRef)
+			}
+			if occurrence.DeclarationRef != "" && !declarations[occurrence.DeclarationRef] {
+				return fmt.Errorf("diagnostic %s references missing declaration %s", diagnostic.Code, occurrence.DeclarationRef)
+			}
+		}
+	}
 	return nil
 }
 
@@ -171,5 +184,18 @@ func RetainGraph(document Document) Document {
 		}
 	}
 	document.Nodes, document.Relations = nodes, relations
+	for i := range document.Diagnostics {
+		for j := range document.Diagnostics[i].Occurrences {
+			occurrence := &document.Diagnostics[i].Occurrences[j]
+			if occurrence.NodeRef != "" && !retained[occurrence.NodeRef] {
+				occurrence.NodeRef, occurrence.DeclarationRef = "", ""
+				document.Diagnostics[i].AttributionComplete = false
+			}
+			if occurrence.ComponentRef != "" && !components[occurrence.ComponentRef] {
+				occurrence.ComponentRef = ""
+				document.Diagnostics[i].AttributionComplete = false
+			}
+		}
+	}
 	return document
 }
