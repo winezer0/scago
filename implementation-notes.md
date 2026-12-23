@@ -1,5 +1,11 @@
 # Implementation notes
 
+## 2026-12-23: Compact inventory identity hashes
+
+- `inventory.identity` now emits the first 128 bits of SHA-256 as 32 lowercase hexadecimal characters for every generated typed inventory ID. Component, node, declaration, relation, query and decision references and diagnostic aggregation keys use the same format; package-cache digests remain full SHA-256.
+- Existing non-empty IDs in serialized inventories remain readable and are preserved by `Normalize`. `WithOrigin` regenerates IDs and remaps references using the new format. The JSON shape is unchanged, so schema version 1.0 remains in place. Existing persisted results are not rewritten; rescans publish the compact IDs.
+- Local TanSpec, MurphySec and OpenSCA worktrees consume this source through TanSpec's ignored `go.work`. Consumer module pins still name the previously published scago commit; standalone dependency pin updates require the scago commit to be published.
+
 ## 2026-12-22: Maven target environment and structured diagnostics (branch candidate)
 
 - The inventory contract owns diagnostic category, coverage impact, POM/component/Profile, unknown conditions and execution evidence. Identical diagnostics are deduplicated by the complete JSON identity; different owners and evidence survive. Normalization and origin binding own their slices.

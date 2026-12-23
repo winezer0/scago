@@ -4,6 +4,10 @@
 
 内部格式为 `scago-inventory-json`，`schema_version` 为 `1.0`。`Unmarshal` 拒绝未知版本、悬空引用和超出图预算的输入；HTTP/CLI 适配器还须限制原始字节数。标准 SBOM 经过导入转换进入该格式，不使用平台专属属性作为事实。
 
+## 身份标识
+
+由 inventory 生成的组件、节点、声明、关系、查询和决策标识，使用类型前缀及 SHA-256 摘要前 128 位；哈希部分固定为 32 个小写十六进制字符。标识是不透明引用，调用方不应从哈希内容推导业务属性。`Normalize` 原样保留已有非空标识；`WithOrigin` 会按绑定后的来源重新生成标识，并同步更新图和声明引用。JSON 结构未变化，`schema_version` 仍为 `1.0`。
+
 ```go
 parsed, err := sbom.Parse(data, "", "", 50000, 200000)
 if err != nil {
