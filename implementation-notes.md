@@ -1,5 +1,12 @@
 # Implementation notes
 
+## 2026-12-23: Parser source evidence metadata
+
+- References optionally retain `kind`, `original_name` and `version_reason`. Initial kinds are manifest declarations, source imports and installation commands; absence means that the producer did not report a kind. Existing JSON readers remain compatible with these additive fields.
+- Source spelling is evidence, not a distribution-name mapping or a resolved version assertion. File positions retain their explicit coordinate conventions. JSON roundtrip and evidence deduplication are covered by `TestSourceEvidenceSurvivesJSONAndMerge`.
+- No Maven mediation algorithm was moved into scago. Engine selection and graph traversal remain independently owned, as requested.
+- Verified with the TanSpec local go.work: inventory tests and targeted vet passed. This contract change is committed on the existing feature branch; no main merge or tag publication is included.
+
 ## 2026-12-23: 16-character inventory identity hashes
 
 - New inventory identities use the first 64 bits of SHA-256, rendered as 16 lowercase hexadecimal characters. Component, node, declaration, relation, query, decision and diagnostic aggregation identities share this size; package-cache digests remain full length.

@@ -3,17 +3,22 @@ package inventory
 import "encoding/json"
 
 const (
-	SchemaVersion       = "1.0"
-	FormatJSON          = "scago-inventory-json"
-	OriginAnalyzer      = "analyzer"
-	OriginImport        = "import"
-	StatusComplete      = "complete"
-	StatusPartial       = "partial"
-	StatusFailed        = "failed"
-	DecisionMediation   = "mediation"
-	DecisionReplacement = "replacement"
-	DecisionOverride    = "override"
-	DecisionExclusion   = "exclusion"
+	SchemaVersion          = "1.0"
+	FormatJSON             = "scago-inventory-json"
+	OriginAnalyzer         = "analyzer"
+	OriginImport           = "import"
+	StatusComplete         = "complete"
+	StatusPartial          = "partial"
+	StatusFailed           = "failed"
+	DecisionMediation      = "mediation"
+	DecisionReplacement    = "replacement"
+	DecisionOverride       = "override"
+	DecisionExclusion      = "exclusion"
+	EvidenceManifest       = "manifest"
+	EvidenceSourceImport   = "source_import"
+	EvidenceInstallCommand = "install_command"
+	VersionNotDeclared     = "not_declared"
+	VersionNotResolved     = "not_resolved"
 )
 
 // Origin records execution provenance, independently of tools declared in an input SBOM.
@@ -29,6 +34,9 @@ type Origin struct {
 
 // Reference points to an original record in an independently retained analyzer graph.
 type Reference struct {
+	Kind          string    `json:"kind,omitempty"`
+	OriginalName  string    `json:"original_name,omitempty"`
+	VersionReason string    `json:"version_reason,omitempty"`
 	AnalyzerID    string    `json:"analyzer_id"`
 	RunID         string    `json:"run_id,omitempty"`
 	NodeID        string    `json:"node_id,omitempty"`
