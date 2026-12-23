@@ -1,5 +1,15 @@
 # Implementation notes
 
+## 2026-12-24: Maven target scenarios
+
+- `inventory.Environment` owns the unified Maven snapshot; `java>=7/v1` denotes raw `[1.7,1.9),[9,)`, not `[7,)`. Explicit numeric lists preserve family/patch precision. Python and unknown fields are rejected.
+- `mavenversion` owns symbolic JDK predicates and task-local scenario exploration. Engines resolve each hypothesis natively before merging. POM compiler/toolchain/property declarations contribute candidates and provenance without narrowing the fallback or overriding explicit targets.
+- Unresolved predicates remain conditional with coverage diagnostics. At most 128 native attempts are allowed; exceeding the bound returns an error without publishing a truncated graph. No runtime executable, host OS, or finite future JDK enumeration is used.
+- Declarations retain conjunctions; separate declarations represent alternative paths. Activation is confirmed when any unconditional declaration exists, conditional when all paths have conditions, and unknown without declarations. This is relative to the target policy, not proof of deployment.
+- A shared CLI capability assertion makes old binaries reject the new policy instead of ignoring JSON fields. Evaluator revision participates in platform cache fingerprints.
+- Targeted inventory/Maven tests and four-path engine acceptance passed in the TanSpec workspace. Coordinated module releases remain pending; do not claim published consumers compile with the new contract yet.
+- Endpoint regression exposed semver.Set.Intersect creating a unit span for touching open bounds. JDK-domain interval algebra now retains bound openness and uses Maven's native parser/comparator, shared by both engines. Tests cover empty production gaps, closed singleton intersections, unions, patch precision and input immutability; targeted inventory/Maven coverage is 73.5% / 84.5%.
+
 ## 2026-12-23: Parser source evidence metadata
 
 - References optionally retain `kind`, `original_name` and `version_reason`. Initial kinds are manifest declarations, source imports and installation commands; absence means that the producer did not report a kind. Existing JSON readers remain compatible with these additive fields.
