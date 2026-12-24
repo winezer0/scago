@@ -16,6 +16,7 @@ import (
 
 const (
 	JDKConditionPrefix   = "jdk="
+	ScenarioTraceLog     = "Maven target scenario pending=%q conditions=%v"
 	maximumScenarios     = 128
 	scenarioLimitMessage = "Maven target analysis exceeds 128 conditional branches; specify a target JDK or profiles"
 )
@@ -60,33 +61,12 @@ func (s *Scenario) Candidates(versions []string) {
 
 // JDK chooses a profile predicate or requests a separate native resolution.
 func (s *Scenario) JDK(expression string) bool {
-	s.mu.Lock()
-	defer s.mu.Unlock()
-	expression = strings.TrimSpace(expression)
-	negative := false
-	for strings.HasPrefix(expression, "!") {
-		negative = !negative
-		expression = strings.TrimPrefix(expression, "!")
-	}
-	key := JDKConditionPrefix + expression
-	if choice, ok := s.choices[key]; ok {
-		return choice != negative
-	}
-	possible, certain := s.target.Match(expression)
-	if !possible {
-		return negative
-	}
-	if certain {
-		return !negative
-	}
-	if s.pending == "" || key < s.pending {
-		s.pending = key
-	}
-	return false // This draft result is discarded before publication.
+	return s.Activate(JDKActivation(expression))
 }
 
 // Choose separates unresolved OS/file/property predicates without consulting
-// the scanning host. Keys must include the declaring POM and original condition.
+// the scanning host. Prefer Activate for canonical target conditions; opaque
+// keys must retain the declaring context when that context changes the fact.
 func (s *Scenario) Choose(key string) bool {
 	s.mu.Lock()
 	defer s.mu.Unlock()
@@ -112,6 +92,14 @@ func (s *Scenario) Conditions() []string {
 	}
 	slices.Sort(keys)
 	return append([]string{s.target.Label()}, keys...)
+}
+
+// PendingCondition identifies the unresolved predicate that will split this
+// draft. An empty value means the current hypothesis completed without a split.
+func (s *Scenario) PendingCondition() string {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	return s.pending
 }
 
 // Explore runs native analysis independently for every discovered hypothesis.
@@ -182,7 +170,7 @@ func Explore[T any](ctx context.Context, targets []JDKTarget, run func(context.C
 
 func (s *Scenario) restrict(key string, chosen bool) bool {
 	if !strings.HasPrefix(key, JDKConditionPrefix) {
-		return true
+		return s.consistentActivations()
 	}
 	expression := strings.TrimPrefix(key, JDKConditionPrefix)
 	if strings.HasPrefix(expression, "!") {
