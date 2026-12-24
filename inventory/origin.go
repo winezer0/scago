@@ -60,6 +60,10 @@ func WithOrigin(document Document, origin Origin) Document {
 			}
 			declaration.Evidence = bindReferences(declaration.Evidence, origin)
 			declaration.ID = identity(declarationPrefix, declaration.NodeID, declaration.Version, declaration.Scope, declaration.DeclaredScope, declaration.EffectiveScope, declaration.Optional, declaration.Conditions, declaration.Exclusions, declaration.Evidence)
+			if declaration.Disposition != "" {
+				declaration.ID = ""
+				declaration.ID = NormalizeStandaloneDeclarations([]Declaration{*declaration})[0].ID
+			}
 			declarationIDs[previous] = declaration.ID
 		}
 	}

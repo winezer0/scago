@@ -105,7 +105,7 @@ func attachStandardProvenance(output *cycloneDXDocument, document Document) {
 		sort.Strings(toolRefs)
 		if len(toolRefs) > 0 {
 			field := "name"
-			if component.PURL != "" {
+			if component.PURL != "" && inventory.IdentityComplete(component) {
 				field = "purl"
 			}
 			evidence.Identity = []cdxIdentity{{Field: field, Tools: toolRefs}}

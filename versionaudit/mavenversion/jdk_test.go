@@ -11,6 +11,15 @@ func TestJDKActivationKnownAndUnknown(t *testing.T) {
 		match, known  bool
 	}{
 		{"1.8", "1.8.0_402", true, true},
+		// A Java release label is not the raw java.version used by Maven.
+		{"8", "1.8.0_402", false, true},
+		{"[7,)", "1.7.0_80", false, true},
+		{"[7,)", "1.8.0_402", false, true},
+		{"[7,)", "9.0.4", true, true},
+		{"[1.7,)", "1.7.0_80", true, true},
+		{"[1.7,)", "17.0.2", true, true},
+		{"1.4", "1.8.0_402", false, true},
+		{"1.4", "17.0.2", false, true},
 		{"!1.8", "17.0.2", true, true},
 		{"zulu64", "zulu64-17", true, true},
 		{"[17,22)", "17.0.2", true, true},

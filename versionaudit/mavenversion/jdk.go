@@ -32,16 +32,10 @@ func MatchJDK(spec, version string) (match, known bool) {
 	if !numericJDKVersion.MatchString(version) {
 		return false, false
 	}
-	bounds := strings.FieldsFunc(spec, func(r rune) bool { return strings.ContainsRune("[](),", r) })
-	if len(bounds) == 0 {
+	if !supportedJDKRange(spec) {
 		return false, false
 	}
-	for _, bound := range bounds {
-		if !numericJDKVersion.MatchString(strings.TrimSpace(bound)) {
-			return false, false
-		}
-	}
-	constraint, err := semver.Maven.ParseConstraint(spec)
+	constraint, err := parseJDKSet(spec)
 	if err != nil {
 		return false, false
 	}
@@ -49,5 +43,21 @@ func MatchJDK(spec, version string) (match, known bool) {
 	if err != nil {
 		return false, false
 	}
-	return constraint.MatchVersion(parsed), true
+	return constraint.matches(parsed), true
+}
+
+func supportedJDKRange(spec string) bool {
+	if strings.ContainsAny(spec, "${} \t\r\n") {
+		return false
+	}
+	bounds := strings.FieldsFunc(spec, func(r rune) bool { return strings.ContainsRune("[](),", r) })
+	if len(bounds) == 0 {
+		return false
+	}
+	for _, bound := range bounds {
+		if !numericJDKVersion.MatchString(strings.TrimSpace(bound)) {
+			return false
+		}
+	}
+	return true
 }

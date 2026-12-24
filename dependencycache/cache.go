@@ -19,7 +19,7 @@ import (
 )
 
 const (
-	formatDirectory = "v1"
+	formatDirectory = "v2"
 
 	ReleaseNotFoundTTL = 12 * time.Hour
 
@@ -35,7 +35,7 @@ const (
 	maxBody                  = 4 << 20
 	entrySuffix              = ".json"
 	lockSuffix               = ".lock"
-	formatVersion            = 1
+	formatVersion            = 2
 	maxLockAge               = 2 * time.Minute
 	lockPoll                 = 25 * time.Millisecond
 	OutcomeHeader            = "X-Dependency-Cache"
@@ -47,7 +47,8 @@ const (
 	headerNoCache            = "Cache-Control"
 )
 
-// Config owns persistent storage. Empty Directory disables caching.
+// Config owns persistent storage. Empty Directory disables persistence; an
+// explicitly installed task session can still reuse in-memory metadata.
 // Refresh bypasses fresh reads; validation requests may still use stored validators.
 type Config struct {
 	Directory string `json:"directory"`
@@ -79,7 +80,8 @@ type entry struct {
 }
 
 // New wraps base without mutating it. The caller owns the HTTP client and transport.
-// A cookie jar disables persistence because its request identity is not explicit.
+// A cookie jar disables reuse because its request identity is not explicit.
+// Requests with explicit headers use only task-local storage, never shared disk.
 func New(base *http.Client, config Config) *Client {
 	if base == nil {
 		base = http.DefaultClient
@@ -101,8 +103,15 @@ func (t *Client) Stats() Stats {
 // Do preserves status/errors and caches final Maven responses by the original route.
 // Redirect validation and credential routing remain owned by the caller HTTP client.
 func (t *Client) Do(r *http.Request) (*http.Response, error) {
+	if s := sessionFrom(r.Context()); s != nil && t.base.Jar == nil && resourceTTL(r) != 0 {
+		return s.do(t, r)
+	}
+	return t.do(r)
+}
+
+func (t *Client) do(r *http.Request) (*http.Response, error) {
 	ttl := resourceTTL(r)
-	if t.config.Directory == "" || ttl == 0 {
+	if t.config.Directory == "" || ttl == 0 || len(r.Header) != 0 {
 		return t.network(r)
 	}
 	if err := r.Context().Err(); err != nil {
@@ -208,12 +217,9 @@ type joinedBody struct {
 }
 
 func requestKey(r *http.Request) string {
-	// Include every header to isolate all authorization schemes and representation variants.
-	// Neither the URL nor headers are persisted: only their one-way digest is a filename.
-	var buf bytes.Buffer
-	fmt.Fprintln(&buf, r.URL.String())
-	r.Header.Write(&buf)
-	return digest(buf.Bytes())
+	// Repository URL and artifact path identify the downloaded resource. Headers,
+	// including credentials, never enter the key or shared storage identity.
+	return digest([]byte(r.URL.String()))
 }
 func digest(b []byte) string { s := sha256.Sum256(b); return hex.EncodeToString(s[:]) }
 func resourceTTL(r *http.Request) time.Duration {

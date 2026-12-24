@@ -1,5 +1,22 @@
 # Implementation notes
 
+## 2026-12-24: Maven target scenarios
+
+- `inventory.Environment` owns the unified Maven snapshot; `java>=7/v1` denotes raw `[1.7,1.9),[9,)`, not `[7,)`. Explicit numeric lists preserve family/patch precision. Python and unknown fields are rejected.
+- `mavenversion` owns symbolic JDK predicates and task-local scenario exploration. Engines resolve each hypothesis natively before merging. POM compiler/toolchain/property declarations contribute candidates and provenance without narrowing the fallback or overriding explicit targets.
+- Unresolved predicates remain conditional with coverage diagnostics. At most 128 native attempts are allowed; exceeding the bound returns an error without publishing a truncated graph. No runtime executable, host OS, or finite future JDK enumeration is used.
+- Declarations retain conjunctions; separate declarations represent alternative paths. Activation is confirmed when any unconditional declaration exists, conditional when all paths have conditions, and unknown without declarations. This is relative to the target policy, not proof of deployment.
+- A shared CLI capability assertion makes old binaries reject the new policy instead of ignoring JSON fields. Evaluator revision participates in platform cache fingerprints.
+- Targeted inventory/Maven tests and four-path engine acceptance passed in the TanSpec workspace. Coordinated module releases remain pending; do not claim published consumers compile with the new contract yet.
+- Endpoint regression exposed semver.Set.Intersect creating a unit span for touching open bounds. JDK-domain interval algebra now retains bound openness and uses Maven's native parser/comparator, shared by both engines. Tests cover empty production gaps, closed singleton intersections, unions, patch precision and input immutability; targeted inventory/Maven coverage is 73.5% / 84.5%.
+
+## 2026-12-23: Parser source evidence metadata
+
+- References optionally retain `kind`, `original_name` and `version_reason`. Initial kinds are manifest declarations, source imports and installation commands; absence means that the producer did not report a kind. Existing JSON readers remain compatible with these additive fields.
+- Source spelling is evidence, not a distribution-name mapping or a resolved version assertion. File positions retain their explicit coordinate conventions. JSON roundtrip and evidence deduplication are covered by `TestSourceEvidenceSurvivesJSONAndMerge`.
+- No Maven mediation algorithm was moved into scago. Engine selection and graph traversal remain independently owned, as requested.
+- Verified with the TanSpec local go.work: inventory tests and targeted vet passed. This contract change is committed on the existing feature branch; no main merge or tag publication is included.
+
 ## 2026-12-23: 16-character inventory identity hashes
 
 - New inventory identities use the first 64 bits of SHA-256, rendered as 16 lowercase hexadecimal characters. Component, node, declaration, relation, query, decision and diagnostic aggregation identities share this size; package-cache digests remain full length.
@@ -60,3 +77,51 @@
 - AggregateDiagnostics groups structured subjects, canonicalizes condition/evidence order, retains distinct instances and combines attribution conservatively. Incomplete preserves raw coverage semantics; IncompleteForScope is the explicit audit-policy projection. WithOrigin remaps diagnostic component/node/declaration references. ValidateReferences checks occurrence links; explicit graph filtering clears removed links and revokes attribution completeness.
 - Repository HTTP 401 and 403 now have distinct authentication/permission diagnostic codes. No URL or credential inspection is used.
 - Local four-worktree verification uses TanSpec's ignored go.work. Public packages remain independent of TanSpec. Targeted inventory tests and graph round trips passed; inventory package statement coverage was 73.4%. Source publication and consumer dependency pinning remain separate delivery steps.
+
+## 2026-12-24: Task-scoped Maven metadata reuse
+
+- Added dependencycache.WithSession and ReadFile at the existing download boundary. One scan owns bounded raw HTTP/local-file bytes (64 MiB, 4096 entries, 4 MiB per body) and coalesces concurrent identical reads. Models, Profile activation and version mediation remain engine-owned and scenario-local. Missing local files are not retained; cancellation is never cached. Capacity exhaustion falls through without failing analysis.
+- Resource keys contain only repository URL/artifact path, not request headers or authentication fingerprints, as explicitly requested. Task entries keep request/configuration guards in memory and replace a resource entry when they change. Requests with explicit headers never read/write shared disk entries; authenticated metadata can only be reused in its task. Cookie jars bypass reuse; cookie-bearing responses with no jar can reuse raw bytes but never replay/store Set-Cookie. no-store and Vary:* still bypass response caching.
+- Shared disk storage uses v2 to separate the new URL-only identity from old header-keyed entries. Old v1 files are not deleted or migrated. Header-free metadata retains existing expiry, revalidation, offline and locking behavior.
+- Failed attempts retain only error/status and Retry-After as task-local backoff state; they never cache an error page or cookies. First short cooldown preserves the engines' 250 ms recovery retry; repeated failures cool down for 30 seconds, or longer when Retry-After requires it. Original failure causes/statuses survive so fallback and coverage diagnostics remain meaningful.
+- Real replay showed the initial attempt was insufficient: excluding Set-Cookie prevented task reuse, and applying no-store to rate-limit backoff ignored a roughly 900-second Retry-After. Kept HTTP cache policy separate from request scheduling. With those corrected, a real OpenSCA replay recorded 27,563 memory outcomes and 635 cooldown outcomes, but reached the existing 128-scenario limit with no graph. This does not establish successful real-project analysis.
+- Targeted dependencycache tests and vet pass; statement coverage is 82.2%. Tests cover request coalescing, independent tasks, source/credential changes without credential keys, disk isolation, fallback, expiry/recovery, Retry-After, cancellation, local snapshots and bounded admission. Consumer verification uses the existing ignored go.work; no publication or native arbitration extraction.
+
+## 2026-12-24: Correlate target activation predicates without changing mediation
+
+- Added canonical target activation conditions in the existing Maven target-domain package. Identical environment/OS facts share one choice across POMs; file facts retain their owning POM, and exists/missing are complements. Equality constraints eliminate conflicting architecture/name/version or environment values. Only proven OS-family exclusions are applied; mac/unix overlap and opaque regex conditions remain possible. Regex text preserves case.
+- Read-only evaluation and conjunction vetoes prevent diagnostics or known false/contradictory conditions from creating branches. Existing JDK range restriction, native engine mediation and the 128-attempt failure boundary remain intact. Debug tracing exposes the pending condition and hypothesis.
+- Targeted mavenversion/dependencycache tests and vet pass with the coordinated workspace. Measured statement coverage: mavenversion 86.2%, dependencycache 82.2%. Cross-POM facts, contradictory conditions, mutually exclusive values, negation, relative-file owners and overlapping families have regressions.
+- User selected delivery option C: ship these bounded fixes, retaining the failed real-project acceptance. Cross-POM property-use analysis and a conditional-graph contract are not implemented. No claim that all unknown Profile combinations can now be resolved.
+
+## 2026-12-24: Demand-driven Maven Profile properties
+
+- Added immutable ConditionalProperty values in mavenversion. Native parsers keep their own property values/evidence; the shared helper only selects a conditional override in its current Scenario. Unread properties do not request a scenario. Earlier overrides, fallback values and activeByDefault suppression are evaluated on demand.
+- A first implementation still read earlier overrides while the later override was unresolved. The ordered-override regression exposed four completed hypotheses instead of three. Unknown reads now return a provisional native value and request replay without reading earlier overrides; Explore discards that draft before publication. Known suppression/false activation short-circuits irrelevant predicates.
+- Targeted mavenversion tests and vet pass. Regressions cover unread bindings, fallback/override order, conditional defaults, known suppression and known-false overrides. Consumers use the coordinated ignored go.work; no identity, inventory schema, native version mediation or branch-limit changes.
+- This is demand-driven property resolution, not a complete cross-POM dependency-impact solver. Graph-bearing Profile combinations can still exceed 128 attempts. TanSpec records the separate real-project acceptance; no publication or main merge.
+
+## 2026-12-24: Publish completed Maven hypotheses within an exploration budget
+
+- The user approved changing the exhaustion contract: return completed native graphs with explicit partial coverage instead of discarding every result. Explore now returns ScenarioLimitError (wrapping ErrScenarioLimit) with attempt/completed/pending counts and pending hypotheses. Its shared mvn_profile_exploration_limited diagnostic is task-wide, coverage-incomplete and cannot be removed by development-scope projection. Zero completed graphs still means no publishable inventory.
+- Depth-first completion within a target and round-robin scheduling across target JDKs replace breadth-first expansion. A draft records all unknown predicates it reads; disjoint prefix assignments are replayed before acceptance. This avoids one whole-model replay per unknown predicate. Conditional-property drafts remain provisional, never published; native mediation remains engine-owned.
+- Bound both native attempts (128) and retained complete graphs (16). The first depth-first-only attempt still ran beyond five minutes on real vrs-web; a 90-second stack/CPU sample showed repeated native POM/model parsing and allocation. Attempt limits alone did not bound retained graph/export cost. Batched reads plus the completed-graph cap resolved this replay. These are domain defaults, not claims of exhaustive coverage or a wall-clock guarantee for an individual native resolution.
+- Tests cover 100 independent reads reaching a complete graph on call two, exhaustive 8/16-assignment boundaries without false partial status, target fairness, zero completed results, draft rejection, and native-error/cancellation/deadline propagation after prior completed results. Shared tests and vet pass; measured statement coverage: mavenversion 88.8%, inventory 73.5%. No full-suite or race result is claimed.
+- Both engines' real vrs-web SDK/CLI replays now retain 400 components: 30 native resolutions, 16 completed graphs, five pending hypotheses. The 34-case real Maven oracle passes. No full cross-POM impact solver, POM-depth pruning, release/tag or main merge; consumers still use the coordinated ignored go.work.
+
+
+## 2026-12-24: Explicit Maven platform and incomplete identities
+
+- MavenEnvironment.OS freezes target Java os.name/os.arch/os.version. WithTargetOS applies facts to each replay; no scanning-host inference. Supported OS-name/family implications rule out contradictory hypotheses. Empty or unsupported facts remain unknown.
+- Optional identity_status=incomplete distinguishes unresolved expressions from concrete package identities. The original expression, IDs and graph remain internal evidence. Stable coverage diagnostics, matching exclusion and JSON roundtrip are tested.
+- CycloneDX omits unresolved PURLs and attributes analyzer identity evidence to name instead. Components and graph references remain exportable. No database migration or native mediation extraction.
+- inventory/sbom/mavenversion tests and vet pass, including explicit platform, negation/regex, idempotence, serialization and export. Consumers still use source go.work; no release is claimed.
+
+- Final shared statement coverage: inventory 74.3%, sbom 90.4%, mavenversion 88.6%. No repository-wide coverage threshold is claimed. Final reviewed adapter packages and TanSpec backend build pass.
+
+## 2026-12-24: Package query projection and non-propagated evidence
+
+- MavenPackageQuery is an explicit opt-in projection for package/version matchers. It removes only classifier/type from a copy, rejects unknown core coordinates and unrelated qualifiers, and never guesses a platform. General ForMatching remains strict; observed component identity is unchanged.
+- Standalone declarations retain subject/owner PURL, context, disposition/reason, conditions, exclusions and source references without inventing effective nodes. Deterministic IDs include declaration scopes and origin-bound evidence. Normalize, serialization and native output limits bound evidence size.
+- inventory/sbom tests and vet pass, covering projection boundaries, independent-origin merge, reference validity and JSON roundtrip. An initial merge fixture omitted Result.Origin; corrected the fixture to exercise actual origin binding.
+- No native Maven mediation was extracted. Coordinated consumers still require local go.work; no formal release or dependency upgrade is claimed.

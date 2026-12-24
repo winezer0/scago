@@ -62,7 +62,7 @@ func Normalize(document Document) Document {
 	document.ProjectComponents = normalizeComponents(document.ProjectComponents, document.Origin)
 	document.Nodes = append([]Node(nil), document.Nodes...)
 	document.Relations = append([]Relation(nil), document.Relations...)
-	document.Declarations = append([]Declaration(nil), document.Declarations...)
+	document.Declarations = NormalizeStandaloneDeclarations(document.Declarations)
 	document.Decisions = append([]Decision(nil), document.Decisions...)
 	for i := range document.Decisions {
 		if document.Decisions[i].ID == "" {
@@ -95,6 +95,7 @@ func Normalize(document Document) Document {
 		}
 	}
 	document = separateProjectFacts(document)
+	document = diagnoseIdentities(document)
 	declarationsByNode := make(map[string][]string)
 	for _, component := range append(append([]Component(nil), document.Components...), document.ProjectComponents...) {
 		for _, declaration := range component.Declarations {
@@ -183,7 +184,7 @@ func validateDocument(document Document) error {
 	if err := ValidateReferences(document); err != nil {
 		return err
 	}
-	if len(document.Components)+len(document.ProjectComponents) > DefaultMaxComponents || len(document.Nodes) > DefaultMaxNodes || len(document.Relations) > DefaultMaxEdges {
+	if len(document.Components)+len(document.ProjectComponents) > DefaultMaxComponents || len(document.Nodes) > DefaultMaxNodes || len(document.Relations) > DefaultMaxEdges || len(document.Declarations) > DefaultMaxEdges {
 		return fmt.Errorf("inventory exceeds graph limits")
 	}
 	return nil

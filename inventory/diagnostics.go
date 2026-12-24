@@ -6,16 +6,17 @@ import (
 )
 
 const (
-	DiagnosticPolicy                   = "policy"
-	DiagnosticCoverage                 = "coverage"
-	DiagnosticExecution                = "execution"
-	CoverageNone                       = "none"
-	CoverageIncomplete                 = "incomplete"
-	DiagnosticBuildDisabled            = "build_disabled"
-	DiagnosticProfileActivationUnknown = "mvn_profile_activation_unknown"
-	DiagnosticLegacy                   = "legacy_diagnostic"
-	DiagnosticSeverityInfo             = "info"
-	DiagnosticSeverityWarning          = "warning"
+	DiagnosticPolicy                    = "policy"
+	DiagnosticCoverage                  = "coverage"
+	DiagnosticExecution                 = "execution"
+	CoverageNone                        = "none"
+	CoverageIncomplete                  = "incomplete"
+	DiagnosticBuildDisabled             = "build_disabled"
+	DiagnosticProfileActivationUnknown  = "mvn_profile_activation_unknown"
+	DiagnosticProfileExplorationLimited = "mvn_profile_exploration_limited"
+	DiagnosticLegacy                    = "legacy_diagnostic"
+	DiagnosticSeverityInfo              = "info"
+	DiagnosticSeverityWarning           = "warning"
 )
 
 // Incomplete reports whether a diagnostic prevents a complete coverage claim.
