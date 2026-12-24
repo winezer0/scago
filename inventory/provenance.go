@@ -3,22 +3,24 @@ package inventory
 import "encoding/json"
 
 const (
-	SchemaVersion          = "1.0"
-	FormatJSON             = "scago-inventory-json"
-	OriginAnalyzer         = "analyzer"
-	OriginImport           = "import"
-	StatusComplete         = "complete"
-	StatusPartial          = "partial"
-	StatusFailed           = "failed"
-	DecisionMediation      = "mediation"
-	DecisionReplacement    = "replacement"
-	DecisionOverride       = "override"
-	DecisionExclusion      = "exclusion"
-	EvidenceManifest       = "manifest"
-	EvidenceSourceImport   = "source_import"
-	EvidenceInstallCommand = "install_command"
-	VersionNotDeclared     = "not_declared"
-	VersionNotResolved     = "not_resolved"
+	SchemaVersion            = "1.0"
+	FormatJSON               = "scago-inventory-json"
+	OriginAnalyzer           = "analyzer"
+	OriginImport             = "import"
+	StatusComplete           = "complete"
+	StatusPartial            = "partial"
+	StatusFailed             = "failed"
+	DecisionMediation        = "mediation"
+	DecisionReplacement      = "replacement"
+	DecisionOverride         = "override"
+	DecisionExclusion        = "exclusion"
+	EvidenceManifest         = "manifest"
+	EvidenceSourceImport     = "source_import"
+	EvidenceInstallCommand   = "install_command"
+	VersionNotDeclared       = "not_declared"
+	VersionNotResolved       = "not_resolved"
+	DeclarationNotPropagated = "not_propagated"
+	ReasonExternalOptional   = "external_optional"
 )
 
 // Origin records execution provenance, independently of tools declared in an input SBOM.
@@ -89,16 +91,22 @@ type Relation struct {
 
 // Declaration preserves per-path semantics. Optional nil means not reported.
 type Declaration struct {
-	DeclaredScope  string      `json:"declared_scope,omitempty"`
-	EffectiveScope string      `json:"effective_scope,omitempty"`
-	ID             string      `json:"id"`
-	NodeID         string      `json:"node_id,omitempty"`
-	Version        string      `json:"version,omitempty"`
-	Scope          string      `json:"scope,omitempty"`
-	Optional       *bool       `json:"optional,omitempty"`
-	Conditions     []string    `json:"conditions,omitempty"`
-	Exclusions     []string    `json:"exclusions,omitempty"`
-	Evidence       []Reference `json:"evidence,omitempty"`
+	// Standalone declarations describe observed syntax without creating an effective node.
+	SubjectPURL    string            `json:"subject_purl,omitempty"`
+	OwnerPURL      string            `json:"owner_purl,omitempty"`
+	Context        map[string]string `json:"context,omitempty"`
+	Disposition    string            `json:"disposition,omitempty"`
+	Reason         string            `json:"reason,omitempty"`
+	DeclaredScope  string            `json:"declared_scope,omitempty"`
+	EffectiveScope string            `json:"effective_scope,omitempty"`
+	ID             string            `json:"id"`
+	NodeID         string            `json:"node_id,omitempty"`
+	Version        string            `json:"version,omitempty"`
+	Scope          string            `json:"scope,omitempty"`
+	Optional       *bool             `json:"optional,omitempty"`
+	Conditions     []string          `json:"conditions,omitempty"`
+	Exclusions     []string          `json:"exclusions,omitempty"`
+	Evidence       []Reference       `json:"evidence,omitempty"`
 }
 
 // Decision records an override, replacement, or mediation without overwriting declarations.

@@ -118,3 +118,10 @@
 - inventory/sbom/mavenversion tests and vet pass, including explicit platform, negation/regex, idempotence, serialization and export. Consumers still use source go.work; no release is claimed.
 
 - Final shared statement coverage: inventory 74.3%, sbom 90.4%, mavenversion 88.6%. No repository-wide coverage threshold is claimed. Final reviewed adapter packages and TanSpec backend build pass.
+
+## 2026-12-24: Package query projection and non-propagated evidence
+
+- MavenPackageQuery is an explicit opt-in projection for package/version matchers. It removes only classifier/type from a copy, rejects unknown core coordinates and unrelated qualifiers, and never guesses a platform. General ForMatching remains strict; observed component identity is unchanged.
+- Standalone declarations retain subject/owner PURL, context, disposition/reason, conditions, exclusions and source references without inventing effective nodes. Deterministic IDs include declaration scopes and origin-bound evidence. Normalize, serialization and native output limits bound evidence size.
+- inventory/sbom tests and vet pass, covering projection boundaries, independent-origin merge, reference validity and JSON roundtrip. An initial merge fixture omitted Result.Origin; corrected the fixture to exercise actual origin binding.
+- No native Maven mediation was extracted. Coordinated consumers still require local go.work; no formal release or dependency upgrade is claimed.

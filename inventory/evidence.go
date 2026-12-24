@@ -1,6 +1,23 @@
 package inventory
 
-import "encoding/json"
+import (
+	"encoding/json"
+	"sort"
+)
+
+// NormalizeStandaloneDeclarations preserves non-effective evidence independently
+// of effective component statistics, matching, and standard dependency edges.
+func NormalizeStandaloneDeclarations(values []Declaration) []Declaration {
+	values = distinctEvidence[Declaration](nil, values)
+	for i := range values {
+		d := &values[i]
+		if d.ID == "" {
+			d.ID = identity(declarationPrefix, d.SubjectPURL, d.OwnerPURL, d.Context, d.Disposition, d.Reason, d.Version, d.Scope, d.DeclaredScope, d.EffectiveScope, d.Optional, d.Conditions, d.Exclusions, d.Evidence)
+		}
+	}
+	sort.Slice(values, func(i, j int) bool { return values[i].ID < values[j].ID })
+	return values
+}
 
 // MergeComponentEvidence combines records of the same component identity without
 // discarding occurrence declarations. It owns the resulting slices.
