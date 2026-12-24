@@ -120,9 +120,7 @@ func (s *Scenario) Activate(conditions ...ActivationCondition) bool {
 	for _, condition := range conditions {
 		if _, known := s.evaluateCondition(condition); !known {
 			key := condition.key()
-			if s.pending == "" || key < s.pending {
-				s.pending = key
-			}
+			s.requestCondition(key)
 			break
 		}
 	}

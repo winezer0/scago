@@ -2,9 +2,7 @@ package mavenversion
 
 import (
 	"context"
-	"errors"
 	"fmt"
-	"maps"
 	"regexp"
 	"slices"
 	"strconv"
@@ -15,14 +13,9 @@ import (
 )
 
 const (
-	JDKConditionPrefix   = "jdk="
-	ScenarioTraceLog     = "Maven target scenario pending=%q conditions=%v"
-	maximumScenarios     = 128
-	scenarioLimitMessage = "Maven target analysis exceeds 128 conditional branches; specify a target JDK or profiles"
+	JDKConditionPrefix = "jdk="
+	ScenarioTraceLog   = "Maven target scenario pending=%q conditions=%v"
 )
-
-// ErrScenarioLimit prevents silently publishing an arbitrarily truncated graph.
-var ErrScenarioLimit = errors.New(scenarioLimitMessage)
 
 type scenarioKey struct{}
 
@@ -33,6 +26,7 @@ type Scenario struct {
 	target     JDKTarget
 	choices    map[string]bool
 	pending    string
+	unresolved map[string]bool
 	candidates map[string]bool
 }
 
@@ -73,10 +67,20 @@ func (s *Scenario) Choose(key string) bool {
 	if choice, ok := s.choices[key]; ok {
 		return choice
 	}
+	s.requestCondition(key)
+	return false
+}
+
+// requestCondition records every predicate read by this draft. The explorer
+// replays their joint assignment before accepting any native result.
+func (s *Scenario) requestCondition(key string) {
+	if s.unresolved == nil {
+		s.unresolved = map[string]bool{}
+	}
+	s.unresolved[key] = true
 	if s.pending == "" || key < s.pending {
 		s.pending = key
 	}
-	return false
 }
 
 // Conditions returns a stable conjunction for one completed native graph.
@@ -100,72 +104,6 @@ func (s *Scenario) PendingCondition() string {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	return s.pending
-}
-
-// Explore runs native analysis independently for every discovered hypothesis.
-// Drafts are discarded if an unresolved predicate is encountered. Publish must
-// not retain pointers to mutable engine state from later runs.
-func Explore[T any](ctx context.Context, targets []JDKTarget, run func(context.Context) (T, error)) ([]T, [][]string, error) {
-	var values []T
-	var conditions [][]string
-	var queue []*Scenario
-	for _, target := range targets {
-		queue = append(queue, &Scenario{target: target, choices: map[string]bool{}})
-	}
-	attempts := 0
-	seenTargets := map[string]bool{}
-	fallback := false
-	for _, t := range targets {
-		seenTargets[t.Label()] = true
-		fallback = fallback || t.Label() == "Java >=7"
-	}
-	for len(queue) > 0 {
-		if err := ctx.Err(); err != nil {
-			return nil, nil, err
-		}
-		if attempts >= maximumScenarios {
-			return nil, nil, ErrScenarioLimit
-		}
-		attempts++
-		s := queue[0]
-		queue = queue[1:]
-		value, err := run(context.WithValue(ctx, scenarioKey{}, s))
-		if err != nil {
-			return nil, nil, err
-		}
-		if fallback {
-			versions := make([]string, 0, len(s.candidates))
-			for v := range s.candidates {
-				versions = append(versions, v)
-			}
-			slices.Sort(versions)
-			for _, v := range versions {
-				t, parseErr := TargetJDK(v)
-				if parseErr != nil || seenTargets[t.Label()] {
-					continue
-				}
-				intersection := t.set.intersection(ProductionJDKs().set)
-				if intersection.Empty() {
-					continue
-				}
-				seenTargets[t.Label()] = true
-				queue = append(queue, &Scenario{target: t, choices: map[string]bool{}})
-			}
-		}
-		if s.pending == "" {
-			values = append(values, value)
-			conditions = append(conditions, s.Conditions())
-			continue
-		}
-		for _, chosen := range []bool{false, true} {
-			next := &Scenario{target: s.target, choices: maps.Clone(s.choices)}
-			next.choices[s.pending] = chosen
-			if next.restrict(s.pending, chosen) {
-				queue = append(queue, next)
-			}
-		}
-	}
-	return values, conditions, nil
 }
 
 func (s *Scenario) restrict(key string, chosen bool) bool {
