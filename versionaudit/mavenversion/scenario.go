@@ -24,6 +24,7 @@ type scenarioKey struct{}
 type Scenario struct {
 	mu         sync.Mutex
 	target     JDKTarget
+	os         inventory.MavenOS
 	choices    map[string]bool
 	pending    string
 	unresolved map[string]bool

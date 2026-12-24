@@ -90,7 +90,7 @@ func (q *scenarioFrontier) limit(attempts, completed int) *ScenarioLimitError {
 }
 
 func (s *Scenario) clone() *Scenario {
-	return &Scenario{target: s.target, choices: maps.Clone(s.choices)}
+	return &Scenario{target: s.target, os: s.os, choices: maps.Clone(s.choices)}
 }
 
 // expand partitions the remaining assignments into disjoint prefixes. Its last
@@ -151,6 +151,7 @@ func Explore[T any](ctx context.Context, targets []JDKTarget, run func(context.C
 			return values, conditions, nil
 		}
 		attempts++
+		s.os, _ = ctx.Value(targetOSKey{}).(inventory.MavenOS)
 		value, err := run(context.WithValue(ctx, scenarioKey{}, s))
 		if ctx.Err() != nil {
 			return nil, nil, ctx.Err()

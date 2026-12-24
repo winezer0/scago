@@ -32,6 +32,7 @@ type Document struct {
 
 // Component identifies one software package using its canonical package URL.
 type Component struct {
+	IdentityStatus   string            `json:"identity_status,omitempty"`
 	ID               string            `json:"id"`
 	Context          map[string]string `json:"context,omitempty"`
 	Evidence         []Reference       `json:"evidence,omitempty"`
@@ -197,7 +198,7 @@ func ForMatching(document Document) Document {
 	components := make([]Component, 0, len(document.Components))
 	identities := make(map[string]bool)
 	for _, component := range document.Components {
-		if DevelopmentOnly(component) || component.PURL == "" || component.Ecosystem == "" {
+		if DevelopmentOnly(component) || !IdentityComplete(component) || component.PURL == "" || component.Ecosystem == "" {
 			continue
 		}
 		if projectIDs[ComponentID(component, document.Origin)] {

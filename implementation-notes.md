@@ -108,3 +108,13 @@
 - Bound both native attempts (128) and retained complete graphs (16). The first depth-first-only attempt still ran beyond five minutes on real vrs-web; a 90-second stack/CPU sample showed repeated native POM/model parsing and allocation. Attempt limits alone did not bound retained graph/export cost. Batched reads plus the completed-graph cap resolved this replay. These are domain defaults, not claims of exhaustive coverage or a wall-clock guarantee for an individual native resolution.
 - Tests cover 100 independent reads reaching a complete graph on call two, exhaustive 8/16-assignment boundaries without false partial status, target fairness, zero completed results, draft rejection, and native-error/cancellation/deadline propagation after prior completed results. Shared tests and vet pass; measured statement coverage: mavenversion 88.8%, inventory 73.5%. No full-suite or race result is claimed.
 - Both engines' real vrs-web SDK/CLI replays now retain 400 components: 30 native resolutions, 16 completed graphs, five pending hypotheses. The 34-case real Maven oracle passes. No full cross-POM impact solver, POM-depth pruning, release/tag or main merge; consumers still use the coordinated ignored go.work.
+
+
+## 2026-12-24: Explicit Maven platform and incomplete identities
+
+- MavenEnvironment.OS freezes target Java os.name/os.arch/os.version. WithTargetOS applies facts to each replay; no scanning-host inference. Supported OS-name/family implications rule out contradictory hypotheses. Empty or unsupported facts remain unknown.
+- Optional identity_status=incomplete distinguishes unresolved expressions from concrete package identities. The original expression, IDs and graph remain internal evidence. Stable coverage diagnostics, matching exclusion and JSON roundtrip are tested.
+- CycloneDX omits unresolved PURLs and attributes analyzer identity evidence to name instead. Components and graph references remain exportable. No database migration or native mediation extraction.
+- inventory/sbom/mavenversion tests and vet pass, including explicit platform, negation/regex, idempotence, serialization and export. Consumers still use source go.work; no release is claimed.
+
+- Final shared statement coverage: inventory 74.3%, sbom 90.4%, mavenversion 88.6%. No repository-wide coverage threshold is claimed. Final reviewed adapter packages and TanSpec backend build pass.

@@ -3,6 +3,8 @@ package mavenversion
 import (
 	"encoding/json"
 	"strings"
+
+	"github.com/winezer0/scago/inventory"
 )
 
 const (
@@ -128,6 +130,9 @@ func (s *Scenario) Activate(conditions ...ActivationCondition) bool {
 }
 
 func (s *Scenario) evaluateCondition(c ActivationCondition) (bool, bool) {
+	if value, known := matchOSCondition(s.os, c); known {
+		return value != c.negative, true
+	}
 	if value, ok := s.choices[c.key()]; ok {
 		return value != c.negative, true
 	}
@@ -163,6 +168,11 @@ func (s *Scenario) inferActivation(c ActivationCondition) (bool, bool) {
 			}
 			if c.kind == activationProperty && other.kind == c.kind && value && c.value != other.value {
 				return false, true
+			}
+		}
+		if value && other.kind == activationOSPrefix+OSName && !strings.HasPrefix(other.value, activationRegexPrefix) {
+			if matched, known := matchOSCondition(inventory.MavenOS{Name: other.value}, c); known {
+				return matched, true
 			}
 		}
 		if !value || c.kind != other.kind || c.value == other.value {

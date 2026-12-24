@@ -164,6 +164,9 @@ func componentOutputRef(component Component, index int) string {
 
 // encodeComponent maps normalized component evidence into CycloneDX fields and properties.
 func encodeComponent(component Component, kind, ref string) cycloneDXComponent {
+	if !inventory.IdentityComplete(component) {
+		component.PURL = ""
+	}
 	return cycloneDXComponent{
 		Type: kind, Name: component.Name, Group: component.Namespace, Version: component.Version,
 		PURL: component.PURL, BOMRef: ref, Scope: standardScope(component.Scope),

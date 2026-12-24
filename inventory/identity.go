@@ -95,6 +95,7 @@ func Normalize(document Document) Document {
 		}
 	}
 	document = separateProjectFacts(document)
+	document = diagnoseIdentities(document)
 	declarationsByNode := make(map[string][]string)
 	for _, component := range append(append([]Component(nil), document.Components...), document.ProjectComponents...) {
 		for _, declaration := range component.Declarations {
