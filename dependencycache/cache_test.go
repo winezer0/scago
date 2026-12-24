@@ -53,13 +53,13 @@ func TestPersistenceExpiryAndIsolation(t *testing.T) {
 			now := time.Now()
 			tr := New(nil, config)
 			tr.now = func() time.Time { return now }
-			if _, b := read(t, tr, server.URL+tc.path, "Basic alpha"); b != tc.body {
+			if _, b := read(t, tr, server.URL+tc.path, ""); b != tc.body {
 				t.Fatal(b)
 			}
 			// New instance simulates a restarted process; no memory entries survive.
 			tr = New(nil, config)
 			tr.now = func() time.Time { return now.Add(tc.ttl - time.Second) }
-			read(t, tr, server.URL+tc.path, "Basic alpha")
+			read(t, tr, server.URL+tc.path, "")
 			if n.Load() != 1 {
 				t.Fatal(n.Load())
 			}
@@ -68,7 +68,7 @@ func TestPersistenceExpiryAndIsolation(t *testing.T) {
 				t.Fatal("credential cache leak")
 			}
 			tr.now = func() time.Time { return now.Add(tc.ttl) }
-			read(t, tr, server.URL+tc.path, "Basic alpha")
+			read(t, tr, server.URL+tc.path, "")
 			if n.Load() != 3 {
 				t.Fatal("entry not expired")
 			}
@@ -98,7 +98,7 @@ func TestRevalidationRefreshAndCorruption(t *testing.T) {
 	if n.Load() != 2 || tr.Stats().Revalidations != 1 {
 		t.Fatal(tr.Stats())
 	}
-	files, _ := filepath.Glob(filepath.Join(cfg.Directory, "v1", "*", "*.json"))
+	files, _ := filepath.Glob(filepath.Join(cfg.Directory, formatDirectory, "*", "*.json"))
 	if len(files) != 1 {
 		t.Fatal(files)
 	}
@@ -191,7 +191,7 @@ func TestCancellationAndStorageFailure(t *testing.T) {
 	tr := New(nil, Config{Directory: directory})
 	req, _ := http.NewRequest("GET", server.URL+"/a.pom", nil)
 	key := requestKey(req)
-	lock := filepath.Join(directory, "v1", key[:2], key+entrySuffix+lockSuffix)
+	lock := filepath.Join(directory, formatDirectory, key[:2], key+entrySuffix+lockSuffix)
 	os.MkdirAll(lock, 0700)
 	ctx, cancel := context.WithTimeout(context.Background(), 20*time.Millisecond)
 	defer cancel()
@@ -226,7 +226,7 @@ func TestBoundsAndEviction(t *testing.T) {
 	for i := 0; i < 10; i++ {
 		read(t, tr, fmt.Sprintf("%s/%d.pom", server.URL, i), "")
 	}
-	marker := filepath.Join(cfg.Directory, "v1", evictionMarker)
+	marker := filepath.Join(cfg.Directory, formatDirectory, evictionMarker)
 	old := time.Now().Add(-2 * evictionInterval)
 	if err := os.Chtimes(marker, old, old); err != nil {
 		t.Fatal(err)
@@ -316,7 +316,7 @@ func TestClientOwnershipAndDefaultCapacity(t *testing.T) {
 func TestEvictionSweepsAreCoordinatedAndRateLimited(t *testing.T) {
 	cfg := Config{Directory: t.TempDir(), MaxBytes: 1000}
 	tr := New(nil, cfg)
-	root := filepath.Join(cfg.Directory, "v1")
+	root := filepath.Join(cfg.Directory, formatDirectory)
 	if err := os.MkdirAll(filepath.Join(root, "aa"), 0700); err != nil {
 		t.Fatal(err)
 	}
