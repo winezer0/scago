@@ -16,6 +16,8 @@ import (
 	"strings"
 	"sync/atomic"
 	"time"
+
+	"github.com/winezer0/scago/cachetime"
 )
 
 const (
@@ -282,8 +284,8 @@ func (t *Client) fresh(e *entry, ttl time.Duration) bool {
 			ttl = MutableNotFoundTTL
 		}
 	}
-	age := t.now().Sub(e.Stored)
-	return age >= 0 && age < ttl
+	age, valid := cachetime.Age(e.Stored, t.now())
+	return valid && age < ttl
 }
 func (t *Client) load(file string) *entry {
 	f, err := os.Open(file)

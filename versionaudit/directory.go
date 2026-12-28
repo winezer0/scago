@@ -15,6 +15,7 @@ import (
 	"time"
 
 	"deps.dev/util/semver"
+	"github.com/winezer0/scago/cachetime"
 )
 
 const maxDirectoryBytes = 16 << 20
@@ -99,7 +100,8 @@ func (d *CachedDirectory) cached(path string) ([]string, bool) {
 	if age <= 0 {
 		age = 24 * time.Hour
 	}
-	if !d.Offline && time.Since(record.Fetched) > age {
+	elapsed, valid := cachetime.Age(record.Fetched, time.Now())
+	if !valid || !d.Offline && elapsed > age {
 		return nil, false
 	}
 	return record.Versions, true
