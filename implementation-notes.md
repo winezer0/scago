@@ -164,3 +164,9 @@
 - User explicitly confirmed extending the candidate to HTTPS archive dependencies without downloading them. Renamed the new, unpublished shared package to npmsource and its local reader to ReadLocalArchive. Resolver handles file:/HTTP(S) source classification and identity precedence; only local files can invoke the bounded reader.
 - Remote archives require concrete lockfile metadata, with remote_lockfile provenance; missing/range/conflicting metadata returns a typed unresolved source. Never guess from URL filenames and never substitute registry versions. The common source context is npm_package_source; typed codes are package_source_unresolved and package_source_identity_conflict. Local provenance remains local_lockfile/local_archive.
 - New online HTTP test counts requests and proves zero downloads for known, missing, ranged and conflicting identities. Local safety and cache regressions remain green. Final measured npmsource coverage is 90.4%; inventory coverage remains 76.4%. The earlier localpackage candidate name in the preceding entry is superseded, not a supported compatibility API.
+
+
+## 2026-12-29: Coordinated inventory diagnostic patch release
+
+- User approved scago v0.1.8 and OpenSCA v3.1.29 from main, including the already-reviewed pnpm local/HTTP archive identity work. Export DiagnosticDependencyVersionUnresolved as the shared wire-code authority; consumers no longer need undeclared local workspace symbols. Added unresolved-version JSON/coverage readback coverage. No registry candidate or remote archive download is used as installed-version evidence.
+- GOWORK=off targeted inventory and npmsource tests passed, selected statement coverage 76.4% / 90.4%; package vet passed. This does not claim full-suite/race acceptance. The release must precede the OpenSCA module update so downstream builds can use published dependencies.
