@@ -1,6 +1,6 @@
-// Package localpackage reads bounded npm metadata from project-local archives.
+// Package npmsource resolves npm source identities using lock metadata and bounded local archives.
 // It never extracts files, executes code or resolves dependencies over a network.
-package localpackage
+package npmsource
 
 import (
 	"archive/tar"
@@ -21,12 +21,13 @@ import (
 
 // Source declarations, version provenance and diagnostic codes are shared by SDKs.
 const (
-	FilePrefix            = "file:"
-	VersionSourceArchive  = "local_archive"
-	VersionSourceLockfile = "local_lockfile"
-	DiagnosticUnresolved  = "local_package_unresolved"
-	DiagnosticConflict    = "local_package_identity_conflict"
-	ContextSource         = "local_package_source"
+	VersionSourceRemoteLockfile = "remote_lockfile"
+	FilePrefix                  = "file:"
+	VersionSourceArchive        = "local_archive"
+	VersionSourceLocalLockfile  = "local_lockfile"
+	DiagnosticUnresolved        = "package_source_unresolved"
+	DiagnosticConflict          = "package_source_identity_conflict"
+	ContextSource               = "npm_package_source"
 )
 
 // Default budgets bound each archive and the number of archive attempts per lockfile.
@@ -84,10 +85,10 @@ func ValidIdentity(name, version string) bool {
 	return err == nil && !v.IsWildcard() && strings.Count(strings.SplitN(strings.SplitN(strings.TrimPrefix(version, "v"), "+", 2)[0], "-", 2)[0], ".") == 2
 }
 
-// Read opens source relative to base (a project-relative lockfile directory).
+// ReadLocalArchive opens source relative to base (a project-relative lockfile directory).
 // os.Root confines path and symlink resolution to projectRoot. Only regular
 // .tgz/.tar.gz/.tar files are read. Callers may cache the result within one scan.
-func Read(ctx context.Context, projectRoot, base, source string) (Metadata, error) {
+func ReadLocalArchive(ctx context.Context, projectRoot, base, source string) (Metadata, error) {
 	ctx, cancel := context.WithTimeout(ctx, ReadTimeout)
 	defer cancel()
 	if err := ctx.Err(); err != nil {

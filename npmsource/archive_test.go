@@ -1,4 +1,4 @@
-package localpackage
+package npmsource
 
 import (
 	"archive/tar"
@@ -66,7 +66,7 @@ func TestReadMetadataAndBoundaries(t *testing.T) {
 		t.Run(tc.name, func(t *testing.T) {
 			dir := t.TempDir()
 			src := archive(t, dir, tc.entries)
-			got, err := Read(t.Context(), dir, ".", src)
+			got, err := ReadLocalArchive(t.Context(), dir, ".", src)
 			if (err != nil) != tc.wantErr {
 				t.Fatalf("metadata=%+v err=%v", got, err)
 			}
@@ -82,12 +82,12 @@ func TestReadConfinesSourcesAndCancellation(t *testing.T) {
 	src := archive(t, outside, []archiveEntry{{metadataPath, `{"name":"outside","version":"1.0.0"}`, tar.TypeReg}})
 	_ = src
 	for _, s := range []string{"file:../renamed.tgz", "file:/absolute.tgz", "file:C:/escape.tgz", "https://invalid/test.tgz", "file:."} {
-		if _, err := Read(t.Context(), root, ".", s); err == nil {
+		if _, err := ReadLocalArchive(t.Context(), root, ".", s); err == nil {
 			t.Fatalf("accepted %q", s)
 		}
 	}
 	if err := os.Symlink(filepath.Join(outside, "renamed.tgz"), filepath.Join(root, "escape.tgz")); err == nil {
-		if _, err := Read(t.Context(), root, ".", "file:escape.tgz"); err == nil {
+		if _, err := ReadLocalArchive(t.Context(), root, ".", "file:escape.tgz"); err == nil {
 			t.Fatal("followed external symlink")
 		}
 	} else {
@@ -95,7 +95,7 @@ func TestReadConfinesSourcesAndCancellation(t *testing.T) {
 	}
 	ctx, cancel := context.WithCancel(t.Context())
 	cancel()
-	if _, err := Read(ctx, root, ".", "file:renamed.tgz"); !errors.Is(err, context.Canceled) {
+	if _, err := ReadLocalArchive(ctx, root, ".", "file:renamed.tgz"); !errors.Is(err, context.Canceled) {
 		t.Fatal(err)
 	}
 }
@@ -153,7 +153,7 @@ func TestReadArchiveBudgets(t *testing.T) {
 			if err := f.Close(); err != nil {
 				t.Fatal(err)
 			}
-			if _, err := Read(t.Context(), dir, ".", "file:renamed.tgz"); !errors.Is(err, ErrLimit) {
+			if _, err := ReadLocalArchive(t.Context(), dir, ".", "file:renamed.tgz"); !errors.Is(err, ErrLimit) {
 				t.Fatalf("budget: %v", err)
 			}
 		})
@@ -170,7 +170,7 @@ func TestReadArchiveBudgets(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		if _, err := Read(t.Context(), dir, ".", "file:oversized.tgz"); !errors.Is(err, ErrLimit) {
+		if _, err := ReadLocalArchive(t.Context(), dir, ".", "file:oversized.tgz"); !errors.Is(err, ErrLimit) {
 			t.Fatal(err)
 		}
 	})
@@ -185,23 +185,23 @@ func TestReadCorruptAndRelativeSources(t *testing.T) {
 	if err := os.WriteFile(filepath.Join(dir, "bad.tgz"), []byte("not an archive"), 0600); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := Read(t.Context(), dir, ".", "file:bad.tgz"); err == nil {
+	if _, err := ReadLocalArchive(t.Context(), dir, ".", "file:bad.tgz"); err == nil {
 		t.Fatal("accepted corrupt archive")
 	}
 	if err := os.Mkdir(filepath.Join(dir, "directory.tgz"), 0700); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := Read(t.Context(), dir, ".", "file:directory.tgz"); !errors.Is(err, ErrPath) {
+	if _, err := ReadLocalArchive(t.Context(), dir, ".", "file:directory.tgz"); !errors.Is(err, ErrPath) {
 		t.Fatal(err)
 	}
 	source := archive(t, dir, []archiveEntry{{metadataPath, `{"name":"fixture","version":"2.9.3"}`, tar.TypeReg}})
-	if _, err := Read(t.Context(), dir, "workspace", "file:../"+strings.TrimPrefix(source, FilePrefix)); err != nil {
+	if _, err := ReadLocalArchive(t.Context(), dir, "workspace", "file:../"+strings.TrimPrefix(source, FilePrefix)); err != nil {
 		t.Fatal(err)
 	}
 	if err := os.Truncate(filepath.Join(dir, "renamed.tgz"), 20); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := Read(t.Context(), dir, ".", source); err == nil {
+	if _, err := ReadLocalArchive(t.Context(), dir, ".", source); err == nil {
 		t.Fatal("accepted truncated archive")
 	}
 }
@@ -212,7 +212,7 @@ func TestResolverIdentityPrecedenceAndScanCache(t *testing.T) {
 	resolver := NewResolver(root, ".")
 	locked := Metadata{Name: "fixture", Version: "3.0.0"}
 	got, err := resolver.Resolve(t.Context(), "fixture", "file:missing.tgz", locked)
-	if err != nil || got.Version != "3.0.0" || got.VersionSource != VersionSourceLockfile {
+	if err != nil || got.Version != "3.0.0" || got.VersionSource != VersionSourceLocalLockfile {
 		t.Fatalf("%+v %v", got, err)
 	}
 	for _, locked := range []Metadata{{}, {Name: "different", Version: "1.0.0"}} {
@@ -250,10 +250,10 @@ func TestResolverBoundsArchiveAttempts(t *testing.T) {
 		t.Fatal(err)
 	}
 	got, err := resolver.Resolve(t.Context(), "fixture", "file:lock-only.tgz", Metadata{Version: "1.0.0"})
-	if err != nil || got.VersionSource != VersionSourceLockfile {
+	if err != nil || got.VersionSource != VersionSourceLocalLockfile {
 		t.Fatalf("locked identity consumed archive budget: %+v %v", got, err)
 	}
-	if _, err := resolver.Resolve(t.Context(), "fixture", "https://example.invalid", Metadata{Version: "1.0.0"}); !errors.Is(err, ErrPath) {
+	if _, err := resolver.Resolve(t.Context(), "fixture", "git+https://example.invalid", Metadata{Version: "1.0.0"}); !errors.Is(err, ErrPath) {
 		t.Fatal(err)
 	}
 }
