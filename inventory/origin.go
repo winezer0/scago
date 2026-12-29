@@ -28,9 +28,9 @@ func WithOrigin(document Document, origin Origin) Document {
 			previous := component.ID
 			component.ID = ComponentID(*component, origin)
 			componentIDs[previous] = component.ID
-			component.Evidence = bindReferences(component.Evidence, origin)
+			component.Evidence = bindEvidence(component.Evidence, origin, component.BOMRef)
 			for j := range component.Declarations {
-				component.Declarations[j].Evidence = bindReferences(component.Declarations[j].Evidence, origin)
+				component.Declarations[j].Evidence = bindEvidence(component.Declarations[j].Evidence, origin, component.BOMRef)
 			}
 		}
 	}
@@ -69,7 +69,7 @@ func WithOrigin(document Document, origin Origin) Document {
 			if next, ok := nodeIDs[declaration.NodeID]; ok {
 				declaration.NodeID = next
 			}
-			declaration.Evidence = bindReferences(declaration.Evidence, origin)
+			declaration.Evidence = bindEvidence(declaration.Evidence, origin, "")
 			declaration.ID = DeclarationID(componentID, *declaration)
 			if componentID == "" {
 				declaration.ID = ""
@@ -141,4 +141,13 @@ func bindReferences(references []Reference, origin Origin) []Reference {
 		}
 	}
 	return result
+}
+
+// bindEvidence supplies execution attribution only when a fact has no native
+// evidence. Do this before declaration identities and their links are rebound.
+func bindEvidence(references []Reference, origin Origin, nodeID string) []Reference {
+	if len(references) == 0 {
+		references = []Reference{{NodeID: nodeID}}
+	}
+	return bindReferences(references, origin)
 }

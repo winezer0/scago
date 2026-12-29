@@ -1,5 +1,12 @@
 # Implementation notes
 
+## 2026-12-29: Native source attribution during TanSpec SDK integration
+
+- Root cause: inventory Merge always added an execution-only reference, duplicating existing located references and mutating declaration evidence after identities had been generated. Moved fallback ownership to WithOrigin before identity/link rebinding; Merge now preserves the bound facts. A fallback is supplied only when that fact has no native evidence. Missing declaration evidence does not borrow another fact's source position. Two native nodes at the same pnpm path remain two facts, with no extra generic third reference.
+- Offline Maven publication exposed a second source gap: dependencies with unfetched descriptors retained declaration locations but no component discovery evidence. Graph publication now reuses native incoming declaration evidence for the dependency component and occurrence node. Empty descriptor references are not retained. No file positions are invented and no UI masking or cross-component deduplication is used.
+- Tests cover the supplied perfect-debounce node IDs, missing/one/two references, immutable independent results, declaration identity rebinding, JSON readback, missing dependency descriptors and a successful local-descriptor control. Inventory/SBOM package tests pass with 88.9%/90.0% statement coverage; selected Maven dependency/SDK/resolve/workspace/scope/graph/source/evidence tests pass with 76.3%. Targeted vet and formatting/whitespace checks pass. TanSpec SDK-to-worker/SQLite/detail/export regression also passes in the temporary four-module workspace.
+- Only core source/provenance responsibilities changed; no platform or engine dependency was introduced. The fix is based on 7b8e629. User approved merging and publication on 2026-12-29; this patch is prepared for SDK tag v0.1.9 after standalone targeted regression. No schema migration is introduced. The SDK tag is the Go module release; CLI release assets are outside this SDK integration.
+
 ## 2026-12-28: Maven descriptor retrieval and terminal coverage diagnostics
 
 - Implemented in the existing isolated `feat/core-convergence` worktree, based on scago `514c712`. `maven.Repository.ResolvePOM` owns bounded descriptor retrieval, raw POM identity validation, same-repository SNAPSHOT transactions and final coverage diagnostics. It reuses `mavenrepo.Settings/Routes/Fetch`, `inventory.MetadataFailureCode` and existing concrete-version validation. `mavenrepo.HTTPFetcher` now preserves typed causes, Retry-After and cache cooldown without printing repository addresses or credentials. No engine/platform import, module dependency, cache implementation or process-global state was added.
@@ -1174,3 +1181,5 @@ TestNativePluginTreeOracle 通过显式环境变量读取上述保留输出，�
 新增测试覆盖原生模式矩阵、默认/显式空 XML、ID/布局筛选次序、不同布局不合并路由、SDK JSON 和原生 XML 往返、属性插值、静态下载回调边界、描述文件回退、范围候选/覆盖缺口、激活 profile、结果读回与投影。实际 CLI 与 SDK 使用同一 settings，先列布局不匹配的精确镜像，仍选中正确认证镜像，并一致保存规则。配置指纹测试同时比较各配置变体，避免只与空基线比较而漏测布局变化。
 
 本轮 go test -mod=readonly ./mavenrepo ./mavenconfig ./maven ./inventory ./mavenexec ./sbom ./cmd/scago -count=1 -cover 通过，覆盖率依次 86.3%、79.4%、93.8%、89.2%、90.3%、90.0%、85.1%；同范围 go vet 通过。随后补充的 CLI/SDK 与配置指纹测试也通过。AST 结构检查无大小、参数或控制嵌套告警。未运行全仓/race。主分支来源证据修复将同步到本开发分支后，再复验受影响链路和冻结公共项目；不据此提前关闭整个目标。
+
+阶段改动已提交为 99afe34，随后将主分支 857a531 同步到本开发分支。集成沿用 f6ba1de 的原生证据绑定顺序、入边声明发现证据和节点证据修复，保留本分支的统一 Artifact.PURL 与 schema 1.5；未复制第二套实现，未改变主工作区。集成后上述七包针对性测试再通过，覆盖率分别为 inventory 89.2%、maven 93.8%、mavenrepo 86.3%、mavenconfig 79.4%、mavenexec 90.3%、sbom 90.0%、CLI 85.1%。没有将主分支既有 SDK 发布批准解释为本轮功能的合并或发布批准。
