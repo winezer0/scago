@@ -11,7 +11,7 @@ import (
 	"github.com/winezer0/scago/inventory"
 )
 
-const resolutionPolicy = "scago-maven/v9"
+const resolutionPolicy = "scago-maven/v10"
 
 // prepareContext freezes caller collections before any discovery or branching.
 // Runtime callbacks have no portable identity; their presence is recorded. Hosts

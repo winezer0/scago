@@ -77,12 +77,17 @@ type extensionPlugin struct {
 
 func (r *resolution) checkExtensions(m *effectiveModel, elements []Element, profile string) {
 	extensions, err := modelExtensions(elements)
+	m.extensions = append(m.extensions, r.extensionDeclarations(m, extensions, err, profile)...)
+}
+
+func (r *resolution) extensionDeclarations(m *effectiveModel, extensions []modelExtension, err error, profile string) []modelExtension {
 	if err != nil {
 		issue := diagnostic(diagnosticInvalidModel, invalidModelMessage, m.reference.Location.Path)
 		issue.Profile, issue.Evidence = profile, []inventory.Reference{m.reference}
 		m.diagnostics = append(m.diagnostics, issue)
-		return
+		return nil
 	}
+	result := make([]modelExtension, 0, len(extensions))
 	for _, extension := range extensions {
 		nodeID := extension.reference.NodeID
 		if profile != "" {
@@ -90,8 +95,9 @@ func (r *resolution) checkExtensions(m *effectiveModel, elements []Element, prof
 		}
 		extension.reference, extension.profile = m.reference, profile
 		extension.reference.NodeID = nodeID
-		m.extensions = append(m.extensions, extension)
+		result = append(result, extension)
 	}
+	return result
 }
 
 // Merge plugin flags/version together with coordinates. A child can disable an
@@ -138,9 +144,17 @@ func extensionActive(extension modelExtension) bool {
 }
 
 func (m *effectiveModel) activeExtensions() []modelExtension {
+	return m.extensionView(false)
+}
+
+func (m *effectiveModel) extensionView(observeOnly bool) []modelExtension {
 	var result []modelExtension
+	expand := m.expand
+	if observeOnly {
+		expand = m.observe
+	}
 	pluginKey := func(extension modelExtension) string {
-		return m.expand(text(extension.GroupID)) + ":" + m.expand(text(extension.ArtifactID))
+		return expand(text(extension.GroupID)) + ":" + expand(text(extension.ArtifactID))
 	}
 	management := map[string]modelExtension{}
 	for _, extension := range m.extensions {
@@ -152,11 +166,11 @@ func (m *effectiveModel) activeExtensions() []modelExtension {
 		if managed, ok := management[pluginKey(extension)]; ok {
 			extension = injectExtensionManagement(extension, managed)
 		}
-		extension.enabled.Value = m.expand(text(extension.enabled))
+		extension.enabled.Value = expand(text(extension.enabled))
 		if !extensionActive(extension) {
 			continue
 		}
-		extension.GroupID.Value, extension.ArtifactID.Value, extension.Version.Value = m.expand(text(extension.GroupID)), m.expand(text(extension.ArtifactID)), m.expand(text(extension.Version))
+		extension.GroupID.Value, extension.ArtifactID.Value, extension.Version.Value = expand(text(extension.GroupID)), expand(text(extension.ArtifactID)), expand(text(extension.Version))
 		result = append(result, extension)
 	}
 	return result
@@ -178,7 +192,7 @@ func injectExtensionManagement(extension, managed modelExtension) modelExtension
 
 func (m *effectiveModel) extensionDiagnostics(project bool) []inventory.Diagnostic {
 	var result []inventory.Diagnostic
-	for _, extension := range m.activeExtensions() {
+	for _, extension := range m.extensionView(!project) {
 		result = append(result, extensionDiagnostic(extension, dependencyArtifact(Dependency{Coordinate: extension.Coordinate}).gav(), project))
 	}
 	return result

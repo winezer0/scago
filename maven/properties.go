@@ -48,6 +48,7 @@ type interpolation struct {
 	evidence         []inventory.Reference
 	visiting         map[string]bool
 	remaining, bytes int
+	observeOnly      bool
 }
 
 func propertyMap(element *Element, reference inventory.Reference) map[string]*modelProperty {
@@ -93,6 +94,13 @@ func (m *effectiveModel) expandWithEvidence(value string) (string, []inventory.R
 	return resolved, state.evidence
 }
 
+// observe preserves unresolved expressions instead of exploring conditions for
+// informational descriptor diagnostics. It cannot invoke lifecycle evaluators.
+func (m *effectiveModel) observe(value string) string {
+	state := interpolation{visiting: map[string]bool{}, remaining: maxPropertySubstitutions, bytes: maxPropertyBytes, observeOnly: true}
+	return m.interpolate(value, &state)
+}
+
 // modulePath interprets basedir relative to the declaring POM, never the host
 // process. Both ownership discovery and active reactor traversal use this rule.
 func modulePath(model *effectiveModel, module Field) (string, bool) {
@@ -113,12 +121,14 @@ func (m *effectiveModel) interpolate(value string, state *interpolation) string 
 		if state.visiting[key] || len(state.visiting) >= maxPropertyDepth || state.remaining <= 0 {
 			return expression
 		}
-		property := m.properties[key]
-		property = property.read()
-		if property == nil {
-			property = m.systemProperties[key].read()
+		property, known := m.properties[key].readForInterpolation(state.observeOnly)
+		if !known {
+			return expression
 		}
 		if property == nil {
+			property, known = m.systemProperties[key].readForInterpolation(state.observeOnly)
+		}
+		if property == nil || !known {
 			return expression
 		}
 		state.remaining--
@@ -135,6 +145,43 @@ func (m *effectiveModel) interpolate(value string, state *interpolation) string 
 		state.evidence = appendReferences(state.evidence, property.support)
 		return resolved
 	})
+}
+
+func (p *modelProperty) readForInterpolation(observeOnly bool) (*modelProperty, bool) {
+	if !observeOnly {
+		return p.read(), true
+	}
+	for p != nil {
+		if p.evaluate != nil {
+			return nil, false
+		}
+		if p.conditional == nil {
+			return p, true
+		}
+		value, known := observeConditionalProperty(p.conditional)
+		if !known {
+			return nil, false
+		}
+		p = value
+	}
+	return nil, true
+}
+
+func observeConditionalProperty(gate *mavenversion.ConditionalProperty[*modelProperty]) (*modelProperty, bool) {
+	for gate != nil {
+		active, known := profileGateState(gate)
+		if !known {
+			return nil, false
+		}
+		if active {
+			return gate.Value, true
+		}
+		if gate.Earlier == nil {
+			return gate.Fallback, true
+		}
+		gate = gate.Earlier
+	}
+	return nil, true
 }
 
 func (p *modelProperty) read() *modelProperty {

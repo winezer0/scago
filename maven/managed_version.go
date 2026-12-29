@@ -1,5 +1,35 @@
 package maven
 
+import "github.com/winezer0/scago/inventory"
+
+// managementEntry shares an immutable imported declaration within one
+// hypothesis. Import provenance is materialized only by an actual consumer,
+// rather than copying every BOM entry at every level of the import chain.
+type managementEntry struct {
+	declaration *modelDependency
+	imported    *managementEntry
+	evidence    []inventory.Reference
+}
+
+func (entry *managementEntry) raw() Dependency {
+	if entry == nil {
+		return Dependency{}
+	}
+	for entry.imported != nil {
+		entry = entry.imported
+	}
+	return entry.declaration.value
+}
+
+func (entry *managementEntry) dependency() modelDependency {
+	if entry.imported == nil {
+		return *entry.declaration
+	}
+	value := entry.imported.dependency()
+	value.management = append(append([]inventory.Reference(nil), value.management...), entry.evidence...)
+	return value
+}
+
 // managedVersion binds interpolation to the defining effective model, not the
 // importer. It belongs to one hypothesis and is never cached across resolutions.
 // Session properties run only after model interpolation, as for declarations.

@@ -58,6 +58,7 @@ type sessionExtension struct {
 }
 
 func (r *resolution) projectExtensions(model *effectiveModel) (map[string]artifactType, []inventory.Diagnostic, []sessionExtension) {
+	model.demandExtensions()
 	types := map[string]artifactType{}
 	var issues []inventory.Diagnostic
 	var sessionIssues []sessionExtension

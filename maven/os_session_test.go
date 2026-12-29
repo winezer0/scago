@@ -175,7 +175,7 @@ func TestOSNormalizationReviewedAliases(t *testing.T) {
 
 func TestOSSessionPreservesModelPhaseAndOwnership(t *testing.T) {
 	ref := sourceReference("pom.xml", "snapshot", inventory.Origin{})
-	model := &effectiveModel{artifact: Artifact{Group: "fixture", Name: "app", Version: "1"}, reference: ref, properties: map[string]*modelProperty{}, management: map[string]modelDependency{}}
+	model := &effectiveModel{artifact: Artifact{Group: "fixture", Name: "app", Version: "1"}, reference: ref, properties: map[string]*modelProperty{}, management: map[string]*managementEntry{}}
 	model.dependencies = declarations([]Dependency{{Coordinate: artifactCoordinate(Artifact{Group: "fixture", Name: "native", Version: "1"}), Type: Field{Value: "${os.detected.name}"}, Scope: Field{Value: "${os.detected.name}"}, Optional: Field{Value: "${os.detected.name}"}, Classifier: Field{Value: "${os.detected.classifier}"}, SystemPath: Field{Value: "/${os.detected.name}/native.jar"}, Exclusions: []Coordinate{{GroupID: Field{Value: "fixture"}, ArtifactID: Field{Value: "${os.detected.arch}"}}}}}, ref, "dependencies")
 	session := &osSession{presence: propertyPresent, properties: map[string]*modelProperty{osDetectedName: {value: "linux"}, osDetectedArch: {value: "x86_64"}, osDetectedClassifier: {value: "linux-x86_64"}}}
 	before, err := json.Marshal(model.dependencies[0].value)

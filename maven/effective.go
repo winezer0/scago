@@ -37,8 +37,10 @@ type effectiveModel struct {
 	projectProperties     map[string]*modelProperty
 	systemProperties      map[string]*modelProperty
 	dependencies, managed []modelDependency
-	management            map[string]modelDependency
+	management            map[string]*managementEntry
 	managementOrder       []string
+	pendingManagement     []managementDemand
+	pendingExtensions     []extensionDemand
 	modules               []Field
 	repositories          []mavenrepo.Repository
 	diagnostics           []inventory.Diagnostic
@@ -144,11 +146,13 @@ func (r *resolution) build(source *sourceModel, repositories []mavenrepo.Reposit
 	var inheritedDependencies, inheritedManagement []modelDependency
 	if parent != nil {
 		inheritedDependencies, inheritedManagement = parent.dependencies, parent.managed
+		m.inheritManagementDemands(parent.pendingManagement)
 	}
 	m.dependencies = m.inheritDependencies(m.dependencies, inheritedDependencies)
 	m.managed = m.inheritDependencies(m.managed, inheritedManagement)
 	r.checkExtensions(m, pom.Additional, "")
 	if parent != nil {
+		m.inheritExtensionDemands(parent.pendingExtensions)
 		m.inheritExtensions(parent.extensions)
 	} else {
 		m.inheritExtensions(nil)
@@ -359,7 +363,7 @@ func (m *effectiveModel) dependencyKey(value Dependency) string {
 }
 
 func (r *resolution) management(m *effectiveModel) {
-	m.management = map[string]modelDependency{}
+	m.management = map[string]*managementEntry{}
 	var imports []modelDependency
 	for _, declaration := range m.managed {
 		dep := m.expandDependencyFields(declaration, false)
@@ -370,7 +374,7 @@ func (r *resolution) management(m *effectiveModel) {
 		}
 		key := dependencyKey(dep.value)
 		if _, exists := m.management[key]; !exists {
-			m.management[key] = dep
+			m.management[key] = &managementEntry{declaration: &dep}
 			m.managementOrder = append(m.managementOrder, key)
 		}
 	}
@@ -381,13 +385,14 @@ func (r *resolution) management(m *effectiveModel) {
 			continue
 		}
 		m.diagnostics = append(m.diagnostics, bom.diagnostics...)
+		m.importManagementDemands(bom)
+		importEvidence := dep.dependencyEvidence()
 		for _, key := range bom.managementOrder {
-			value := bom.management[key]
-			value.management = append(append([]inventory.Reference(nil), value.management...), dep.dependencyEvidence()...)
-			if _, exists := m.management[key]; !exists {
-				m.management[key] = value
-				m.managementOrder = append(m.managementOrder, key)
+			if _, exists := m.management[key]; exists {
+				continue
 			}
+			m.management[key] = &managementEntry{imported: bom.management[key], evidence: importEvidence}
+			m.managementOrder = append(m.managementOrder, key)
 		}
 	}
 }

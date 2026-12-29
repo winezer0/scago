@@ -87,8 +87,10 @@ type profileActivation struct {
 
 type modelProfile struct {
 	POM
-	ID         string            `xml:"id"`
-	Activation profileActivation `xml:"activation"`
+	ID             string            `xml:"id"`
+	Activation     profileActivation `xml:"activation"`
+	extensions     []modelExtension
+	extensionError error
 }
 
 func (r *resolution) applyProfiles(m *effectiveModel, elements []Element) {
@@ -100,6 +102,7 @@ func (r *resolution) applyProfiles(m *effectiveModel, elements []Element) {
 			m.diagnostics = append(m.diagnostics, diagnostic(diagnosticInvalidModel, invalidModelMessage, m.reference.Location.Path))
 			continue
 		}
+		profile.extensions, profile.extensionError = modelExtensions(profile.Additional)
 		profiles = append(profiles, profile)
 	}
 	explicit, disabled := map[string]bool{}, map[string]bool{}
@@ -152,7 +155,7 @@ func (r *resolution) applyProfiles(m *effectiveModel, elements []Element) {
 			}
 			continue
 		}
-		lazy := !graphDefault && profile.Properties != nil && !m.profileDirectEffects(profile)
+		lazy := !graphDefault && (profile.Properties != nil || len(profile.Managed) > 0 || profileExtensionEffects(profile)) && !m.profileDirectEffects(profile)
 		match, certain := scenario.EvaluateActivation(conditions...)
 		if !certain && !lazy && (graphDefault || m.profileRelevant(profile)) {
 			match = scenario.Activate(conditions...)
@@ -178,6 +181,13 @@ func (r *resolution) applyProfiles(m *effectiveModel, elements []Element) {
 			}
 		}
 		m.profileSelections[profile.ID] = profileSelection{}
+		var gate *mavenversion.ConditionalProperty[bool]
+		if selection.lazy {
+			gate = &mavenversion.ConditionalProperty[bool]{Scenario: scenario, Conditions: selection.conditions, Value: true}
+			if isDefault {
+				gate.Unless = suppressors
+			}
+		}
 		propertyReference := m.reference
 		propertyReference.NodeID = profilesSection + profile.ID
 		for key, value := range propertyMap(profile.Properties, propertyReference) {
@@ -194,8 +204,14 @@ func (r *resolution) applyProfiles(m *effectiveModel, elements []Element) {
 			m.projectProperties[key] = m.properties[key]
 		}
 		m.dependencies = append(declarations(profile.Dependencies, m.reference, "profiles/"+profile.ID+"/dependencies"), m.dependencies...)
-		r.checkExtensions(m, profile.Additional, profile.ID)
-		m.managed = append(declarations(profile.Managed, m.reference, "profiles/"+profile.ID+"/dependencyManagement/dependencies"), m.managed...)
+		r.profileExtensions(m, profile, gate)
+		managementReady := true
+		if selection.lazy && len(profile.Managed) > 0 {
+			managementReady = m.managementProfileReady(profile, gate)
+		}
+		if managementReady {
+			m.managed = append(declarations(profile.Managed, m.reference, "profiles/"+profile.ID+"/dependencyManagement/dependencies"), m.managed...)
+		}
 		m.modules = append(m.modules, profile.Modules...)
 		for _, element := range profile.Repositories {
 			var repository mavenrepo.Repository
@@ -216,16 +232,28 @@ func firstActiveProfile(scenario *mavenversion.Scenario, conditions [][]mavenver
 }
 
 func (m *effectiveModel) profileRelevant(profile modelProfile) bool {
-	return m.profileDirectEffects(profile) || profile.Properties != nil
+	return m.profileDirectEffects(profile) || profile.Properties != nil || len(profile.Managed) > 0 || profileExtensionEffects(profile)
 }
 func (m *effectiveModel) profileDirectEffects(profile modelProfile) bool {
-	extensions, err := modelExtensions(profile.Additional)
-	for _, extension := range extensions {
-		if extension.enabled.Present {
-			return true
+	return len(profile.Dependencies)+len(profile.Repositories) > 0 || !deferManagement(profile.Managed) || m.filename != "" && len(profile.Modules) > 0 || profile.extensionError != nil
+}
+
+// profileGateState observes activation and local default suppression without
+// requesting exploration. Consumers alone decide when the effect is needed.
+func profileGateState[T any](gate *mavenversion.ConditionalProperty[T]) (bool, bool) {
+	possible, certain := gate.Scenario.EvaluateActivation(gate.Conditions...)
+	if !possible {
+		return false, true
+	}
+	for _, group := range gate.Unless {
+		if active, known := gate.Scenario.EvaluateActivation(group...); active {
+			if known {
+				return false, true
+			}
+			certain = false
 		}
 	}
-	return len(profile.Dependencies)+len(profile.Managed)+len(profile.Repositories) > 0 || m.filename != "" && len(profile.Modules) > 0 || err != nil
+	return possible, certain
 }
 
 func (r *resolution) activation(owner *effectiveModel, activation profileActivation) ([]mavenversion.ActivationCondition, bool, bool) {

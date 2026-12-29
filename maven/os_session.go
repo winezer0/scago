@@ -160,13 +160,13 @@ func (s *osSession) transformModel(model *effectiveModel) *effectiveModel {
 		}
 		result.dependencies = append(result.dependencies, s.transformDependency(dep))
 	}
-	result.management = map[string]modelDependency{}
+	result.management = map[string]*managementEntry{}
 	result.managementOrder = nil
 	for _, key := range model.managementOrder {
-		dep := s.transformDependency(model.management[key])
+		dep := s.transformDependency(model.management[key].dependency())
 		variant := dependencyKey(dep.value)
 		if _, exists := result.management[variant]; !exists {
-			result.management[variant] = dep
+			result.management[variant] = &managementEntry{declaration: &dep}
 			result.managementOrder = append(result.managementOrder, variant)
 		}
 	}

@@ -996,3 +996,36 @@ Wrapper证据来自源码.mvn/wrapper/maven-wrapper.jar，SHA256=e63a53cfb9c4d29
 提交前的文件归属保护曾因验收清单使用Windows反斜杠、Git路径使用正斜杠而中止，尚未暂存或提交；统一为仓库相对路径后70个改动文件均属于已验收源码或本轮文档/脚本。只规范化校验路径，不改写源码或原验收摘要。
 
 本轮实现已以8b3d0b7提交并快进合入本地main。后置原始字节校验发现主工作区原有dependencycache/storage.go、storage_test.go与go.sum仍为CRLF，Git已提交内容为LF且摘要与验收完全一致；快进合并不会重写内容未变的既有文件，因此产生物理字节差异。逐文件确认仅换行不同后，以当前HEAD的已提交字节统一工作区物理换行，224个Go/模块文件的原始摘要全部恢复一致，Git仍干净，没有源码语义或依赖变化。换行统一后曾出现Git状态标记修改但diff为空，已确认工作区/索引/HEAD三方字节完全相同；仅重新登记三文件以刷新索引统计，暂存差异仍为空。前述路径分隔符与本次物理换行是不同的Windows校验边界，均在保护检查处定位并闭环，未降低校验或重做解析修补；证据见merge-review/checkout-differences.json及合并日志。
+
+## 2026-12-29：按消费需求探索 Maven 条件效果
+
+从干净 main 525cf3d 创建 feat/maven-demand-conditions 与独立工作区 scago-maven-demand。保留完整父链及既有探索器；没有增加 CLI 参数或外部字段，schema 仍为1.4，解析策略升至 scago-maven/v10，使配置指纹区分新语义。默认128次尝试/16个完成场景及资源上限不变。没有修改、替换或发布两个原生引擎，也未接入 TanSpec。
+
+### 根因与实现边界
+
+- 原来把任何 dependencyManagement 都当成立即的图效果，即使20个条件管理项一个也不使用，也会达到16场景并 partial。现在只对字面量、非 import 的管理键记录场景内需求；模型注入及根管理覆盖传递依赖时请求相应条件，草稿仍由原探索器丢弃并重放，完整结果经过原继承/管理/冲突解析路径生成。管理项缺失的负向查询同样触发需求，不能只索引草稿中已存在的条目。
+- 子级已确定的标量管理字段屏蔽祖先对应字段；排除项仍保守保留。本地条目和较早的 BOM 导入屏蔽整个后续导入条目。显式声明的版本不会因只提供版本的管理项而展开条件。根管理按模块的 artifact handler 转换键，保留 test-jar 与 jar/tests 别名的传递覆盖。默认 profile 的抑制条件仍绑定声明 POM，按被消费的效果求值。
+- BOM 导入、动态管理键/动态 import scope、仓库及模块影响继续保守处理。并非只选几个父 POM，也不按组件名单事后删除分支；不能证明无影响的条件仍探索，未穷尽仍 partial。
+- 沿实际角色继续核查发现：依赖描述符的 build extension 不执行，但激活判断先于角色消费，仍为 Infinispan 父描述符 jakarta-transform 的文件条件展开。新增场景内 extensionDemand：仅选中项目及其可继承父声明由 projectExtensions 消费，依赖描述符和 BOM 不消费；inherited=false、源码扩展和默认抑制分别回归。与扩展共处的管理项、属性等效果独立保留。
+- extensionDiagnostics(false) 原先通过 activeExtensions 普通插值读取条件插件版本，信息诊断也能请求探索。现统一使用 observe 插值：通过原激活判定只观察确定值，未知表达式原样保留，不调用延迟生命周期 evaluator、不触发条件，也不以系统属性覆盖未知项目属性。项目实际能力验证和依赖字段仍使用正常求值。这使信息诊断不再改变依赖覆盖。
+
+### 复用与资源
+
+先采样再优化，没有引入跨场景的有效模型或子图缓存。OpenFeign 的管理表构造是明显热点：以前每层导入都复制大声明及证据，且在确认优先级前构造被丢弃的项。现在同一假设内使用不可变 managementEntry 链共享 BOM 声明，实际消费者才构造导入路径证据；原声明、版本定义模型和 OS session 的归属保留。消费者修改返回的容器不污染共享输入，结构改变仅在 maven 内部。没有按相同组件集合合并不同条件路径。
+
+隔离管理条目复用阶段的同390响应、同80图 OpenFeign 采样累计分配由7568.74 MB降至6866.28 MB，约9.3%；management 自身 flat 从893.70 MB降至226.66 MB。证据为外部 maven-demand-v10-profile-before 与 maven-demand-v10-profile-final 的 cpu/mem.pprof。该采样是累计分配，并非峰值内存；后续角色/观察修复又改变了所覆盖的场景，不将不同场景的时间或分配量直接当作同工作量性能承诺。
+
+新增需求/角色能力仍在 maven 包，依赖方向保持 maven → inventory/mavenversion，没有新公共接口或反向依赖。非测试源文件已超过20个预警线，本轮按管理消费与扩展角色两个现有 Maven 子能力审查；没有为了文件数机械拆包，各文件仍低于500行。
+
+### 验收与真实差异
+
+- go test ./maven ./versionaudit/mavenversion ./cmd/scago -count=1 -cover 及相同范围 go vet 通过。新增用例覆盖未使用管理项、必要与无关条件混合、父/BOM/描述符/传递管理、缺失版本、默认抑制、版本覆盖、scope/exclusions、别名、保守动态键/import、共享证据所有权、扩展消费者角色及观察诊断。未运行全仓或 race。
+- 固定九项目18组明确/全未知目标环境的 CLI 审计、结果读回、图归属及 CycloneDX 候选往返通过。记录在 maven-demand-v10-public-final3，使用既有585份响应，无缺失或新增响应，源提交与清洁状态前后核查。明确环境全部 complete；全未知仅 OpenFeign 仍 partial。Gson 在默认16场景内已 complete，58候选/112图；此前需32场景、224图。HttpCore未知由10图降至5，Guava由25降至14，Jackson由8降至4，均保留原候选。
+- OpenFeign 明确环境由10图/512节点/1070关系降至5/256/535，182候选不变。JDK17、未知OS由25次尝试/16完成且待决，变为9个完成场景/45图/2304节点/4815关系并 complete。完全未知不能与仅未知OS混用：默认16场景仍 partial，28次尝试、7待决、80图/4096节点/8551关系；64场景仍 partial，115次尝试、9待决、320图/16384节点/34231关系。
+- 全未知待决数量从5变7不是新增无效父文件探索：原16个完成场景全部留在同一JDK区域；当前已覆盖4个JDK条件区域，并进入JDK12/13及aarch64条件。无用的 Infinispan 文件条件和诊断专用JDK1.7条件已消失。前沿大小不能直接当作覆盖进度；仍保留实际待决JDK/OS条件，未声称完全未知已穷尽。
+- maven-demand-v10-final3 保存冻结390响应下的独立 CLI 输出、Gson32以及OpenFeign16/64测量；OpenFeign16重复两次完整结果仅排除 created_at 后摘要相同，没有环境或条件污染。该目录还保存OpenFeign × JDK17/Linux/amd64及JDK17/未知OS的6次冻结旧引擎/新候选独立采集。失败原因均为空，原源码与副本不变，没有新跨引擎比较器。
+- 人工核查两组均共享181项POM身份/版本，OpenSCA/scago额外保留源码内 Maven Wrapper 3.2.0，Murphy未收录。旧引擎均 partial，旧诊断包括CI环境、animal-sniffer和asciidoc文件激活；scago将无图影响效果作为信息保留，两个对齐目标均 complete。Murphy树展开与OpenSCA/scago的图表达也影响节点/关系数量，不能拿数量直接判漏。没有漏洞数据库匹配或最终漏洞结果等价验收。
+
+最终接受候选、源码摘要、测试原始日志和再次采集闭环索引为外部 maven-demand-v10-accepted；上述 probe/final/final2/final3 是保留的阶段产物，不覆盖或重标。最初测试辅助输入曾重复声明 dependencyManagement，排除声明断言也错误地使用组件的版本化PURL；已按现有POM及声明契约修正测试，未修改引擎迎合断言。外部启动脚本曾误用探索参数名及JavaScript含美元符号的字符串替换，均在入口失败，改用既有 -max-scenario-attempts 和完整参数构造后成功；不将这些启动失败归为解析器失败。
+
+待用户确认后才合并与清理本分支；正式发布、跨场景有效模型/子图复用、其余未知JDK条件的进一步影响证明和TanSpec接入仍为后续任务。

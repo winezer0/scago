@@ -69,7 +69,7 @@ func (m *moduleContext) supportedPackaging() bool {
 func (m *moduleContext) artifactManagement() map[string]modelDependency {
 	result := map[string]modelDependency{}
 	for _, key := range m.model.managementOrder {
-		dep := m.model.management[key]
+		dep := m.model.management[key].dependency()
 		dep.value, dep.typeEvidence = m.artifactDependency(dep.value)
 		variant := dependencyKey(dep.value)
 		if previous, exists := result[variant]; exists {
