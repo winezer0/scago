@@ -6,6 +6,14 @@ package inventory
 func WithOrigin(document Document, origin Origin) Document {
 	document = Normalize(document)
 	document.Origin = origin
+	graphIDs := make(map[string]string, len(document.Graphs))
+	for i := range document.Graphs {
+		graph := &document.Graphs[i]
+		previous := graph.ID
+		graph.Origin = origin
+		graph.ID = GraphID(*graph)
+		graphIDs[previous] = graph.ID
+	}
 	for i := range document.Diagnostics {
 		diagnostic := &document.Diagnostics[i]
 		if len(diagnostic.Evidence) == 0 {
@@ -31,11 +39,14 @@ func WithOrigin(document Document, origin Origin) Document {
 	nodeIDs := make(map[string]string, len(document.Nodes))
 	for i := range document.Nodes {
 		node := &document.Nodes[i]
+		if next, ok := graphIDs[node.GraphID]; ok {
+			node.GraphID = next
+		}
 		previous := node.ID
 		if next, exists := componentIDs[node.ComponentID]; exists {
 			node.ComponentID = next
 		}
-		node.ID = identity(nodePrefix, origin.Kind, origin.AnalyzerID, node.OriginalRef, node.ComponentID, identityContext(node.Context), node.Project)
+		node.ID = occurrenceID(*node, origin)
 		node.Evidence = bindReferences(node.Evidence, origin)
 		nodeIDs[previous] = node.ID
 	}
@@ -51,7 +62,7 @@ func WithOrigin(document Document, origin Origin) Document {
 		relation.Evidence = bindReferences(relation.Evidence, origin)
 	}
 	declarationIDs := make(map[string]string)
-	bindDeclarations := func(declarations []Declaration) {
+	bindDeclarations := func(declarations []Declaration, componentID string) {
 		for i := range declarations {
 			declaration := &declarations[i]
 			previous := declaration.ID
@@ -59,8 +70,8 @@ func WithOrigin(document Document, origin Origin) Document {
 				declaration.NodeID = next
 			}
 			declaration.Evidence = bindReferences(declaration.Evidence, origin)
-			declaration.ID = identity(declarationPrefix, declaration.NodeID, declaration.Version, declaration.Scope, declaration.DeclaredScope, declaration.EffectiveScope, declaration.Optional, declaration.Conditions, declaration.Exclusions, declaration.Evidence)
-			if declaration.Disposition != "" {
+			declaration.ID = DeclarationID(componentID, *declaration)
+			if componentID == "" {
 				declaration.ID = ""
 				declaration.ID = NormalizeStandaloneDeclarations([]Declaration{*declaration})[0].ID
 			}
@@ -68,12 +79,12 @@ func WithOrigin(document Document, origin Origin) Document {
 		}
 	}
 	for i := range document.Components {
-		bindDeclarations(document.Components[i].Declarations)
+		bindDeclarations(document.Components[i].Declarations, document.Components[i].ID)
 	}
 	for i := range document.ProjectComponents {
-		bindDeclarations(document.ProjectComponents[i].Declarations)
+		bindDeclarations(document.ProjectComponents[i].Declarations, document.ProjectComponents[i].ID)
 	}
-	bindDeclarations(document.Declarations)
+	bindDeclarations(document.Declarations, "")
 	for i := range document.Relations {
 		document.Relations[i].DeclarationIDs = append([]string(nil), document.Relations[i].DeclarationIDs...)
 		for j, id := range document.Relations[i].DeclarationIDs {
@@ -97,6 +108,9 @@ func WithOrigin(document Document, origin Origin) Document {
 		document.Decisions[i].ID = decisionID(document.Decisions[i])
 	}
 	for i := range document.Diagnostics {
+		if next, ok := componentIDs[document.Diagnostics[i].ComponentRef]; ok {
+			document.Diagnostics[i].ComponentRef = next
+		}
 		for j := range document.Diagnostics[i].Occurrences {
 			occurrence := &document.Diagnostics[i].Occurrences[j]
 			if next, ok := nodeIDs[occurrence.NodeRef]; ok {

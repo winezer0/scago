@@ -136,6 +136,14 @@ func TestUnknownSchemaAndDanglingOccurrence(t *testing.T) {
 	}
 }
 
+func TestNormalizationPreservesUnmappedLegacyPackageEdges(t *testing.T) {
+	edge := Edge{From: "pkg:npm/a@1", To: "unknown-bom-reference", Relationship: RelationshipDependsOn}
+	document := Normalize(Document{Components: []Component{{PURL: "pkg:npm/a@1"}}, Edges: []Edge{edge}})
+	if len(document.Edges) != 1 || document.Edges[0] != edge {
+		t.Fatal("unmapped package evidence was discarded")
+	}
+}
+
 func TestMergeKeepsAnonymousRootsWithIdenticalNativeReferences(t *testing.T) {
 	first := Result{Origin: Origin{Kind: OriginAnalyzer, AnalyzerID: "first"}, Document: Document{ProjectComponents: []Component{{Name: "workspace", BOMRef: "root"}}}}
 	second := Result{Origin: Origin{Kind: OriginAnalyzer, AnalyzerID: "second"}, Document: first.Document}

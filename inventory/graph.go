@@ -2,6 +2,24 @@ package inventory
 
 import "sort"
 
+// normalizeRelations combines repeated observations of the same occurrence edge.
+// Conflicting explicit IDs survive for validation; package equality is irrelevant.
+func normalizeRelations(values []Relation) []Relation {
+	var output []Relation
+	seen := map[string]int{}
+	for _, relation := range values {
+		key := identity(relationPrefix, relation.ID, relation.From, relation.To, relation.Relationship)
+		if index, ok := seen[key]; ok {
+			output[index].DeclarationIDs = distinctEvidence(output[index].DeclarationIDs, relation.DeclarationIDs)
+			output[index].Evidence = distinctEvidence(output[index].Evidence, relation.Evidence)
+			continue
+		}
+		seen[key] = len(output)
+		output = append(output, relation)
+	}
+	return output
+}
+
 // RelationshipDependsOn identifies a directed dependency edge.
 const RelationshipDependsOn = "depends_on"
 

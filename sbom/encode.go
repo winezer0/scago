@@ -15,6 +15,7 @@ type cycloneDXDocument struct {
 	Metadata     *cycloneDXMetadata    `json:"metadata,omitempty"`
 	Components   []cycloneDXComponent  `json:"components"`
 	Dependencies []cycloneDXDependency `json:"dependencies,omitempty"`
+	Properties   []cycloneDXProperty   `json:"properties,omitempty"`
 }
 
 type cycloneDXMetadata struct {
@@ -46,6 +47,10 @@ type cycloneDXDependency struct {
 
 // MarshalCycloneDX writes the normalized component inventory as CycloneDX JSON.
 func MarshalCycloneDX(document Document) ([]byte, error) {
+	return json.Marshal(cycloneDXProjection(document))
+}
+
+func cycloneDXProjection(document Document) cycloneDXDocument {
 	document = inventory.StandardProjection(inventory.Normalize(document))
 	output := cycloneDXDocument{BomFormat: "CycloneDX", SpecVersion: "1.6", Version: 1, Components: make([]cycloneDXComponent, 0)}
 	document = NormalizeProjectRoots(document)
@@ -128,7 +133,7 @@ func MarshalCycloneDX(document Document) ([]byte, error) {
 		output.Dependencies = append(output.Dependencies, cycloneDXDependency{Ref: ref, DependsOn: targets})
 	}
 	attachStandardProvenance(&output, document)
-	return json.Marshal(output)
+	return output
 }
 
 // projectRootOutputRef chooses a stable CycloneDX reference for a project root.
@@ -167,8 +172,13 @@ func encodeComponent(component Component, kind, ref string) cycloneDXComponent {
 	if !inventory.IdentityComplete(component) {
 		component.PURL = ""
 	}
+	var properties []cycloneDXProperty
+	if purpose := component.Context[inventory.ContextPurpose]; purpose != "" {
+		properties = append(properties, cycloneDXProperty{Name: inventory.CycloneDXPurposeProperty, Value: purpose})
+	}
 	return cycloneDXComponent{
-		Type: kind, Name: component.Name, Group: component.Namespace, Version: component.Version,
+		Properties: properties,
+		Type:       kind, Name: component.Name, Group: component.Namespace, Version: component.Version,
 		PURL: component.PURL, BOMRef: ref, Scope: standardScope(component.Scope),
 	}
 }

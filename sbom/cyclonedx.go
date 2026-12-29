@@ -16,8 +16,9 @@ type cdxJSON struct {
 		Component *cdxComponent   `json:"component"`
 		Tools     json.RawMessage `json:"tools"`
 	} `json:"metadata"`
-	Components   []cdxComponent  `json:"components"`
-	Dependencies []cdxDependency `json:"dependencies"`
+	Components   []cdxComponent      `json:"components"`
+	Dependencies []cdxDependency     `json:"dependencies"`
+	Properties   []cycloneDXProperty `json:"properties"`
 }
 
 type cdxDependency struct {
@@ -46,6 +47,7 @@ func parseCycloneDXJSON(data []byte) (Document, error) {
 	doc := Document{Format: FormatCycloneDXJSON, CreatedAt: parseTime(input.Metadata.Timestamp)}
 	parseCycloneDXComponents(&doc, input.Metadata.Component, input.Components, input.Dependencies)
 	attachDeclaredTools(&doc, input.Metadata.Tools)
+	attachProducerAssertions(&doc, input.Properties)
 	return doc, nil
 }
 
@@ -202,6 +204,11 @@ func appendCDXComponent(document *Document, value cdxComponent, direct bool, dir
 			Version: value.Version, Direct: direct, Scope: value.Scope,
 		}
 		component.Evidence = importOccurrenceEvidence(value.Evidence)
+		for _, property := range value.Properties {
+			if property.Name == inventory.CycloneDXPurposeProperty && (property.Value == inventory.PurposeBuildTool || property.Value == inventory.PurposeDependency) {
+				component.Context = map[string]string{inventory.ContextPurpose: property.Value}
+			}
+		}
 		if value.Scope != "" {
 			declaration := inventory.Declaration{Scope: value.Scope, DeclaredScope: value.Scope}
 			if value.Scope == inventory.ScopeOptional {
@@ -241,9 +248,10 @@ func cdxComponentPURL(value cdxComponent) string {
 func isCDXProjectRoot(component cdxComponent) bool { return component.Type == "application" }
 
 type cdxXML struct {
-	XMLName  xml.Name `xml:"bom"`
-	XMLNS    string   `xml:"xmlns,attr"`
-	Metadata struct {
+	Properties []cycloneDXProperty `xml:"properties>property"`
+	XMLName    xml.Name            `xml:"bom"`
+	XMLNS      string              `xml:"xmlns,attr"`
+	Metadata   struct {
 		Timestamp string           `xml:"timestamp"`
 		Tools     cdxTools         `xml:"tools"`
 		Component *cdxXMLComponent `xml:"component"`
@@ -306,6 +314,7 @@ func parseCycloneDXXML(data []byte) (Document, error) {
 		return Document{}, err
 	}
 	attachDeclaredTools(&doc, tools)
+	attachProducerAssertions(&doc, input.Properties)
 	return doc, nil
 }
 
@@ -324,6 +333,7 @@ func cdxComponentFromXML(value cdxXMLComponent) cdxComponent {
 // retainCDXOccurrences records BOM references before package-level normalization.
 func retainCDXOccurrences(document *Document, dependencies []cdxDependency) {
 	refs := make(map[string]string)
+	nodes := make(map[string]bool)
 	appendNodes := func(components []Component, project bool) {
 		for i := range components {
 			component := &components[i]
@@ -333,7 +343,10 @@ func retainCDXOccurrences(document *Document, dependencies []cdxDependency) {
 			for index := range component.Declarations {
 				component.Declarations[index].NodeID = node.ID
 			}
-			document.Nodes = append(document.Nodes, node)
+			if !nodes[node.ID] {
+				document.Nodes = append(document.Nodes, node)
+				nodes[node.ID] = true
+			}
 			refs[ref] = node.ID
 			if _, exists := refs[component.PURL]; !exists && component.PURL != "" {
 				refs[component.PURL] = node.ID

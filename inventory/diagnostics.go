@@ -1,6 +1,7 @@
 package inventory
 
 import (
+	"maps"
 	"slices"
 	"sort"
 )
@@ -27,7 +28,7 @@ func (d Diagnostic) Incomplete() bool {
 
 // IncompleteForScope evaluates coverage against an explicit audit policy.
 func (d Diagnostic) IncompleteForScope(excludeDevelopment bool) bool {
-	return d.Incomplete() && !(excludeDevelopment && d.DevelopmentOnly())
+	return d.Incomplete() && (d.Category == DiagnosticExecution || !(excludeDevelopment && d.DevelopmentOnly()))
 }
 
 // DevelopmentOnly requires complete attribution and explicit development scope
@@ -56,6 +57,7 @@ func AggregateDiagnostics(input []Diagnostic) []Diagnostic {
 			}
 		}
 		keyRecord := diagnostic
+		keyRecord.Context = maps.Clone(diagnostic.Context)
 		keyRecord.Occurrences, keyRecord.Evidence = nil, nil
 		keyRecord.OccurrenceCount = 0
 		keyRecord.AttributionComplete = false
@@ -134,10 +136,11 @@ func NormalizeDiagnostics(input []Diagnostic) []Diagnostic {
 		}
 		seen[key] = true
 		diagnostic.UnknownConditions = slices.Clone(diagnostic.UnknownConditions)
-		diagnostic.Evidence = slices.Clone(diagnostic.Evidence)
+		diagnostic.Context = maps.Clone(diagnostic.Context)
+		diagnostic.Evidence = ownReferences(diagnostic.Evidence)
 		diagnostic.Occurrences = slices.Clone(diagnostic.Occurrences)
 		for i := range diagnostic.Occurrences {
-			diagnostic.Occurrences[i].Evidence = slices.Clone(diagnostic.Occurrences[i].Evidence)
+			diagnostic.Occurrences[i].Evidence = ownReferences(diagnostic.Occurrences[i].Evidence)
 		}
 		result = append(result, diagnostic)
 	}

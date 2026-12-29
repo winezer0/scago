@@ -195,10 +195,13 @@ func (s *Scenario) inferActivation(c ActivationCondition) (bool, bool) {
 func disjointOSFamilies(a, b string) bool {
 	// Restrict this table to well-established disjoint families. In particular,
 	// win9x/windows and mac/unix must be allowed together.
-	if a == "windows" || a == "win9x" {
+	if a == "winnt" && b == "win9x" || a == "win9x" && b == "winnt" {
+		return true
+	}
+	if a == "windows" || a == "win9x" || a == "winnt" {
 		return b == "unix" || b == "mac"
 	}
-	if b == "windows" || b == "win9x" {
+	if b == "windows" || b == "win9x" || b == "winnt" {
 		return a == "unix" || a == "mac"
 	}
 	return false

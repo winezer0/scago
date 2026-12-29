@@ -2,17 +2,26 @@ package mavenrepo
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"io"
 	"net/http"
 	"net/url"
+	"strconv"
 	"strings"
+	"time"
+
+	"github.com/winezer0/scago/dependencycache"
+	"github.com/winezer0/scago/inventory"
 )
 
 const unavailableCatalog = "Maven version catalog unavailable"
+const headerRetryAfter = "Retry-After"
 
 // Fetch reads one final routed metadata resource. Implementations own network,
 // credential-scoped cache, offline behavior and cleanup. Never log Route secrets.
+// Failures may use FetchError to preserve Retry-After; cache cooldown must retain
+// dependencycache.ErrCooldown so consumers do not issue extra retries.
 type Fetch func(context.Context, Route, string) (io.ReadCloser, error)
 
 // Catalog queries native routes first; valid empty metadata suppresses public fallback.
@@ -134,16 +143,39 @@ func HTTPFetcher(base *http.Client) Fetch {
 		}
 		response, err := client.Do(request)
 		if err != nil {
-			return nil, fmt.Errorf(unavailableCatalog)
+			return nil, &FetchError{Cause: err}
 		}
 		if response.StatusCode != http.StatusOK {
-			if err := response.Body.Close(); err != nil {
-				return nil, fmt.Errorf(unavailableCatalog)
+			closeErr := response.Body.Close()
+			cause := errors.Join(inventory.MetadataHTTPError{Status: response.StatusCode}, closeErr)
+			if response.Header.Get(dependencycache.OutcomeHeader) == dependencycache.OutcomeCooldown {
+				cause = errors.Join(cause, dependencycache.ErrCooldown)
 			}
-			return nil, fmt.Errorf(unavailableCatalog)
+			return nil, &FetchError{Cause: cause, RetryAfter: retryAfter(response.Header.Get(headerRetryAfter), time.Now())}
 		}
 		return response.Body, nil
 	}
+}
+
+// FetchError retains typed transport/status causes and a minimum retry delay.
+// Error omits addresses and credentials; callers must not log Cause directly.
+// RetryAfter is advisory and never extends the consumer's context deadline.
+type FetchError struct {
+	Cause      error
+	RetryAfter time.Duration
+}
+
+func (failure *FetchError) Error() string { return unavailableCatalog }
+func (failure *FetchError) Unwrap() error { return failure.Cause }
+
+func retryAfter(value string, now time.Time) time.Duration {
+	if seconds, err := strconv.ParseInt(strings.TrimSpace(value), 10, 32); err == nil && seconds >= 0 {
+		return time.Duration(seconds) * time.Second
+	}
+	if when, err := http.ParseTime(value); err == nil && when.After(now) {
+		return when.Sub(now)
+	}
+	return 0
 }
 
 func sameOrigin(left, right *url.URL) bool {

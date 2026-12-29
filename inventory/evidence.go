@@ -12,7 +12,7 @@ func NormalizeStandaloneDeclarations(values []Declaration) []Declaration {
 	for i := range values {
 		d := &values[i]
 		if d.ID == "" {
-			d.ID = identity(declarationPrefix, d.SubjectPURL, d.OwnerPURL, d.Context, d.Disposition, d.Reason, d.Version, d.Scope, d.DeclaredScope, d.EffectiveScope, d.Optional, d.Conditions, d.Exclusions, d.Evidence)
+			d.ID = identity(declarationPrefix, d.NodeID, d.SubjectPURL, d.OwnerPURL, d.Context, d.Disposition, d.Reason, d.Version, d.Scope, d.DeclaredScope, d.EffectiveScope, d.Optional, d.Conditions, d.Exclusions, d.Evidence)
 		}
 	}
 	sort.Slice(values, func(i, j int) bool { return values[i].ID < values[j].ID })
@@ -24,13 +24,27 @@ func NormalizeStandaloneDeclarations(values []Declaration) []Declaration {
 func MergeComponentEvidence(target *Component, incoming Component) {
 	MergeVersionEvidence(target, incoming)
 	target.Direct = target.Direct || incoming.Direct
-	if target.Scope == "" {
-		target.Scope = incoming.Scope
+	// Development is true only when every contributing occurrence proves it.
+	if !DevelopmentOnly(*target) || !DevelopmentOnly(incoming) {
+		if target.Scope == ScopeDevelopment {
+			target.Scope = ""
+		}
+	} else {
+		target.Scope = ScopeDevelopment
 	}
 	target.Evidence = distinctEvidence(target.Evidence, incoming.Evidence)
 	target.Declarations = distinctEvidence(target.Declarations, incoming.Declarations)
 	target.ToolDeclarations = distinctEvidence(target.ToolDeclarations, incoming.ToolDeclarations)
 	target.SourceEngines = distinctEvidence(target.SourceEngines, incoming.SourceEngines)
+	if len(target.Declarations) > 0 {
+		target.DeclaredVersion = target.Declarations[0].Version
+		for _, declaration := range target.Declarations {
+			if declaration.Version != target.DeclaredVersion {
+				target.DeclaredVersion = ""
+				break
+			}
+		}
+	}
 }
 
 func distinctEvidence[T any](left, right []T) []T {
@@ -56,6 +70,10 @@ func distinctEvidence[T any](left, right []T) []T {
 // independently of the engine that produced it.
 const VersionSourceResolved = "resolved"
 
+// VersionSourceDeclaredExact identifies exact declaration syntax without
+// asserting that the version was selected or that the artifact exists.
+const VersionSourceDeclaredExact = "declared_exact"
+
 // MergeVersionEvidence retains declared syntax and the strongest version evidence.
 // Callers merge only components with the same canonical PURL.
 func MergeVersionEvidence(target *Component, incoming Component) {
@@ -68,7 +86,7 @@ func MergeVersionEvidence(target *Component, incoming Component) {
 			return 5
 		case VersionSourceResolved:
 			return 4
-		case "declared_exact":
+		case VersionSourceDeclaredExact:
 			return 3
 		case "published_endpoint":
 			return 2

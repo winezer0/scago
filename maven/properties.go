@@ -1,0 +1,226 @@
+package maven
+
+import (
+	"encoding/xml"
+	"maps"
+	"reflect"
+	"regexp"
+	"strings"
+
+	"github.com/winezer0/scago/inventory"
+	"github.com/winezer0/scago/versionaudit/mavenversion"
+)
+
+const (
+	maxPropertyDepth         = 64
+	maxPropertySubstitutions = 1024
+	maxPropertyBytes         = 1 << 20
+	projectPrefix            = "project."
+	pomPrefix                = "pom."
+	moduleBaseDirectory      = "${basedir}"
+	moduleProjectDirectory   = "${project.basedir}"
+	modulePOMDirectory       = "${pom.basedir}"
+	propertiesSection        = "properties/"
+	profilesSection          = "profiles/"
+	userPropertyPrefix       = "maven/properties/"
+	fieldGroup               = "groupId"
+	fieldArtifact            = "artifactId"
+	fieldVersion             = "version"
+	fieldType                = "type"
+	fieldClassifier          = "classifier"
+	fieldScope               = "scope"
+	fieldOptional            = "optional"
+	fieldSystemPath          = "systemPath"
+	fieldExclusions          = "exclusions"
+)
+
+var propertyPattern = regexp.MustCompile(`\$\{[^{}]+\}`)
+
+type modelProperty struct {
+	value       string
+	evidence    inventory.Reference
+	support     []inventory.Reference
+	conditional *mavenversion.ConditionalProperty[*modelProperty]
+	evaluate    func() *modelProperty
+}
+
+type interpolation struct {
+	evidence         []inventory.Reference
+	visiting         map[string]bool
+	remaining, bytes int
+}
+
+func propertyMap(element *Element, reference inventory.Reference) map[string]*modelProperty {
+	result := map[string]*modelProperty{}
+	if element == nil {
+		return result
+	}
+	reader := xml.NewDecoder(strings.NewReader("<properties>" + element.Content + "</properties>"))
+	if _, err := reader.Token(); err != nil {
+		return result
+	}
+	for {
+		token, err := reader.Token()
+		if err != nil {
+			return result
+		}
+		start, ok := token.(xml.StartElement)
+		if !ok {
+			continue
+		}
+		var field Field
+		if field.UnmarshalXML(reader, start) != nil {
+			continue
+		}
+		proof := reference
+		proof.NodeID = strings.TrimSuffix(reference.NodeID, "/")
+		if proof.NodeID != "" {
+			proof.NodeID += "/"
+		}
+		proof.NodeID += propertiesSection + start.Name.Local
+		result[start.Name.Local] = &modelProperty{value: text(field), evidence: proof}
+	}
+}
+
+func (m *effectiveModel) expand(value string) string {
+	resolved, _ := m.expandWithEvidence(value)
+	return resolved
+}
+
+func (m *effectiveModel) expandWithEvidence(value string) (string, []inventory.Reference) {
+	state := interpolation{visiting: map[string]bool{}, remaining: maxPropertySubstitutions, bytes: maxPropertyBytes}
+	resolved := m.interpolate(value, &state)
+	return resolved, state.evidence
+}
+
+// modulePath interprets basedir relative to the declaring POM, never the host
+// process. Both ownership discovery and active reactor traversal use this rule.
+func modulePath(model *effectiveModel, module Field) (string, bool) {
+	value := model.expand(text(module))
+	value = strings.NewReplacer(moduleBaseDirectory, ".", moduleProjectDirectory, ".", modulePOMDirectory, ".").Replace(value)
+	if strings.Contains(value, "${") || strings.HasPrefix(value, "/") || strings.HasPrefix(value, "\\") {
+		return "", false
+	}
+	return relativePOM(model.filename, value)
+}
+
+func (m *effectiveModel) interpolate(value string, state *interpolation) string {
+	if len(value) > maxPropertyBytes {
+		return value
+	}
+	return propertyPattern.ReplaceAllStringFunc(value, func(expression string) string {
+		key := expression[2 : len(expression)-1]
+		if state.visiting[key] || len(state.visiting) >= maxPropertyDepth || state.remaining <= 0 {
+			return expression
+		}
+		property := m.properties[key]
+		property = property.read()
+		if property == nil {
+			property = m.systemProperties[key].read()
+		}
+		if property == nil {
+			return expression
+		}
+		state.remaining--
+		state.visiting[key] = true
+		resolved := m.interpolate(property.value, state)
+		delete(state.visiting, key)
+		if len(resolved) > state.bytes {
+			return expression
+		}
+		state.bytes -= len(resolved)
+		if property.evidence != (inventory.Reference{}) {
+			state.evidence = appendReferences(state.evidence, []inventory.Reference{property.evidence})
+		}
+		state.evidence = appendReferences(state.evidence, property.support)
+		return resolved
+	})
+}
+
+func (p *modelProperty) read() *modelProperty {
+	for p != nil {
+		switch {
+		case p.conditional != nil:
+			p = p.conditional.Read()
+		case p.evaluate != nil:
+			p = p.evaluate()
+		default:
+			return p
+		}
+	}
+	return nil
+}
+
+func (m *effectiveModel) builtinProperties(parent Artifact) {
+	values := map[string]string{"groupId": m.artifact.Group, "artifactId": m.artifact.Name, "version": m.artifact.Version,
+		"parent.groupId": parent.Group, "parent.artifactId": parent.Name, "parent.version": parent.Version}
+	for key, value := range values {
+		reference := m.reference
+		reference.NodeID = strings.ReplaceAll(key, ".", "/")
+		m.properties[projectPrefix+key] = &modelProperty{value: value, evidence: reference}
+		m.properties[pomPrefix+key] = m.properties[projectPrefix+key]
+	}
+}
+
+func (m *effectiveModel) expandDependency(declaration modelDependency) modelDependency {
+	dep := declaration
+	for _, field := range []struct {
+		key   string
+		value *Field
+	}{
+		{fieldGroup, &dep.value.GroupID}, {fieldArtifact, &dep.value.ArtifactID}, {fieldVersion, &dep.value.Version},
+		{fieldType, &dep.value.Type}, {fieldClassifier, &dep.value.Classifier}, {fieldScope, &dep.value.Scope},
+		{fieldOptional, &dep.value.Optional}, {fieldSystemPath, &dep.value.SystemPath},
+	} {
+		resolved, evidence := m.expandWithEvidence(text(*field.value))
+		field.value.Value = resolved
+		dep = dep.addPropertyEvidence(field.key, evidence)
+	}
+	dep.value.Exclusions = append([]Coordinate(nil), declaration.value.Exclusions...)
+	for i := range dep.value.Exclusions {
+		for _, value := range []*Field{&dep.value.Exclusions[i].GroupID, &dep.value.Exclusions[i].ArtifactID} {
+			resolved, evidence := m.expandWithEvidence(text(*value))
+			value.Value = resolved
+			dep = dep.addPropertyEvidence(fieldExclusions, evidence)
+		}
+	}
+	return dep
+}
+
+func appendReferences(existing, incoming []inventory.Reference) []inventory.Reference {
+	result := append([]inventory.Reference(nil), existing...)
+	for _, reference := range incoming {
+		found := false
+		for _, previous := range result {
+			found = found || reflect.DeepEqual(previous, reference)
+		}
+		if !found {
+			result = append(result, reference)
+		}
+	}
+	return result
+}
+
+func (dep modelDependency) replacePropertyEvidence(field string, evidence []inventory.Reference) modelDependency {
+	dep.propertyEvidence = maps.Clone(dep.propertyEvidence)
+	if dep.propertyEvidence == nil {
+		dep.propertyEvidence = map[string][]inventory.Reference{}
+	}
+	dep.propertyEvidence[field] = append([]inventory.Reference(nil), evidence...)
+	return dep
+}
+
+func (dep modelDependency) addPropertyEvidence(field string, evidence []inventory.Reference) modelDependency {
+	if len(evidence) == 0 {
+		return dep
+	}
+	return dep.replacePropertyEvidence(field, appendReferences(dep.propertyEvidence[field], evidence))
+}
+
+func (dep modelDependency) dependencyEvidence() []inventory.Reference {
+	evidence := appendReferences([]inventory.Reference{dep.reference}, dep.typeEvidence)
+	for _, field := range []string{fieldGroup, fieldArtifact, fieldVersion, fieldType, fieldClassifier, fieldScope, fieldOptional, fieldSystemPath, fieldExclusions} {
+		evidence = appendReferences(evidence, dep.propertyEvidence[field])
+	}
+	return evidence
+}

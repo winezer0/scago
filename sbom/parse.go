@@ -98,6 +98,11 @@ func Parse(data []byte, requestedFormat, filename string, maxBytes int64, maxCom
 	}
 	doc.Format = format
 	doc.Source = SourceImported
+	doc = inventory.NormalizeProjectRoots(doc)
+	total := len(doc.Components) + len(doc.ProjectComponents)
+	if total > maxComponents {
+		return Parsed{}, ErrTooManyComponents
+	}
 	doc = inventory.Normalize(doc)
 	if len(doc.Components)+len(doc.ProjectComponents) == 0 {
 		return Parsed{Document: doc}, ErrEmpty
@@ -105,7 +110,9 @@ func Parse(data []byte, requestedFormat, filename string, maxBytes int64, maxCom
 	if len(doc.Components)+len(doc.ProjectComponents) > maxComponents {
 		return Parsed{}, ErrTooManyComponents
 	}
-	return Validate(doc)
+	parsed, err := Validate(doc)
+	parsed.TotalComponents = total
+	return parsed, err
 }
 
 func detectFormat(data []byte) string {
@@ -165,11 +172,15 @@ func filenameMatches(filename, format string) bool {
 
 // Validate checks an internal inventory directly, preserving declarations and provenance.
 func Validate(doc Document) (Parsed, error) {
-	if len(doc.Components)+len(doc.ProjectComponents) > DefaultMaxComponents {
+	doc = inventory.NormalizeProjectRoots(doc)
+	total := len(doc.Components) + len(doc.ProjectComponents)
+	if total > DefaultMaxComponents {
 		return Parsed{}, ErrTooManyComponents
 	}
 	doc = inventory.Normalize(doc)
-	return validateComponents(doc)
+	parsed, err := validateComponents(doc)
+	parsed.TotalComponents = total
+	return parsed, err
 }
 
 func validateComponents(doc Document) (Parsed, error) {

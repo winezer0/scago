@@ -4,6 +4,8 @@ import (
 	"errors"
 	"strings"
 	"testing"
+
+	"github.com/winezer0/scago/inventory"
 )
 
 func TestParseCycloneDXNormalizesAndDeduplicatesPackages(t *testing.T) {
@@ -18,6 +20,28 @@ func TestParseCycloneDXNormalizesAndDeduplicatesPackages(t *testing.T) {
 	component := parsed.Document.Components[0]
 	if component.PURL != "pkg:npm/lodash@4.17.20" || component.Name != "lodash" || component.Ecosystem != "npm" || parsed.Document.Source != SourceImported {
 		t.Fatalf("normalized component = %#v", component)
+	}
+}
+
+func TestDuplicateSBOMRecordsKeepRawLimitsAndValidOccurrenceReadback(t *testing.T) {
+	data := []byte(`{"bomFormat":"CycloneDX","specVersion":"1.5","version":1,"components":[{"type":"library","name":"a","version":"1","purl":"pkg:npm/a@1"},{"type":"library","name":"a","version":"1","purl":"pkg:npm/a@1"}]}`)
+	if _, err := Parse(data, FormatAuto, "", 0, 1); !errors.Is(err, ErrTooManyComponents) {
+		t.Fatalf("dedup bypassed raw input limit: %v", err)
+	}
+	parsed, err := Parse(data, FormatAuto, "", 0, 2)
+	if err != nil {
+		t.Fatal(err)
+	}
+	encoded, err := inventory.Marshal(parsed.Document)
+	if err != nil {
+		t.Fatal(err)
+	}
+	read, err := inventory.Unmarshal(encoded)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if parsed.TotalComponents != 2 || len(read.Components) != 1 || len(read.Nodes) != 1 {
+		t.Fatal("duplicate raw records became duplicate graph IDs")
 	}
 }
 

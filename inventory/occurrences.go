@@ -1,6 +1,6 @@
 package inventory
 
-import "fmt"
+import "maps"
 
 const relationPrefix = "relation:"
 
@@ -10,7 +10,17 @@ func Occurrence(component Component, origin Origin, originalRef string, context 
 	if componentID == "" {
 		componentID = ComponentID(component, origin)
 	}
-	return Node{ID: identity(nodePrefix, origin.Kind, origin.AnalyzerID, originalRef, componentID, context), ComponentID: componentID, OriginalRef: originalRef, Context: context, Evidence: component.Evidence}
+	node := Node{Purpose: component.Context[ContextPurpose], ComponentID: componentID, OriginalRef: originalRef, Context: context, Evidence: component.Evidence}
+	node.ID = occurrenceID(node, origin)
+	return node
+}
+
+func occurrenceID(node Node, origin Origin) string {
+	graphID := node.GraphID
+	if graphID == "" {
+		graphID = graphForContext(origin, node.Context).ID
+	}
+	return identity(nodePrefix, graphID, node.OriginalRef, node.ComponentID, identityContext(node.Context), node.Project, node.Purpose)
 }
 
 // Dependency constructs a deterministic relationship between original occurrences.
@@ -39,76 +49,6 @@ func PackageEdges(document Document) []Edge {
 		}
 	}
 	return NormalizeEdges(edges)
-}
-
-// ValidateReferences checks graph references without treating unknown packages as absent.
-func ValidateReferences(document Document) error {
-	components := make(map[string]bool, len(document.Components)+len(document.ProjectComponents))
-	for _, component := range document.Components {
-		components[component.ID] = true
-	}
-	for _, component := range document.ProjectComponents {
-		components[component.ID] = true
-	}
-	nodes := make(map[string]bool, len(document.Nodes))
-	for _, node := range document.Nodes {
-		if !components[node.ComponentID] {
-			return fmt.Errorf("node %s references missing component %s", node.ID, node.ComponentID)
-		}
-		if nodes[node.ID] {
-			return fmt.Errorf("duplicate occurrence %s", node.ID)
-		}
-		nodes[node.ID] = true
-	}
-	declarations := make(map[string]bool)
-	for _, component := range append(append([]Component(nil), document.Components...), document.ProjectComponents...) {
-		for _, declaration := range component.Declarations {
-			if declaration.NodeID != "" && !nodes[declaration.NodeID] {
-				return fmt.Errorf("declaration %s references missing occurrence", declaration.ID)
-			}
-			declarations[declaration.ID] = true
-		}
-	}
-	for _, declaration := range document.Declarations {
-		if declaration.NodeID != "" && !nodes[declaration.NodeID] {
-			return fmt.Errorf("declaration %s references missing occurrence", declaration.ID)
-		}
-		declarations[declaration.ID] = true
-	}
-	for _, relation := range document.Relations {
-		for _, id := range relation.DeclarationIDs {
-			if !declarations[id] {
-				return fmt.Errorf("relation %s references missing declaration %s", relation.ID, id)
-			}
-		}
-		if !nodes[relation.From] || !nodes[relation.To] {
-			return fmt.Errorf("relation %s references missing occurrence", relation.ID)
-		}
-	}
-	for _, decision := range document.Decisions {
-		if decision.NodeID != "" && !nodes[decision.NodeID] {
-			return fmt.Errorf("decision %s references missing occurrence", decision.ID)
-		}
-		for _, id := range decision.DeclarationIDs {
-			if !declarations[id] {
-				return fmt.Errorf("decision %s references missing declaration %s", decision.ID, id)
-			}
-		}
-	}
-	for _, diagnostic := range document.Diagnostics {
-		for _, occurrence := range diagnostic.Occurrences {
-			if occurrence.NodeRef != "" && !nodes[occurrence.NodeRef] {
-				return fmt.Errorf("diagnostic %s references missing occurrence %s", diagnostic.Code, occurrence.NodeRef)
-			}
-			if occurrence.ComponentRef != "" && !components[occurrence.ComponentRef] {
-				return fmt.Errorf("diagnostic %s references missing component %s", diagnostic.Code, occurrence.ComponentRef)
-			}
-			if occurrence.DeclarationRef != "" && !declarations[occurrence.DeclarationRef] {
-				return fmt.Errorf("diagnostic %s references missing declaration %s", diagnostic.Code, occurrence.DeclarationRef)
-			}
-		}
-	}
-	return nil
 }
 
 // StandardProjection expands occurrences so a standard BOM can express distinct paths.
@@ -145,6 +85,13 @@ func StandardProjection(document Document) Document {
 			continue
 		}
 		component.BOMRef = refs[node.ID]
+		if node.Purpose != "" {
+			component.Context = maps.Clone(component.Context)
+			if component.Context == nil {
+				component.Context = map[string]string{}
+			}
+			component.Context[ContextPurpose] = node.Purpose
+		}
 		if len(node.Evidence) > 0 {
 			component.Evidence = append([]Reference(nil), node.Evidence...)
 		}
@@ -162,6 +109,7 @@ func StandardProjection(document Document) Document {
 
 // RetainGraph removes occurrences whose component was explicitly filtered out.
 func RetainGraph(document Document) Document {
+	document = ownDocument(document)
 	components := make(map[string]bool)
 	for _, component := range document.Components {
 		components[component.ID] = true
@@ -169,33 +117,108 @@ func RetainGraph(document Document) Document {
 	for _, component := range document.ProjectComponents {
 		components[component.ID] = true
 	}
-	nodes := make([]Node, 0, len(document.Nodes))
 	retained := make(map[string]bool)
 	for _, node := range document.Nodes {
 		if components[node.ComponentID] {
-			nodes = append(nodes, node)
 			retained[node.ID] = true
 		}
+	}
+	document = retainOccurrences(document, retained)
+	document.Diagnostics = clearDiagnosticLinks(document.Diagnostics, document)
+	return document
+}
+
+func retainOccurrences(document Document, retained map[string]bool) Document {
+	var nodes []Node
+	for _, node := range document.Nodes {
+		if retained[node.ID] {
+			nodes = append(nodes, node)
+		}
+	}
+	keepDeclarations := func(values []Declaration) []Declaration {
+		var output []Declaration
+		for _, d := range values {
+			if d.NodeID == "" || retained[d.NodeID] {
+				output = append(output, d)
+			}
+		}
+		return output
+	}
+	for i := range document.Components {
+		document.Components[i].Declarations = keepDeclarations(document.Components[i].Declarations)
+	}
+	for i := range document.ProjectComponents {
+		document.ProjectComponents[i].Declarations = keepDeclarations(document.ProjectComponents[i].Declarations)
+	}
+	document.Declarations = keepDeclarations(document.Declarations)
+	declarations := map[string]bool{}
+	for _, record := range declarationsIn(document) {
+		declarations[record.value.ID] = true
+	}
+	keepIDs := func(ids []string) []string {
+		var output []string
+		for _, id := range ids {
+			if declarations[id] {
+				output = append(output, id)
+			}
+		}
+		return output
 	}
 	relations := make([]Relation, 0, len(document.Relations))
 	for _, relation := range document.Relations {
 		if retained[relation.From] && retained[relation.To] {
+			relation.DeclarationIDs = keepIDs(relation.DeclarationIDs)
 			relations = append(relations, relation)
 		}
 	}
 	document.Nodes, document.Relations = nodes, relations
-	for i := range document.Diagnostics {
-		for j := range document.Diagnostics[i].Occurrences {
-			occurrence := &document.Diagnostics[i].Occurrences[j]
-			if occurrence.NodeRef != "" && !retained[occurrence.NodeRef] {
+	var decisions []Decision
+	for _, decision := range document.Decisions {
+		if decision.NodeID != "" && !retained[decision.NodeID] {
+			continue
+		}
+		ids := keepIDs(decision.DeclarationIDs)
+		if len(decision.DeclarationIDs) > 0 && len(ids) == 0 {
+			continue
+		}
+		decision.DeclarationIDs = ids
+		decisions = append(decisions, decision)
+	}
+	document.Decisions = decisions
+	document.Edges = PackageEdges(document)
+	return document
+}
+
+func clearDiagnosticLinks(diagnostics []Diagnostic, document Document) []Diagnostic {
+	diagnostics = NormalizeDiagnostics(diagnostics)
+	nodes, components, declarations := map[string]bool{}, map[string]bool{}, map[string]bool{}
+	for _, node := range document.Nodes {
+		nodes[node.ID] = true
+	}
+	for _, values := range [][]Component{document.Components, document.ProjectComponents} {
+		for _, component := range values {
+			components[component.ID] = true
+		}
+	}
+	for _, record := range declarationsIn(document) {
+		declarations[record.value.ID] = true
+	}
+	for i := range diagnostics {
+		for j := range diagnostics[i].Occurrences {
+			occurrence := &diagnostics[i].Occurrences[j]
+			if occurrence.NodeRef != "" && !nodes[occurrence.NodeRef] {
 				occurrence.NodeRef, occurrence.DeclarationRef = "", ""
-				document.Diagnostics[i].AttributionComplete = false
+				diagnostics[i].AttributionComplete = false
 			}
 			if occurrence.ComponentRef != "" && !components[occurrence.ComponentRef] {
 				occurrence.ComponentRef = ""
-				document.Diagnostics[i].AttributionComplete = false
+				diagnostics[i].AttributionComplete = false
+			}
+			if occurrence.DeclarationRef != "" && !declarations[occurrence.DeclarationRef] {
+				occurrence.DeclarationRef = ""
+				diagnostics[i].AttributionComplete = false
 			}
 		}
 	}
-	return document
+	return diagnostics
 }

@@ -43,10 +43,37 @@ func TestOSFamilies(t *testing.T) {
 	}{
 		{"Linux", "unix", true}, {"Mac OS X", "unix", true}, {"Mac OS X", "mac", true},
 		{"Windows 11", "win9x", false}, {"Windows 98", "win9x", true},
+		{"Linux", "linux", true}, {"Linux", "!linux", false},
+		{"Linux", "solaris", false}, {"Linux", "!solaris", true},
+		{"SunOS Solaris", "solaris", true}, {"FreeBSD", "bsd", true},
+		{"Windows 11", "linux", false}, {"CustomOS", "CUSTOM", true},
+		{"Windows 11", "winnt", true}, {"Windows 98 SE", "winnt", false},
+		{"Windows 98 SE", "win9x", true}, {"Linux", "winnt", false},
 	} {
 		got, known := MatchOS(inventory.MavenOS{Name: tc.name}, OSFamily, tc.family)
 		if !known || got != tc.want {
 			t.Fatalf("%+v got %v/%v", tc, got, known)
+		}
+	}
+}
+
+func TestUnknownWindowsFamiliesRemainMutuallyExclusive(t *testing.T) {
+	targets, err := Targets("17", "")
+	if err != nil {
+		t.Fatal(err)
+	}
+	values, _, err := Explore(context.Background(), targets, func(ctx context.Context) ([2]bool, error) {
+		scenario := ScenarioFrom(ctx)
+		nt := scenario.Activate(OSActivation(OSFamily, "winnt"))
+		legacy := scenario.Activate(OSActivation(OSFamily, "win9x"))
+		return [2]bool{nt, legacy}, nil
+	})
+	if err != nil || len(values) != 3 {
+		t.Fatalf("unknown platform hypotheses=%v error=%v", values, err)
+	}
+	for _, value := range values {
+		if value[0] && value[1] {
+			t.Fatal("mutually exclusive Windows families were activated together")
 		}
 	}
 }

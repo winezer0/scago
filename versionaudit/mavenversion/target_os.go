@@ -16,7 +16,8 @@ func WithTargetOS(ctx context.Context, target inventory.MavenOS) context.Context
 }
 
 // MatchOS evaluates one Maven OS activation against explicitly supplied facts.
-// Unsupported families stay unknown rather than being treated as false.
+// Missing target facts stay unknown. Non-special family names use Maven's
+// case-insensitive os.name substring rule rather than inventing a platform family.
 func MatchOS(target inventory.MavenOS, field, expression string) (bool, bool) {
 	c := OSActivation(field, expression)
 	value, known := matchOSCondition(target, c)
@@ -56,13 +57,16 @@ func matchOSFamily(name, family string) (bool, bool) {
 	}
 	name = strings.ToLower(name)
 	windows := strings.Contains(name, "windows")
+	win9x := windows && (strings.Contains(name, "95") || strings.Contains(name, "98") || strings.Contains(name, "me") || strings.Contains(name, "ce"))
 	mac := strings.Contains(name, "mac")
 	unix := strings.Contains(name, "linux") || strings.Contains(name, "bsd") || strings.Contains(name, "sunos") || strings.Contains(name, "solaris") || strings.Contains(name, "aix") || strings.Contains(name, "hp-ux") || mac && strings.HasSuffix(name, "x")
 	switch family {
 	case "windows":
 		return windows, true
 	case "win9x":
-		return name == "windows 95" || name == "windows 98" || name == "windows me" || name == "windows ce", true
+		return win9x, true
+	case "winnt":
+		return windows && !win9x, true
 	case "dos":
 		return windows || strings.Contains(name, "dos"), true
 	case "mac":
@@ -72,5 +76,5 @@ func matchOSFamily(name, family string) (bool, bool) {
 	case "os/2", "netware", "openvms", "tandem", "z/os", "os/400":
 		return strings.Contains(name, family), true
 	}
-	return false, false
+	return strings.Contains(name, strings.ToLower(family)), true
 }

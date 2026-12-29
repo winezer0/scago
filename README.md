@@ -4,11 +4,35 @@
 
 ## 项目定位
 
+当前开发分支提供独立 Maven 解析入口：[`maven`](maven/README.md) 的 `Resolve` 和 `cmd/scago` 已接通远程 parent/BOM、有效模型、多模块、传递依赖图及版本仲裁。CLI 默认使用 Maven Central，可通过重复 `-repo` 指定有序公共仓库；不读取本地 Maven 仓库或主机 settings，不执行 Maven。JUnit、Commons Lang、HttpCore 5 模块及 Guava 6 模块的固定完整源码验收均为 complete。Guava 使用经过精确 POM/JAR 摘要验证的 bundle→JAR 语义适配，保留原始声明和验证证据；未知版本、自定义插件依赖及其他未知扩展仍报告部分覆盖。纯声明入口 `Scan` 仍保留。`versionaudit` 的审计候选不等同于实际解析版本。
+
+当前支持任务显式传入 JVM 位数和 Linux 发行版事实；未提供保持未知，不读取扫描主机。Maven Wrapper 作为 build_tool 实例纳入统一依赖图及默认漏洞候选，只有显式 -exclude-tools 才排除。可从随源码提供的 JAR 自述坐标或明确下载声明取得版本，证据不足时保留未知工具及 partial；不下载或执行 Wrapper，也不声称解析其全部传递闭包。详见 [Maven 规则](maven/README.md)。
+
+独立迁移验收使用冻结旧 CLI、候选 CLI 和 [`scripts`](scripts/README.md) 的进程隔离回放，保留各方原始结果、日志和执行状态。旧引擎继续使用原实现；候选能力通过明确预期的功能测试独立验证，差异结合原始产物和源码人工分析。回放成功只表示产物采集有效，不表示解析正确或新旧等价。当前优先增强 Maven；TanSpec 后续接入目标为并列组件分析引擎，由用户查看独立结果，不替换现有引擎。
+
+以下三引擎历史记录使用新增工具清单前的 POM 范围；当前完整结果及九项目双环境验收见实施记录。
+
+上述四个真实项目已完成同一目标环境、同一公共仓库响应快照下的三引擎独立采集及人工身份核对。JUnit、Commons Lang、HttpCore 的外部组件身份一致；Guava 与 MurphySec 的 104 项身份一致，OpenSCA 的 102 项差异来自辅助 POM 被识别为项目根。profile 覆盖状态和共享图表达差异见 [实施记录](implementation-notes.md)。这些结果不代表整个 Maven 生态或所有逐声明证据已经等价。
+
+新增 Gson 2.11.0、Jackson Databind 2.17.2、Commons Collections 4.4 的固定源码三引擎采集，人工核对外部组件 PURL 和版本分别为 58、29、5 项一致，scago 均为 complete。支持经实际 POM/JAR 验证的 bundle 5.1.9 和 os-maven-plugin 1.7.1 会话依赖转换；特定 SCM、gitsite Wagon 和 Nexus staging 实现经确认不改变组件图。Gson 的 OS 变量只用于 protoc 构建工具，实际组件图没有相关未解字段，原 16 条泛化扩展缺口已消除；缺失目标事实的实际依赖仍报告 partial。条件声明与默认 profile 抑制继续保留，详见 [Maven 验收](maven/README.md)。
+
 `scago` 是独立 Go 库，不依赖 TanSpec 的业务代码、数据库或运行中的服务。`inventory/` 定义清单契约，`sbom/` 负责标准格式转换；两包使用 packageurl-go 归一化身份。`dependencycache/` 仍只依赖 Go 标准库。扫描器将库编译进自己的 CLI 或 SDK，可以独立运行。
 
 公共清单的接口、证据边界和示例见 [inventory 契约](inventory/README.md)。当前分支新增的清单接口尚未发布；消费仓通过隔离 Go workspace 联验，正式发布后再固定依赖，不能用此前缓存版本构建新接口。
 
-缓存库负责存储、有效期、完整性校验、并发下载协调和容量淘汰。仓库顺序、镜像、认证、代理、重定向检查、Maven 语义及覆盖诊断仍由扫描引擎负责。
+当前结果契约新增统一归一化、状态与引用归属校验、显式审计范围投影及 JSON 保存读回。独立 CLI 的 `-format scago-json` 输出包含状态和诊断的完整 `inventory.Result`；默认 `scago-inventory-json` 继续输出 Document。Maven 两个 SDK 扫描入口使用同一结果发布逻辑；该契约交付不代表完整 Maven 替代验收已经完成。
+
+Maven CLI 指定项目目录时默认发现全部 POM，各独立入口分别建立 reactor 和依赖图；直接指定 POM 文件时仅解析该入口。未激活 profile 声明的模块保留归属，不能因发现文件而自行成为独立入口。内部 JSON 的 `analysis` 记录发现范围、各入口状态及 POM 的 active/conditional/inactive/unexplored 选择事实，信息级诊断可查看未选中路径、目标条件和声明来源；确定未激活的坏 POM 不降低覆盖，尚未完成探索不能冒充未激活。固定 Guava 仓库模式已验证 5 个入口、14 个源模块完整解析，组件数量变化须结合源项目和被依赖实例角色解释。
+
+Maven 消费依赖时支持 `distributionManagement/relocation`：先确定迁移后的组件身份，再进行版本仲裁和传递解析，保留逐步替换证据。模块诊断可解释显式禁用、条件不匹配、默认 profile 抑制和上级未选中；依赖/BOM 获取失败与模块选择完整性分别记录。规则与边界见 [Maven 文档](maven/README.md)。
+
+重定位链的别名共同参与模块内冲突仲裁，重选版本后核验新描述文件及闭包；获胜声明决定路径排除，第一条直接声明决定直接 scope。互斥硬范围保留未知版本和诊断，不发布任意旧版本的后代。原生 Maven 合成用例、继承/BOM/profile/多模块交叉场景及外部 SDK 调用已加入针对性验收。
+
+内部清单/结果 JSON 当前使用 schema `1.3`：在独立图归属、实例直接性与解析上下文基础上，增加类型化 JVM/Linux 目标事实和实例用途。拒绝读取或重新发布 1.0/1.1/1.2，不提供自动转换；按本轮选择保留历史原始产物，需要当前契约时重新分析。`inventory.DeclarationResolutions` 返回核验后的最终组件身份和版本；SDK/CLI 消费方应固定包含该契约的版本，详见 [公共清单契约](inventory/README.md)。
+
+Maven 的模型准入与节点/组件/依赖记录预算在整次分析中共享，并限制 parent/BOM 和模块深度；超限保留部分结果及原因。已接受的原始 POM 按来源在扫描内冻结，各条件分支独立构建有效模型，减少重复下载。CLI 预算参数与计量规则见 [Maven 说明](maven/README.md)。
+
+缓存库负责存储、有效期、完整性校验、并发下载协调和容量淘汰。`mavenrepo` 提供显式仓库路由和受限 HTTP 获取，`maven` 负责描述文件获取语义与覆盖诊断；代理、缓存装配和网络授权由调用方负责。旧扫描引擎仍使用其原有业务实现，尚未切换至新增 Maven SDK。
 
 ## 缓存策略
 
@@ -48,6 +72,20 @@ response, err := client.Do(request)
 上面的调用片段展示依赖装配；调用方负责处理错误、响应体及请求截止时间。空缓存目录表示关闭持久化。
 
 ## CLI 和平台接入
+
+独立 scago CLI 的 Maven 分析示例：
+
+```powershell
+go run ./cmd/scago -path C:\projects\example -format scago-json
+# 替换默认中央仓库；输出文件必须尚不存在。
+go run ./cmd/scago -path C:\projects\example -repo https://maven.aliyun.com/repository/central -exclude-dev -format scago-json -out result.json
+# 目录不必包含根 pom.xml；独立项目分别解析。
+go run ./cmd/scago -path C:\projects\monorepo -format scago-json -out workspace.json
+```
+
+目标环境通过 `-maven-environment environment.json` 显式提供；详细参数、测试和限制见 [Maven 说明](maven/README.md)。scago 仅做组件解析，漏洞匹配由 TanSpec 的数据库完成。
+
+完整审计结果采用 `-format scago-json`。`-format cyclonedx-json` 继续提供标准组件和实例依赖图，并附带覆盖状态、范围及候选汇总摘要；CLI 提示完整条件和诊断需保留 Result JSON。第三方提供普通 CycloneDX 时无需增加 scago 属性或额外文件。匹配视图不再隐式删除开发依赖，显式 `-exclude-dev` / `-exclude-tools` / `Result.ForScope` 才缩小审计范围；平台接入须同步明确这项策略，不能把导出过滤当成匹配过滤。详见 [清单契约](inventory/README.md)。
 
 采用本库的 OpenSCA、MurphySec 支持：
 

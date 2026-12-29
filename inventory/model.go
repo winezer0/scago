@@ -14,20 +14,23 @@ const (
 
 // Document is the normalized component inventory exchanged by analyzers and matchers.
 type Document struct {
-	SchemaVersion     string        `json:"schema_version"`
-	Origin            Origin        `json:"origin"`
-	Nodes             []Node        `json:"nodes,omitempty"`
-	Relations         []Relation    `json:"relations,omitempty"`
-	Declarations      []Declaration `json:"declarations,omitempty"`
-	Decisions         []Decision    `json:"decisions,omitempty"`
-	Diagnostics       []Diagnostic  `json:"diagnostics,omitempty"`
-	ProjectPURL       string        `json:"project_purl,omitempty"` // Legacy alias; empty when more than one root is present.
-	ProjectComponents []Component   `json:"project_components,omitempty"`
-	Format            string        `json:"format"`
-	Source            string        `json:"source"`
-	Components        []Component   `json:"components"`
-	Edges             []Edge        `json:"edges,omitempty"`
-	CreatedAt         time.Time     `json:"created_at,omitempty"`
+	Graphs            []Graph            `json:"graphs,omitempty"`
+	Resolution        *ResolutionContext `json:"resolution,omitempty"`
+	Analysis          *Analysis          `json:"analysis,omitempty"`
+	SchemaVersion     string             `json:"schema_version"`
+	Origin            Origin             `json:"origin"`
+	Nodes             []Node             `json:"nodes,omitempty"`
+	Relations         []Relation         `json:"relations,omitempty"`
+	Declarations      []Declaration      `json:"declarations,omitempty"`
+	Decisions         []Decision         `json:"decisions,omitempty"`
+	Diagnostics       []Diagnostic       `json:"diagnostics,omitempty"`
+	ProjectPURL       string             `json:"project_purl,omitempty"` // Legacy alias; empty when more than one root is present.
+	ProjectComponents []Component        `json:"project_components,omitempty"`
+	Format            string             `json:"format"`
+	Source            string             `json:"source"`
+	Components        []Component        `json:"components"`
+	Edges             []Edge             `json:"edges,omitempty"`
+	CreatedAt         time.Time          `json:"created_at,omitempty"`
 }
 
 // Component identifies one software package using its canonical package URL.
@@ -161,9 +164,11 @@ type Edge struct {
 	Relationship string `json:"relationship,omitempty"`
 }
 
-// ForMatching keeps versioned components while preserving the original inventory.
+// ForMatching keeps matchable versioned components without applying an audit
+// scope. Call Result.ForScope first when the task explicitly excludes development
+// dependencies or transitive occurrences. The original inventory is preserved.
 func ForMatching(document Document) Document {
-	document = NormalizeProjectRoots(document)
+	document = NormalizeProjectRoots(ownDocument(document))
 	projectIDs := make(map[string]bool, len(document.ProjectComponents))
 	for _, root := range document.ProjectComponents {
 		projectIDs[ComponentID(root, document.Origin)] = true
@@ -198,7 +203,7 @@ func ForMatching(document Document) Document {
 	components := make([]Component, 0, len(document.Components))
 	identities := make(map[string]bool)
 	for _, component := range document.Components {
-		if DevelopmentOnly(component) || !IdentityComplete(component) || component.PURL == "" || component.Ecosystem == "" {
+		if !IdentityComplete(component) || component.PURL == "" || component.Ecosystem == "" {
 			continue
 		}
 		if projectIDs[ComponentID(component, document.Origin)] {
@@ -225,6 +230,9 @@ func ForMatching(document Document) Document {
 		}
 	}
 	document.Components, document.Edges = components, edges
+	if len(document.Nodes) > 0 {
+		return RetainGraph(document)
+	}
 	return document
 }
 
