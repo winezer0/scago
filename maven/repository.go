@@ -24,6 +24,7 @@ const (
 	invalidRepositoryOptions   = "invalid Maven descriptor repository options"
 	diagnosticMetadataCleanup  = "mvn_metadata_cleanup_failed"
 	metadataCleanupMessage     = "Maven metadata was read completely but response cleanup failed."
+	unsupportedLayoutMessage   = "A required repository uses a layout unsupported by static resolution."
 )
 
 // LocalPOM supplies caller-owned local/reactor-source bytes. It must bound reads
@@ -33,16 +34,19 @@ type LocalPOM func(context.Context, Artifact) ([]byte, error)
 
 // Repository supplies explicit sources for descriptor retrieval. Fetch owns the
 // credential-scoped cache/transport and honors context cancellation. There are no
-// implicit public endpoints or network clients. Offline permits Local only.
+// implicit public endpoints or network clients. Offline permits Local and an
+// explicitly supplied LocalRepository; neither is discovered here.
 type Repository struct {
-	Settings       mavenrepo.Settings
-	Fetch          mavenrepo.Fetch
-	Local          LocalPOM
-	Offline        bool
-	MaxBytes       int
-	MaxDepth       int
-	AttemptTimeout time.Duration
-	session        *projectSources
+	Settings mavenrepo.Settings
+	Fetch    mavenrepo.Fetch
+	Local    LocalPOM
+	// LocalRepository is an explicit repository FS. Local callbacks take priority.
+	LocalRepository *mavenrepo.LocalRepository
+	Offline         bool
+	MaxBytes        int
+	MaxDepth        int
+	AttemptTimeout  time.Duration
+	session         *projectSources
 }
 
 // ModelResult owns the raw accepted model and descriptor evidence. Diagnostics
@@ -82,6 +86,11 @@ func (repository Repository) resolvePOM(ctx context.Context, artifact Artifact, 
 	if err := repository.Settings.Validate(); err != nil {
 		return ModelResult{}, err
 	}
+	if repository.LocalRepository != nil {
+		if err := repository.LocalRepository.Validate(); err != nil {
+			return ModelResult{}, err
+		}
+	}
 	if repository.MaxBytes == 0 {
 		repository.MaxBytes = DefaultMaxBytes
 	}
@@ -95,7 +104,7 @@ func (repository Repository) resolvePOM(ctx context.Context, artifact Artifact, 
 		return failedModel(artifact, []string{inventory.MetadataInvalid}), nil
 	}
 	var codes []string
-	if repository.Local != nil {
+	if repository.Local != nil || repository.LocalRepository != nil {
 		result, err := repository.localModel(ctx, artifact, validate)
 		if err == nil {
 			return result, ctx.Err()
@@ -131,6 +140,10 @@ func failedModel(artifact Artifact, codes []string) ModelResult {
 	for _, code := range codes {
 		if code == diagnosticResolutionLimit {
 			result.Diagnostics = append(result.Diagnostics, budgetDiagnostic(artifact.gav()))
+			continue
+		}
+		if code == inventory.MetadataLayout {
+			result.Diagnostics = append(result.Diagnostics, diagnostic(code, unsupportedLayoutMessage, artifact.gav()))
 			continue
 		}
 		result.Diagnostics = append(result.Diagnostics, diagnostic(code, metadataUnavailableMessage, artifact.gav()))
@@ -203,6 +216,9 @@ func (repository Repository) accept(ctx context.Context, data []byte, artifact A
 }
 
 func (repository Repository) read(ctx context.Context, route mavenrepo.Route, resource string) ([]byte, bool, error) {
+	if err := route.Repository.ValidateLayout(); err != nil {
+		return nil, false, err
+	}
 	attemptCtx, cancel := context.WithTimeout(ctx, repository.AttemptTimeout)
 	defer cancel()
 	for attempt := 0; ; attempt++ {
@@ -284,6 +300,9 @@ func retryableMetadata(err error) bool {
 }
 
 func descriptorFailureCode(err error) string {
+	if errors.Is(err, mavenrepo.ErrUnsupportedLayout) {
+		return inventory.MetadataLayout
+	}
 	var limit *metadataLimitError
 	if errors.As(err, &limit) {
 		return limit.code

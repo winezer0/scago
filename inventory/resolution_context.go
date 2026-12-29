@@ -30,35 +30,40 @@ type ResolutionContext struct {
 // MavenResolutionContext records Maven-specific inputs without imposing them
 // on other ecosystems or native-engine adapters. Unknown inputs remain absent.
 type MavenResolutionContext struct {
-	Exploration              MavenExplorationLimits `json:"exploration"`
-	MetadataLimits           MavenMetadataLimits    `json:"metadata_limits"`
-	Environment              MavenEnvironment       `json:"environment"`
-	PropertyNames            []string               `json:"property_names,omitempty"`
-	Repositories             []ResolutionRepository `json:"repositories,omitempty"`
-	Workspace                bool                   `json:"workspace"`
-	AllowProjectRepositories bool                   `json:"allow_project_repositories"`
-	Offline                  bool                   `json:"offline"`
-	HasLocalSource           bool                   `json:"has_local_source"`
-	HasRemoteSource          bool                   `json:"has_remote_source"`
-	HasVersionCatalog        bool                   `json:"has_version_catalog"`
-	MaxModels                int                    `json:"max_models"`
-	MaxModelDepth            int                    `json:"max_model_depth"`
-	MaxGraphDepth            int                    `json:"max_graph_depth"`
-	MaxSourceBytes           int                    `json:"max_source_bytes"`
-	MaxSourceDepth           int                    `json:"max_source_depth"`
-	MaxMetadataBytes         int                    `json:"max_metadata_bytes"`
-	MaxMetadataDepth         int                    `json:"max_metadata_depth"`
-	AttemptTimeoutNanos      int64                  `json:"attempt_timeout_nanos"`
+	Mode                     string                     `json:"mode,omitempty"`
+	Configuration            *MavenConfigurationContext `json:"configuration,omitempty"`
+	Command                  *MavenCommandContext       `json:"command,omitempty"`
+	Exploration              MavenExplorationLimits     `json:"exploration"`
+	MetadataLimits           MavenMetadataLimits        `json:"metadata_limits"`
+	Environment              MavenEnvironment           `json:"environment"`
+	PropertyNames            []string                   `json:"property_names,omitempty"`
+	Repositories             []ResolutionRepository     `json:"repositories,omitempty"`
+	Workspace                bool                       `json:"workspace"`
+	AllowProjectRepositories bool                       `json:"allow_project_repositories"`
+	Offline                  bool                       `json:"offline"`
+	HasLocalSource           bool                       `json:"has_local_source"`
+	HasRemoteSource          bool                       `json:"has_remote_source"`
+	HasVersionCatalog        bool                       `json:"has_version_catalog"`
+	MaxModels                int                        `json:"max_models"`
+	MaxModelDepth            int                        `json:"max_model_depth"`
+	MaxGraphDepth            int                        `json:"max_graph_depth"`
+	MaxSourceBytes           int                        `json:"max_source_bytes"`
+	MaxSourceDepth           int                        `json:"max_source_depth"`
+	MaxMetadataBytes         int                        `json:"max_metadata_bytes"`
+	MaxMetadataDepth         int                        `json:"max_metadata_depth"`
+	AttemptTimeoutNanos      int64                      `json:"attempt_timeout_nanos"`
 }
 
 // ResolutionRepository is a credential-free repository or mirror definition.
 type ResolutionRepository struct {
-	ID        string `json:"id"`
-	URL       string `json:"url"`
-	MirrorOf  string `json:"mirror_of,omitempty"`
-	Blocked   bool   `json:"blocked,omitempty"`
-	Releases  *bool  `json:"releases,omitempty"`
-	Snapshots *bool  `json:"snapshots,omitempty"`
+	ID              string `json:"id"`
+	URL             string `json:"url"`
+	Layout          string `json:"layout,omitempty"`
+	MirrorOf        string `json:"mirror_of,omitempty"`
+	MirrorOfLayouts string `json:"mirror_of_layouts,omitempty"`
+	Blocked         bool   `json:"blocked,omitempty"`
+	Releases        *bool  `json:"releases,omitempty"`
+	Snapshots       *bool  `json:"snapshots,omitempty"`
 }
 
 // UnmarshalJSON rejects unsupported context layouts instead of silently losing
@@ -91,11 +96,16 @@ func (context *ResolutionContext) validate() error {
 	if context.Maven == nil {
 		return nil
 	}
-	if err := context.Maven.Exploration.Validate(); err != nil {
+	if err := context.Maven.validateExecution(); err != nil {
 		return err
 	}
-	if err := context.Maven.MetadataLimits.Validate(); err != nil {
-		return err
+	if context.Maven.Mode != MavenModeCommand {
+		if err := context.Maven.Exploration.Validate(); err != nil {
+			return err
+		}
+		if err := context.Maven.MetadataLimits.Validate(); err != nil {
+			return err
+		}
 	}
 	if err := context.Maven.Environment.Validate(); err != nil {
 		return err
@@ -116,6 +126,15 @@ func ownResolutionContext(context *ResolutionContext) *ResolutionContext {
 	}
 	maven := *context.Maven
 	owned.Maven = &maven
+	if context.Maven.Configuration != nil {
+		configuration := *context.Maven.Configuration
+		configuration.Sources = slices.Clone(configuration.Sources)
+		owned.Maven.Configuration = &configuration
+	}
+	if context.Maven.Command != nil {
+		command := *context.Maven.Command
+		owned.Maven.Command = &command
+	}
 	owned.Maven.Environment = context.Maven.Environment.Clone()
 	owned.Maven.PropertyNames = slices.Clone(context.Maven.PropertyNames)
 	owned.Maven.Repositories = slices.Clone(context.Maven.Repositories)

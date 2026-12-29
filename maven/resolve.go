@@ -9,6 +9,7 @@ import (
 	"strings"
 
 	"github.com/winezer0/scago/inventory"
+	"github.com/winezer0/scago/mavenrepo"
 	"github.com/winezer0/scago/versionaudit/mavenversion"
 )
 
@@ -65,9 +66,12 @@ type VersionCatalog func(ctx context.Context, group, name string) ([]string, err
 // values are recorded in the resolution context and configuration fingerprint.
 type ResolveOptions struct {
 	Options
-	Repository               Repository
-	Versions                 VersionCatalog
-	Environment              inventory.MavenEnvironment
+	Repository  Repository
+	Versions    VersionCatalog
+	Environment inventory.MavenEnvironment
+	// Settings contains external profile syntax, provenance and configuration
+	// defaults. Profiles use this resolver's native conditional activation path.
+	Settings                 *mavenrepo.SettingsDocument
 	AllowProjectRepositories bool
 	Limits                   inventory.Limits
 	Exploration              inventory.MavenExplorationLimits
@@ -151,6 +155,21 @@ func Resolve(ctx context.Context, sources fs.FS, options ResolveOptions) (invent
 }
 
 func prepareResolution(options ResolveOptions) (ResolveOptions, error) {
+	if options.Settings != nil {
+		settings, err := options.Settings.Interpolate(options.Environment.Properties)
+		if err != nil {
+			return options, err
+		}
+		if err := settings.Validate(); err != nil {
+			return options, err
+		}
+		options.Settings = &settings
+		options.Environment = options.Environment.Clone()
+		options.Environment.Profiles = append(append([]string(nil), settings.ActiveProfiles...), options.Environment.Profiles...)
+		if settings.Offline != nil && *settings.Offline {
+			options.Repository.Offline = true
+		}
+	}
 	options.MetadataLimits = options.MetadataLimits.Defaults()
 	if err := options.MetadataLimits.Validate(); err != nil {
 		return options, err
@@ -167,6 +186,11 @@ func prepareResolution(options ResolveOptions) (ResolveOptions, error) {
 	}
 	if err := options.Repository.Settings.Validate(); err != nil {
 		return options, err
+	}
+	if options.Repository.LocalRepository != nil {
+		if err := options.Repository.LocalRepository.Validate(); err != nil {
+			return options, err
+		}
 	}
 	if options.MaxModels == 0 {
 		options.MaxModels = defaultModelLimit

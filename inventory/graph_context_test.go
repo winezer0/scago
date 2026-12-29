@@ -108,19 +108,19 @@ func TestGraphOwnershipIsValidatedAtReadAndBinding(t *testing.T) {
 	}
 }
 
-func TestSchema14RejectsOldDocumentsAndResults(t *testing.T) {
+func TestSchema15RejectsOldDocumentsAndResults(t *testing.T) {
 	result, err := (Result{Document: Document{Components: []Component{{PURL: "pkg:maven/g/library@1"}}}}).Normalize()
 	if err != nil {
 		t.Fatal(err)
 	}
-	if result.SchemaVersion != "1.4" || result.Document.SchemaVersion != "1.4" {
+	if result.SchemaVersion != "1.5" || result.Document.SchemaVersion != "1.5" {
 		t.Fatal("unexpected wire schema")
 	}
 	data, err := json.Marshal(result)
 	if err != nil {
 		t.Fatal(err)
 	}
-	for _, schema := range []string{"1.0", "1.1", "1.2", "1.3"} {
+	for _, schema := range []string{"1.0", "1.1", "1.2", "1.3", "1.4"} {
 		t.Run(schema, func(t *testing.T) {
 			changed := bytes.ReplaceAll(data, []byte(`"schema_version":"`+SchemaVersion+`"`), []byte(`"schema_version":"`+schema+`"`))
 			var restored Result

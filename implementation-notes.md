@@ -1057,3 +1057,120 @@ Wrapper证据来自源码.mvn/wrapper/maven-wrapper.jar，SHA256=e63a53cfb9c4d29
 最终二进制为外部scago-propagation-v11-final.exe，SHA256为e774dc6f3843fe9b791f85660ab95a008b54ead975534966396db703b104ea0b。236份Go/模块源码摘要、测试与图核查在maven-propagation-v11-final；九项目原始输出在maven-propagation-v11-public-final；23份目标结果在maven-propagation-v11-matrix-final；旧引擎独立采集在maven-propagation-v11-frozen-final。probe/accepted及此前阶段产物保留，不覆写历史。完成范围仅限本次scago优化，未合并主工作区、发布或接入TanSpec；合并与工作区清理由用户确认后进行。
 
 用户确认合并后，5702ed7与c3745ec已从525cf3d快进合入本地主工作区main。合并前首次原始对象校验发现go.sum在Git中为LF、验收工作区为CRLF，保护检查在修改主分支之前中止；随后按规范化换行复核确认仅此物理差异，合并后将该文件的物理换行对齐验收产物，依赖和Git内容均未变化。主工作区236份Go/模块文件原始SHA256与最终验收清单全部一致，暂存区无源码差异；据此沿用已通过的针对性测试与真实项目验收，没有重复全量或race。已删除本次临时工作区scago-maven-demand及feat/maven-demand-conditions分支，保留冻结引擎与全部历史产物。合并、换行核查和清理原始记录位于maven-propagation-v11-final/merge-review；未推送远端、发布或接入TanSpec。
+
+## 2026-12-29：Maven 完整能力建设，配置阶段（实施中）
+
+工作区为 scago-maven-completion，分支 feat/maven-analysis-completion，基线 7b8e629。总目标仍包括静态补强、settings/私有及本地仓库、显式 Maven 命令模式、真实项目及独立旧引擎验收；本节只记录已完成的配置阶段，不代表整个目标关闭。尚未合并、发布、接入 TanSpec 或替换旧引擎。
+
+### 包边界和契约
+
+- mavenrepo 负责受限 settings XML、层级合并、显式属性插值、镜像/认证/代理路由及只读本地 FS，不执行 profile 激活或发现主机。maven 的外部 profile 复用既有条件激活、默认抑制、按需属性和证据链；有效模型仍按场景隔离。新 mavenconfig.Prepare 负责配置来源、可选主机发现及资源装配；Session.Close 释放自己打开的本地根与 HTTP 空闲连接，不接管调用方的客户端和回调。依赖方向为 CLI/SDK → mavenconfig → maven/mavenrepo → inventory；maven 不反向依赖装配包。后续 mavenexec 负责显式命令模式，尚未实现。
+- 已按用户确认升级 schema 1.5，拒绝 1.0–1.4 读取和重新发布，历史原始产物不转换、不删除。新增配置来源的层级/路径/原始 SHA256/是否发现、有效本地来源和解析模式；命令上下文先定义校验边界，不能据此声称已有命令解析。命令模式也必须执行属性保密及目标事实校验，不因跳过静态探索限制而绕过共同校验。静态策略为 scago-maven/v12。
+- 配置依次 global → 显式 project → user → SDK 显式设置；项目 settings 不提供主机路径、代理和服务器凭据。SDK 显式本地 FS 优先于 settings 与发现来源，不能同时再指定另一显式目录。自动发现默认关闭；开启后才读取安装/用户 settings、默认本地仓库以及 settings 插值所需的主机变量，不据此把目标 JDK/OS 变成扫描主机事实。
+- CLI 新增 maven-settings、maven-global-settings、maven-project-settings、maven-local-repository、maven-discover-host 和 maven-offline，只做参数转换，复用 SDK 装配。默认客户端关闭主机环境代理，使用显式 settings 代理；已有自定义 Fetch 保持调用方所有权。固定 Central ID 为 central，使 mirrorOf=central 正常匹配，外部 settings 激活仓库先于默认 Central，显式仓库仍最高优先。
+
+### 根因与纠正
+
+原来 POM/profile 仓库声明在继承与用户属性之前解析，变量地址可能被提前丢弃。现在先保留声明，parent 查找前解析已有属性，继承后统一完成并诊断真实未决项；未授权的项目仓库不触发无意义条件探索。settings 内部插值只使用显式系统/用户输入，不能引用自身 profile 属性；profile 属性仍可影响消费 POM 的依赖版本。
+
+初稿曾放宽 Settings.Validate 接受未绑定服务器，既有凭据测试准确拦截，已撤销。现在区分未激活 settings 语法和运行时路由，实际选中仓库后绑定服务器，运行时仍拒绝无授权端点的凭据。设置文件凭据还约束 scheme/host/port，项目 settings/POM 的同名仓库不能扩大管理员凭据来源；支持 aliases/repositoryOrigins，非空且长度为零的来源集合明确拒绝发送，不能因合并空集合退化为无限制。新测试发现既有同源函数未归一化默认 80/443 端口，已复用统一的标准原点判断修正，跨主机和非默认端口仍拒绝。未知认证/传输节不冒充 HTTP Basic，停止发送部分凭据并保留 partial。
+
+本地回调与显式本地仓库使用独立原始资源键：回调缺失、无效或身份不符时继续显式本地来源。基础 SNAPSHOT POM 缺失时读取本地 repository-ID metadata，复用既有无 classifier POM 的选择/身份验证；仅在选定 POM 接受后冻结元数据选择。流式本地读取复用累计字节读取器，回调返回值继续如实计入；本地与调用方版本名称目录统一计入读取和保留逻辑字节，成功复用不重复计量，不把目录名称直接当成完整依赖图。
+
+### 阶段验证与剩余工作
+
+配置阶段的 mavenrepo、mavenconfig、maven、inventory、cmd/scago 针对性测试通过；新增覆盖未知 OS 条件版本、默认抑制、来源读回、继承/用户仓库变量、私有镜像认证、凭据不输出、代理绕过、默认关闭发现、配置层级、项目凭据隔离及离线本地范围。后续又补充回调失败回退、本地时间戳 SNAPSHOT 及错误元数据保留已知声明。未运行全仓或 race，未承诺最终覆盖率。
+
+中间配置候选在原 585 份冻结响应下，九项目 18 组全部 complete，缺失请求为零；图/候选及标准导出往返测试通过，OpenFeign 全未知仍为 182 候选、40 图。阶段产物位于外部 maven-completion-v12-config-public。该采集早于后续所有权/本地来源细化，最终候选仍须重新验收，不以此替代总目标验收。Maven 命令模式、新增真实公共项目、冻结旧引擎本轮独立采集及最终 SDK 消费方联验均未完成。
+
+## 2026-12-30：配置边界复核与原生命令树映射（实施中）
+
+仍在 feat/maven-analysis-completion 的独立工作区，基线未变。总目标及 schema 1.5 不缩减；本节不是命令模式交付或整体验收完成记录。
+
+### 配置链路的根因与验证
+
+- 复核发现项目 settings 的 profile 仓库已经隔离凭据来源，但镜像仍被 credentialOrigins 当作管理员声明。新建、覆盖及变量 ID 镜像三例先复现失败，再统一记录每条获胜路由的配置层级。路由选择与凭据授权分开：项目镜像继续可用，不能扩大管理员凭据的来源原点。显式 SDK 路由和管理员镜像仍按原契约授权。
+- 初版路由归属使用私有内存映射；进一步在全新对象上 JSON 读回发现归属丢失。改为 SettingsDocument.RoutingSources，Clone、层级合并、插值、配置指纹和 SDK 快照共同保留。没有归属的混合项目来源保守处理，不能自动视为管理员来源。测试最初曾重用原对象做 Unmarshal，未发现私有字段丢失；已改成全新实例，避免同类假阳性。配置对象含运行时凭据，不能作为公开审计结果输出；公开结果仍只记录来源摘要。
+- 新增真实 HTTP 联测：项目镜像成功返回组件 POM，但接收不到管理员密码。代理装配复制调用方 HTTP transport，保留其他设置、不接管原对象；不透明 RoundTripper 无法与显式代理组合时返回明确配置错误，不发生类型断言 panic，也不静默忽略代理。
+- SDK 显式本地 FS 高于 settings 中的目录，且不受 Session.Close 关闭；两个显式本地来源同时提供仍拒绝。增加本地累计读取/保留逻辑字节的精确边界和截断回归，已知依赖与传递候选不因局部失败丢失。CLI 将配置装配纳入任务 context，取消不再等到依赖解析阶段才生效。
+
+### 命令模式边界与已实现部分
+
+新增 mavenexec 的职责为显式命令生命周期及原生输出映射，依赖方向为入口/装配 → mavenexec → maven/inventory，不让静态解析器依赖命令实现。当前只实现内部树读取和映射，还没有公开的命令执行入口、CLI 开关或真实 Maven 命令验收。后续 Resolve 入口与进程实现需继续完成。
+
+树读取以固定 dependency plugin 3.9.0 的 JSON 协议为依据，处理 reactor 追加的独立对象，按 token 限制字节、深度与记录数。重复组件的不同路径、原生图、直接性、有效 scope、classifier 和 optional 独立保留。原生树没有 POM 路径和目标假设时，仅记录 producer-local 引用，不按 artifactId 猜模块路径；它报告的选定版本不冒充原始版本表达式，原始 scope/排除等未报告字段保持未知。后续模块来源与实际执行上下文仍需补齐，不能由此声称完整命令解析。
+
+格式错误、输入读取失败、空输出、达到限制和重复键都形成明确覆盖诊断；后续模块失败不清除之前已确认树，重复版本字段不能任意挑一个版本。整体取消继续返回 context 错误。新增 maven.Artifact.PURL 复用静态图原有身份实现，静态图和原生映射都调用同一规则，未复制 type/classifier 的 PURL 转换。
+
+协议参考为 Apache 的 [tree 参数](https://maven.apache.org/plugins-archives/maven-dependency-plugin-3.9.0/tree-mojo.html)及对应 [JSON visitor](https://github.com/apache/maven-dependency-plugin/blob/maven-dependency-plugin-3.9.0/src/main/java/org/apache/maven/plugins/dependency/tree/JsonDependencyNodeVisitor.java)。插件原生树与实际源码声明证据不是等价输入，完整状态仍需实际执行、模块选择及输出完整性共同证明。
+
+### 兼容性待确认与阶段检查
+
+Murphy 已使用的 processkit v0.2.4 具有子进程树生命周期管理，但其最低 Go 为 1.25.5；查询最早 v0.0.1 和 v0.1.9 也要求 1.25.5。scago 当前声明 Go 1.24，TanSpec 为 1.26.4、Murphy 为 1.25.5。按兼容性确认要求已向用户提供升级、拆独立模块、自行兼容实现或先调整上游四项选择，推荐升级后复用既有进程库；确认前没有改变 go.mod/go.sum，也没有退回仅终止父进程的临时实现。
+
+相关七包 go test -mod=readonly ./mavenrepo ./mavenconfig ./mavenexec ./maven ./inventory ./sbom ./cmd/scago -count=1 -cover 通过，覆盖率依次 84.5%、79.7%、90.3%、93.6%、89.2%、90.0%、86.1%；同范围 go vet 通过。随后 CLI context 调整及取消回归再次通过，CLI 覆盖率为 85.1%。这些是针对性测试，不是全仓/race 或最终真实项目验收。SDK 消费方联验及最终候选验证继续进行，旧引擎源码保持各自工作区，不切换其 Maven 实现。
+
+本阶段后续检查已完成：
+
+- scripts/test_sdk_consumers.py 使用现有 opensca-sdk-contract、murphysec-sdk-contract 工作区联验，scago 的 inventory/sbom/npmsource/mavenrepo/mavenconfig/mavenexec/maven/CLI，OpenSCA 的 inventory/opensca/format/settings，以及 Murphy 的 inspector/sca/scan/pnpm 针对性测试及 go vet 均通过。生产依赖检查确认共享库不导入两个引擎。旧工作区的既有未提交修改保留，未由本任务改写。OpenSCA 与 Murphy 部分非核心包覆盖率分别低至 34.2% 和 25.3%，仅报告通过当前断言，不声称全包高覆盖或整体替代完成。
+- AST 结构检查发现并整理配置发现、凭据绑定、XML 标量检查及已有 profile 属性注入的四层嵌套。profile 属性注入复用既有条件 gate，不增加第二套激活逻辑。31 份受影响生产源文件均低于 500 行、参数不超五项、控制嵌套不超三层，gofmt 检查通过。maven 为 45 个生产文件、inventory 为 30 个，超过数量预警线；前者仍内聚于 Maven 模型/图解析，后者为公共结果契约，配置/路由/命令生命周期已分别归属独立包，不为数量机械拆包。依赖检查保持 mavenconfig → maven/mavenrepo、mavenexec → maven/inventory/versionaudit，均无反向引用。
+- 结构整理后再次运行 mavenrepo/mavenconfig/maven/CLI 的针对性测试与 go vet，通过；覆盖率依次为 84.6%、79.4%、93.6%、85.1%。没有为覆盖率数字新增镜像实现细节的测试。
+- 再次使用原 585 份冻结响应执行九项目 18 组环境回归，全部 complete、缺失请求零；源码提交与清洁状态前后、候选/图归属、SDK JSON 读回及 CycloneDX 候选往返检查通过。OpenFeign 全未知仍为 182 候选、40 图、2048 节点、4276 关系。新阶段原始产物为外部 maven-completion-v12-config2-public，未覆盖早期产物。此记录验证当前静态/配置阶段，命令执行、新增真实项目及本轮冻结旧引擎差异验收仍未完成；Go 版本选择待用户确认。
+
+### 新增真实项目与冻结旧引擎的独立验收
+
+本阶段后续完成 Commons Text 1.12.0（2c2d0818b0540c59f055f5174db51d0574af46da）和 Maven Resolver 1.9.22（5550317b3b035bed4101caf7615ed1f9926263a9）两个公共源码项目。仍未执行项目构建。源码和所有扫描副本逐次核对原始字节及清洁状态；旧引擎使用 initial-20261228 的冻结二进制，未替换其 Maven 实现，也不以本轮 SDK 消费方工作区重建基线。
+
+新增 TestPublicCompletionProjects 与原九项目共用执行、任务环境隔离、图归属、JSON 保存读回和 CycloneDX 候选保留断言；新增源码通过单独环境变量提供，不提高原九项目的运行前提。Commons Text 增加 JDK 条件版本与生产范围断言；Resolver 增加源码 reactor、scope、管理覆盖及真实实例依赖边断言。未知目标没有被替换为扫描主机环境。
+
+初始采集允许读取显式公共 Central，并冻结首个成功/终态仓库响应。Resolver 首轮 recorder 出现 WinError 10053，属于客户端请求结束后服务器写回失败，不能据此推断解析差异或候选遗漏。为排除网络时序影响，随后将两个项目的已冻结资源合并为 176 份逐项 SHA256 校验的响应，再对三引擎进行无新增上游请求的隔离重放；缺失资源为零、所有引擎结果有效、原始源码和扫描副本均未变化。不依据首轮与热缓存耗时比较引擎性能，也没有新增结果比较器。
+
+冻结重放的人工核对结果：
+
+| 项目 | OpenSCA | Murphy | scago | 原因与边界 |
+|---|---|---|---|---|
+| Commons Text，JDK17/Linux/amd64 | 29 项，partial | 29 项，partial | 29 项，complete | 完整 PURL/版本逐项核对一致；旧引擎对文件激活保留覆盖缺口。当前 scago 保留图无关条件的解释诊断，不展开无实际依赖影响的分支。 |
+| Maven Resolver，同上 | 67 项，partial | 66 项，partial | 66 项，complete | Murphy 与 scago 的 66 项完整 PURL/版本一致。OpenSCA 额外扫描 src/main/remote-repository 中的 a-1.0.pom、b-1.0.pom，形成版本未决的演示组件 org.apache.maven.resolver.demo.mresolver345:c；这是入口发现范围差异，不能当作 scago 对同一入口的遗漏。 |
+
+Resolver 旧引擎的其余覆盖缺口涉及 netty-parent 的 graal 和 httpcomponents-parent 的 animal-sniffer 文件激活。已查阅冻结 POM 原文：前者只改测试/检查属性，后者提供 API 检查插件及其专用属性；它们在本样本的组件、版本、模块和仓库选择中没有实际影响。scago 仍保留未知激活及扩展说明，没有把所有未知 profile 一律视为已解决。源码目录的独立集成测试 pom.xml 仍按现有发现规则纳入，不通过排除整个测试目录制造数量一致。
+
+新增公共验收四组均 complete：Commons Text 明确环境为 29 候选、1 图、30 节点、46 关系，全未知为 34 候选、2 图、59 节点、90 关系；Resolver 两种环境均为 66 候选、19 图、307 节点、468 关系。Commons Text 的两个分支分别保留 graalvm.version=22.0.0.2/22.3.5，原始版本表达式及条件跟随各自节点，生产范围只保留 commons-lang3@3.14.0。Resolver 的 19 个 POM 实际为主 reactor 18 个模块加一个独立集成测试入口；新增断言最初错误假定单入口，已依据源码及 Analysis 原始记录修正为两个入口，保留失败产物，未修改生产发现规则来迎合断言。
+
+原始产物均位于外部 scago-acceptance-20261228/maven-completion-new-projects：首轮 *-capture、扩展条件的 *-targets、三引擎 *-frozen-replay，以及最后四组 completion-frozen-targets2 均保留。候选二进制 SHA256 为 7bc0f049057bf443ce46269ba010e96948c3d263c15ebd18eb0c3a38d742b397。旧引擎的原始 schema 1.0 不由新 schema 1.5 读取或重新标记。测试辅助函数调整后，原 585 份冻结响应的九项目 18 组也再次全部 complete，缺失请求为零，产物为 maven-completion-v12-config3-public。
+
+本轮闭合新增静态公共项目、冻结旧引擎独立采集及人工差异解释；不代表全部 Maven 语义或总目标完成。命令执行、实际执行环境与模块来源，以及完整命令模式 CLI/SDK 验收仍待实施；最低 Go 版本/进程管理复用方案仍待用户确认。没有合并、推送、发布或进行 TanSpec 接入。
+
+新增断言完成后，go test -mod=readonly ./cmd/scago -count=1 -cover 通过，覆盖率 85.1%；同包 go vet 及 git diff --check 通过。未运行全仓或 race。主工作区已由其他工作推进至 857a531，本任务的基线和分支未改变，没有覆盖主工作区内容；后续合并仍需用户确认并重新核查集成基线。
+
+### 原生 dependency-plugin JSON 协议的实际产物验证
+
+在最低 Go 版本方案等待确认期间，继续完成不依赖进程库选择的协议验证。显式使用既有 Maven 3.9.9、JDK 21 和固定 dependency-plugin 3.9.0，只执行审阅过的三项目合成 reactor；未在真实项目运行插件、构建或扩展。每次使用新目录、独立 HOME、显式 global/user settings 和验收专用仓库副本，清除主机 Maven/JVM 注入变量。这里的验收进程使用已有 Python 生命周期工具，不构成 mavenexec 的公开命令执行实现。
+
+失败与纠正按顺序保留，未覆盖旧产物：
+
+1. maven-completion-native-tree-3.9：冷取插件依赖以及不同仓库 ID 的缓存验证，在 300 秒后由验收工具终止。未生成树，合成源码字节未变化；不能当作空树成功或 scago 解析错误。
+2. maven-completion-native-tree-3.9-retry1：复用冻结响应和显式旧验收缓存的 oracle 仓库 ID，Maven 明确报告 HEAD 返回 501。根因是 RepositoryCapture 只实现 GET，原生 Maven 检查已有工件时会发送 HEAD；调整 ID 本身不能解决这个协议缺口。
+3. 新增测试先复现：HEAD/GET 两种顺序与 200/404/410 六种组合均因 501 失败；Windows ConnectionAbortedError 也复现未捕获。统一响应入口后，两种方法共用首个已接受的状态、正文长度和冻结字节，HEAD 不发正文；已接受记录不因客户端断开撤销，上游失败仍不冻结。没有在特定项目或 URL 上加例外。
+4. maven-completion-native-tree-3.9-retry2：修复后原生 Maven 退出 0，生成三份连续 JSON 对象，合成源码未变化；成功阶段保存 282 份响应。插件 3.9.0 JAR 的 SHA256 为 39b0453989a6252baa5a5fdee8349b4df4100f671967ca8aec7cd6b8c273bba3。
+5. maven-completion-native-tree-3.9-offline：复制已接受的专用缓存到新目录，显式 -o 离线复验退出 0，树仍为 2206 字节，SHA256 同为 78ea7f8be11c1dadc8b4a7b0a5b2965606c43887b72c2518dc8dbb4ee394f101。这个字节核查证明本合成输出复现，不据此声明完整命令上下文或任意项目可复现。
+
+TestNativePluginTreeOracle 通过显式环境变量读取上述保留输出，复用真实 mavenexec 树映射、Result JSON 保存读回及 ForScope，不在日常测试隐式启动 Maven。验证三个独立图、三个项目、六项依赖组件、十个节点和七条实例边；左右模块分别保留 library@2/library@9，同一个 shared@3 在两个模块中保留独立实例，tests classifier、compile/runtime/test/provided scope 和 optional 不丢失。直接依赖与生产范围各为四项且具体 PURL 均有断言。
+
+实际输出还澄清 optional 的含义：原生图在 optional 测试依赖的后代 test-leaf 上也报告 true，虽然该后代 POM 没有显式 optional。初版 oracle 断言误期望 false，已依据原生 JSON 修正；映射实现原本即保留报告值，没有改写生产行为迎合预期。同步修正合成树里的路径标志，并新增同一 shared 身份在 runtime/test 路径各自保留 false/true 的断言。原始声明 scope、版本表达式、排除和源码位置不由原生树填造；注释明确 optional 是报告的路径属性。
+
+当前 mavenexec 仍只有内部树映射，尚无公开 Resolve、CLI 命令开关或实际执行上下文闭环；Go 版本方案待用户明确选择，go.mod/go.sum 未改变。主分支的 f6ba1de 已修复原生证据绑定顺序及来源归属，后续集成需纳入该既有修复，不在本分支复制第二套逻辑。未合并或发布。
+
+本阶段最终针对性检查：带真实原生树的 go test -mod=readonly ./mavenexec -count=1 -cover -v 通过，覆盖率 90.3%，同包 go vet 通过；Python recorder 七项、扫描脚本八项测试通过。扫描契约矩阵补入 1.5，并固定断言旧引擎 1.0/scago 1.5，避免只枚举拒绝版本而漏测候选接受分支。git diff --check 通过。没有新增全仓或 race 测试，也没有重跑未受本次验收工具修复影响的静态生产解析器。
+
+
+### 仓库布局与镜像选择规则复核
+
+发现真实缺口：Repository 未保存 layout，Mirror 未保存 layout/mirrorOfLayouts，导致精确 ID 镜像即使布局不匹配也抢先被选中，并可能使用默认路径读取非默认布局。先通过 ReadSettings → Routes 的用例复现错误选择 legacy-only，再核查 Maven Resolver 1.9.22 源码，并直接运行本机 Maven 3.9.9 所含设置读取器/镜像选择器验证规则；未执行项目插件。原生设置中缺省镜像 layout=default、mirrorOfLayouts=default,legacy；显式空模式匹配全部，布局列表中的显式匹配/排除按原有顺序停止，内部空格不自动移除。
+
+统一在 mavenrepo 保存布局并复用同一模式解释函数处理 ID/布局筛选，精确 ID 仍优先，但必须先满足布局条件。XML 字段只在读取边界裁剪标量前后空格，不能裁剪列表内部 token 改变含义。镜像可改变最终布局，静态能力检查因此在路由选择之后进行；去重键、资源缓存键和配置指纹包含布局。SettingsDocument 的插值、层级合并、SDK JSON 快照、完整结果上下文和原生 settings XML 均保留这些字段，没有引入第二套路由实现。策略改为 scago-maven/v13，仍属于已确认的 schema 1.5 开发契约。
+
+静态元数据只支持 default 布局。所需的不支持布局在 POM/版本目录读取边界被拒绝，不调用自定义 Fetch 或发出错误的 HTTP 路径；已知声明候选不丢失。固定描述文件在后续有效仓库成功时恢复，不把中间失败冒充最终失败。范围选择合并多个仓库的目录，缺少一个布局可能隐藏更高匹配版本，因此保留已选候选并报告 mvn_repository_layout_unsupported/partial。未激活的仓库 profile 不因布局字段造成无关 partial。没有将非默认布局伪装成 blocked 镜像，也未声称实现 legacy 路径读取。
+
+新增测试覆盖原生模式矩阵、默认/显式空 XML、ID/布局筛选次序、不同布局不合并路由、SDK JSON 和原生 XML 往返、属性插值、静态下载回调边界、描述文件回退、范围候选/覆盖缺口、激活 profile、结果读回与投影。实际 CLI 与 SDK 使用同一 settings，先列布局不匹配的精确镜像，仍选中正确认证镜像，并一致保存规则。配置指纹测试同时比较各配置变体，避免只与空基线比较而漏测布局变化。
+
+本轮 go test -mod=readonly ./mavenrepo ./mavenconfig ./maven ./inventory ./mavenexec ./sbom ./cmd/scago -count=1 -cover 通过，覆盖率依次 86.3%、79.4%、93.8%、89.2%、90.3%、90.0%、85.1%；同范围 go vet 通过。随后补充的 CLI/SDK 与配置指纹测试也通过。AST 结构检查无大小、参数或控制嵌套告警。未运行全仓/race。主分支来源证据修复将同步到本开发分支后，再复验受影响链路和冻结公共项目；不据此提前关闭整个目标。

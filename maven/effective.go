@@ -2,7 +2,6 @@ package maven
 
 import (
 	"context"
-	"encoding/xml"
 	"errors"
 	"fmt"
 	"strings"
@@ -30,28 +29,31 @@ type modelDependency struct {
 }
 
 type effectiveModel struct {
-	scenario              string
-	artifact              Artifact
-	filename              string
-	reference             inventory.Reference
-	properties            map[string]*modelProperty
-	projectProperties     map[string]*modelProperty
-	systemProperties      map[string]*modelProperty
-	dependencies, managed []modelDependency
-	management            map[string]*managementEntry
-	managementOrder       []string
-	conditionalManagement bool
-	pendingManagement     []managementDemand
-	pendingExtensions     []extensionDemand
-	modules               []Field
-	repositories          []mavenrepo.Repository
-	diagnostics           []inventory.Diagnostic
-	extensions            []modelExtension
-	packaging             string
-	relocation            *Coordinate
-	profileSelections     map[string]profileSelection
-	descriptorOnly        bool
-	sessionPrepared       bool
+	scenario               string
+	artifact               Artifact
+	filename               string
+	reference              inventory.Reference
+	properties             map[string]*modelProperty
+	projectProperties      map[string]*modelProperty
+	systemProperties       map[string]*modelProperty
+	dependencies, managed  []modelDependency
+	management             map[string]*managementEntry
+	managementOrder        []string
+	conditionalManagement  bool
+	pendingManagement      []managementDemand
+	pendingExtensions      []extensionDemand
+	modules                []Field
+	repositories           []mavenrepo.Repository
+	repositoryDeclarations []repositoryDeclaration
+	repositoryEnabled      bool
+	diagnostics            []inventory.Diagnostic
+	extensions             []modelExtension
+	packaging              string
+	relocation             *Coordinate
+	profileSelections      map[string]profileSelection
+	profileSources         map[string]inventory.Reference
+	descriptorOnly         bool
+	sessionPrepared        bool
 }
 
 type resolution struct {
@@ -68,6 +70,7 @@ type resolution struct {
 	selectionProfiles     map[string]map[string]profileSelection
 	osSession             *osSession
 	unknownSessionEffects bool
+	settingsModel         *effectiveModel
 }
 
 func newResolution(ctx context.Context, sources *projectSources, options ResolveOptions) *resolution {
@@ -92,6 +95,7 @@ func (r *resolution) build(source *sourceModel, repositories []mavenrepo.Reposit
 	// Lifecycle participants may explicitly prefer project properties to user
 	// properties. Preserve that scope instead of trying to undo an overlay.
 	m.projectProperties = cloneProperties(m.properties)
+	m.repositoryEnabled = r.options.AllowProjectRepositories
 	if pom.Distribution != nil {
 		m.relocation = pom.Distribution.Relocation
 	}
@@ -102,13 +106,12 @@ func (r *resolution) build(source *sourceModel, repositories []mavenrepo.Reposit
 	}
 	m.builtinProperties(Artifact{})
 	for _, repo := range pom.Repositories {
-		var parsed mavenrepo.Repository
-		if xml.Unmarshal([]byte("<repository>"+repo.Content+"</repository>"), &parsed) == nil && parsed.ID != "" && mavenrepo.ValidateURL(parsed.URL) == nil {
-			m.repositories = mergeRepositories(m.repositories, []mavenrepo.Repository{parsed})
-		}
+		m.addRepository(repo, false)
 	}
 	r.applyProfiles(m, pom.Profiles)
+	r.applySettingsProfiles(m)
 	r.userProperties(m)
+	m.resolveRepositories(false)
 	m.artifact.Group, m.artifact.Name, m.artifact.Version = m.expand(m.artifact.Group), m.expand(m.artifact.Name), m.expand(m.artifact.Version)
 	var parent *effectiveModel
 	if pom.Parent != nil && text(pom.Parent.ArtifactID) != "" {
@@ -141,6 +144,7 @@ func (r *resolution) build(source *sourceModel, repositories []mavenrepo.Reposit
 	}
 	m.builtinProperties(parentArtifact)
 	r.userProperties(m)
+	m.resolveRepositories(true)
 	m.packaging = m.expand(text(pom.Packaging))
 	m.artifact.Group, m.artifact.Name, m.artifact.Version = m.expand(m.artifact.Group), m.expand(m.artifact.Name), m.expand(m.artifact.Version)
 	m.builtinProperties(parentArtifact)

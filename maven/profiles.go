@@ -5,7 +5,6 @@ import (
 	"strings"
 
 	"github.com/winezer0/scago/inventory"
-	"github.com/winezer0/scago/mavenrepo"
 	"github.com/winezer0/scago/versionaudit/mavenversion"
 )
 
@@ -111,7 +110,9 @@ func (r *resolution) applyProfiles(m *effectiveModel, elements []Element) {
 			id = strings.TrimSpace(id)
 			if strings.HasPrefix(id, "!") || strings.HasPrefix(id, "-") {
 				disabled[id[1:]], explicit[id[1:]] = true, false
-			} else if !disabled[id] {
+				continue
+			}
+			if !disabled[id] {
 				explicit[id] = true
 			}
 		}
@@ -189,20 +190,11 @@ func (r *resolution) applyProfiles(m *effectiveModel, elements []Element) {
 			}
 		}
 		propertyReference := m.reference
-		propertyReference.NodeID = profilesSection + profile.ID
-		for key, value := range propertyMap(profile.Properties, propertyReference) {
-			if selection.lazy {
-				wrapper := *value
-				wrapper.conditional = &mavenversion.ConditionalProperty[*modelProperty]{Scenario: scenario, Conditions: selection.conditions, Value: value, Fallback: m.properties[key]}
-				if isDefault {
-					wrapper.conditional.Unless = suppressors
-				}
-				m.properties[key] = &wrapper
-			} else {
-				m.properties[key] = value
-			}
-			m.projectProperties[key] = m.properties[key]
+		if source, exists := m.profileSources[profile.ID]; exists {
+			propertyReference = source
 		}
+		propertyReference.NodeID = profilesSection + profile.ID
+		m.applyProfileProperties(profile.Properties, propertyReference, gate)
 		m.dependencies = append(declarations(profile.Dependencies, m.reference, "profiles/"+profile.ID+"/dependencies"), m.dependencies...)
 		r.profileExtensions(m, profile, gate)
 		managementReady := true
@@ -214,11 +206,21 @@ func (r *resolution) applyProfiles(m *effectiveModel, elements []Element) {
 		}
 		m.modules = append(m.modules, profile.Modules...)
 		for _, element := range profile.Repositories {
-			var repository mavenrepo.Repository
-			if xml.Unmarshal([]byte("<repository>"+element.Content+"</repository>"), &repository) == nil && repository.ID != "" && mavenrepo.ValidateURL(repository.URL) == nil {
-				m.repositories = mergeRepositories([]mavenrepo.Repository{repository}, m.repositories)
-			}
+			m.addRepository(element, true)
 		}
+	}
+}
+
+func (m *effectiveModel) applyProfileProperties(properties *Element, reference inventory.Reference, gate *mavenversion.ConditionalProperty[bool]) {
+	for key, value := range propertyMap(properties, reference) {
+		if gate != nil {
+			wrapper := *value
+			wrapper.conditional = &mavenversion.ConditionalProperty[*modelProperty]{Scenario: gate.Scenario, Conditions: gate.Conditions, Unless: gate.Unless, Value: value, Fallback: m.properties[key]}
+			m.properties[key] = &wrapper
+		} else {
+			m.properties[key] = value
+		}
+		m.projectProperties[key] = m.properties[key]
 	}
 }
 
@@ -235,7 +237,7 @@ func (m *effectiveModel) profileRelevant(profile modelProfile) bool {
 	return m.profileDirectEffects(profile) || profile.Properties != nil || len(profile.Managed) > 0 || profileExtensionEffects(profile)
 }
 func (m *effectiveModel) profileDirectEffects(profile modelProfile) bool {
-	return len(profile.Dependencies)+len(profile.Repositories) > 0 || !deferManagement(profile.Managed) || m.filename != "" && len(profile.Modules) > 0 || profile.extensionError != nil
+	return len(profile.Dependencies) > 0 || m.repositoryEnabled && len(profile.Repositories) > 0 || !deferManagement(profile.Managed) || m.filename != "" && len(profile.Modules) > 0 || profile.extensionError != nil
 }
 
 // profileGateState observes activation and local default suppression without

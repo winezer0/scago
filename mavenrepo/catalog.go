@@ -98,6 +98,9 @@ func uniqueVersions(versions []string) []string {
 }
 
 func (catalog Catalog) read(ctx context.Context, route Route, resource string, options MetadataOptions) ([]string, error) {
+	if err := route.Repository.ValidateLayout(); err != nil {
+		return nil, err
+	}
 	reader, err := catalog.Fetch(ctx, route, resource)
 	if err != nil {
 		if reader != nil {
@@ -159,6 +162,9 @@ func HTTPFetcher(base *http.Client) Fetch {
 		return nil
 	}
 	return func(ctx context.Context, route Route, resource string) (io.ReadCloser, error) {
+		if err := route.Repository.ValidateLayout(); err != nil {
+			return nil, err
+		}
 		if ValidateURL(route.Repository.URL) != nil {
 			return nil, fmt.Errorf(unavailableCatalog)
 		}
@@ -207,5 +213,19 @@ func retryAfter(value string, now time.Time) time.Duration {
 }
 
 func sameOrigin(left, right *url.URL) bool {
-	return left.Scheme == right.Scheme && strings.EqualFold(left.Host, right.Host)
+	return strings.EqualFold(left.Scheme, right.Scheme) && strings.EqualFold(left.Hostname(), right.Hostname()) && originPort(left) == originPort(right)
+}
+
+func originPort(address *url.URL) string {
+	if port := address.Port(); port != "" {
+		return port
+	}
+	switch strings.ToLower(address.Scheme) {
+	case httpScheme:
+		return "80"
+	case httpsScheme:
+		return "443"
+	default:
+		return ""
+	}
 }

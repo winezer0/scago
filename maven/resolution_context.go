@@ -9,29 +9,21 @@ import (
 	"sort"
 
 	"github.com/winezer0/scago/inventory"
+	"github.com/winezer0/scago/mavenrepo"
 )
 
-const resolutionPolicy = "scago-maven/v11"
+const resolutionPolicy = "scago-maven/v13"
 
 // prepareContext freezes caller collections before any discovery or branching.
 // Runtime callbacks have no portable identity; their presence is recorded. Hosts
 // can bind a stronger execution identity through Origin.ConfigFingerprint.
 func prepareContext(options ResolveOptions) (ResolveOptions, error) {
-	settings := &options.Repository.Settings
-	settings.Repositories = slices.Clone(settings.Repositories)
-	settings.Mirrors = slices.Clone(settings.Mirrors)
-	settings.Servers = slices.Clone(settings.Servers)
-	for i := range settings.Repositories {
-		repository := &settings.Repositories[i]
-		if repository.Releases != nil {
-			value := *repository.Releases
-			repository.Releases = &value
-		}
-		if repository.Snapshots != nil {
-			value := *repository.Snapshots
-			repository.Snapshots = &value
-		}
+	if options.Repository.LocalRepository != nil {
+		local := *options.Repository.LocalRepository
+		options.Repository.LocalRepository = &local
 	}
+	settings := &options.Repository.Settings
+	*settings = settings.Clone()
 	if options.MaxBytes == 0 {
 		options.MaxBytes = DefaultMaxBytes
 	}
@@ -58,22 +50,29 @@ func prepareContext(options ResolveOptions) (ResolveOptions, error) {
 		path = workspaceRoot
 	}
 	context := &inventory.ResolutionContext{Policy: resolutionPolicy, SourcePath: path, Limits: options.Limits,
-		Maven: &inventory.MavenResolutionContext{Environment: options.Environment.Clone(), Exploration: options.Exploration, MetadataLimits: options.MetadataLimits,
+		Maven: &inventory.MavenResolutionContext{Mode: inventory.MavenModeStatic, Environment: options.Environment.Clone(), Exploration: options.Exploration, MetadataLimits: options.MetadataLimits,
 			Workspace: options.Workspace, AllowProjectRepositories: options.AllowProjectRepositories, Offline: options.Repository.Offline,
-			HasLocalSource: options.Repository.Local != nil, HasRemoteSource: options.Repository.Fetch != nil, HasVersionCatalog: options.Versions != nil,
+			HasLocalSource: options.Repository.Local != nil || options.Repository.LocalRepository != nil, HasRemoteSource: options.Repository.Fetch != nil, HasVersionCatalog: options.Versions != nil,
 			MaxModels: options.MaxModels, MaxModelDepth: options.MaxModelDepth, MaxGraphDepth: options.MaxGraphDepth,
 			MaxSourceBytes: options.MaxBytes, MaxSourceDepth: options.MaxDepth, MaxMetadataBytes: options.Repository.MaxBytes,
 			MaxMetadataDepth: options.Repository.MaxDepth, AttemptTimeoutNanos: int64(options.Repository.AttemptTimeout)}}
 	context.Maven.Environment.Properties = nil
+	if options.Settings != nil {
+		context.Maven.Configuration = &inventory.MavenConfigurationContext{DiscoverHost: options.Settings.DiscoverHost, LocalRepository: options.Settings.LocalRepository, Sources: slices.Clone(options.Settings.Sources)}
+	}
 	for key := range options.Environment.Properties {
 		context.Maven.PropertyNames = append(context.Maven.PropertyNames, key)
 	}
 	sort.Strings(context.Maven.PropertyNames)
-	for _, repository := range settings.Repositories {
-		context.Maven.Repositories = append(context.Maven.Repositories, inventory.ResolutionRepository{ID: repository.ID, URL: repository.URL, Releases: repository.Releases, Snapshots: repository.Snapshots})
+	routing := *settings
+	if options.Settings != nil {
+		routing = options.Settings.BindRouting(routing, nil)
 	}
-	for _, mirror := range settings.Mirrors {
-		context.Maven.Repositories = append(context.Maven.Repositories, inventory.ResolutionRepository{ID: mirror.ID, URL: mirror.URL, MirrorOf: mirror.MirrorOf, Blocked: mirror.Blocked})
+	for _, repository := range routing.Repositories {
+		context.Maven.Repositories = append(context.Maven.Repositories, inventory.ResolutionRepository{ID: repository.ID, URL: repository.URL, Layout: repository.Layout, Releases: repository.Releases, Snapshots: repository.Snapshots})
+	}
+	for _, mirror := range routing.Mirrors {
+		context.Maven.Repositories = append(context.Maven.Repositories, inventory.ResolutionRepository{ID: mirror.ID, URL: mirror.URL, Layout: mirror.Layout, MirrorOf: mirror.MirrorOf, MirrorOfLayouts: mirror.MirrorOfLayouts, Blocked: mirror.Blocked})
 	}
 	// All members are JSON-safe concrete DTOs; credentials are hashed, never
 	// attached to the published context or included in error messages.
@@ -81,7 +80,8 @@ func prepareContext(options ResolveOptions) (ResolveOptions, error) {
 		Context     *inventory.ResolutionContext
 		Environment inventory.MavenEnvironment
 		Credentials any
-	}{context, options.Environment, settings.Servers})
+		Settings    *mavenrepo.SettingsDocument
+	}{context, options.Environment, settings.Servers, options.Settings})
 	if err != nil {
 		return options, fmt.Errorf("%s: %w", invalidRepositoryOptions, err)
 	}

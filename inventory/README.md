@@ -2,7 +2,7 @@
 
 `github.com/winezer0/scago/inventory` 拥有与平台无关的模型、确定性身份、来源绑定、合并、图引用校验和 JSON 保存读回。`github.com/winezer0/scago/sbom` 拥有 CycloneDX JSON/XML、SPDX JSON/Tag-Value 导入与 CycloneDX JSON 导出。`github.com/winezer0/scago/versionaudit` 提供共享声明解析、版本比较、具体版本校验、显式端点候选和目录缓存工具；`github.com/winezer0/scago/versionaudit/mavenversion` 提供 Maven 原生硬约束解析、满足性判断和普通版本偏好。依赖方向为 Maven 子包调用通用包，通用包不依赖子包。原生图遍历、版本目录配置、审计策略、漏洞匹配、数据库、权限和任务调度由调用方负责。
 
-内部格式为 `scago-inventory-json`，`schema_version` 为 `1.4`，Result 信封使用相同版本。`Unmarshal` 拒绝其他版本、悬空引用、跨图关系和超出图预算的输入；HTTP/CLI 适配器还须限制原始字节数。拒绝读取或重新发布 1.0/1.1/1.2/1.3，不提供自动转换，当前消费需重新分析；本轮保留历史 scago 原始产物，冻结 OpenSCA/MurphySec 结果仍按各自契约保存。标准 SBOM 经过导入转换进入该格式，不使用平台专属属性作为事实。
+内部格式为 `scago-inventory-json`，`schema_version` 为 `1.5`，Result 信封使用相同版本。`Unmarshal` 拒绝其他版本、悬空引用、跨图关系和超出图预算的输入；HTTP/CLI 适配器还须限制原始字节数。拒绝读取或重新发布 1.0/1.1/1.2/1.3/1.4，不提供自动转换，当前消费需重新分析；本轮保留历史 scago 原始产物，冻结 OpenSCA/MurphySec 结果仍按各自契约保存。标准 SBOM 经过导入转换进入该格式，不使用平台专属属性作为事实。
 
 ## 身份标识
 
@@ -98,7 +98,7 @@ OpenSCA 的 `TaskResult.InventoryResult(limits)` 与 MurphySec 的 `Result.Inven
 
 13 类生态身份与限定符回归位于 `sbom/ecosystem_test.go`。导入能力不等于生态解析、范围解释或版本目录能力；这些能力由消费项目逐项登记。
 
-此前 1.3 开发阶段统一 SDK 结构时，ResolutionContext 已拒绝未发布的平铺草稿及未知上下文字段，防止环境信息被静默忽略。当前契约为 1.4，旧版本整体拒绝，历史原始产物继续保留，需当前结构时重新分析。完整 Maven 环境位于 `resolution.maven.environment`；这不是旧版 JSON 迁移支持。
+此前 1.3 开发阶段统一 SDK 结构时，ResolutionContext 已拒绝未发布的平铺草稿及未知上下文字段，防止环境信息被静默忽略。当前契约为 1.5，旧版本整体拒绝，历史原始产物继续保留，需当前结构时重新分析。完整 Maven 环境位于 `resolution.maven.environment`；这不是旧版 JSON 迁移支持。
 
 ### Maven 探索与累计元数据配置（1.4）
 

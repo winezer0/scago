@@ -57,7 +57,7 @@ func TestCLIExplicitFactsAndToolScopeSurviveFormats(t *testing.T) {
 				}
 				document = result.Document
 				target := document.Resolution.Maven.Environment
-				if result.SchemaVersion != "1.4" || target.JVMBitness != 32 || target.LinuxRelease == nil || target.LinuxRelease.ID != "ubuntu" || (test.exclude && (result.Scope == nil || !result.Scope.ExcludeTools)) {
+				if result.SchemaVersion != inventory.SchemaVersion || target.JVMBitness != 32 || target.LinuxRelease == nil || target.LinuxRelease.ID != "ubuntu" || (test.exclude && (result.Scope == nil || !result.Scope.ExcludeTools)) {
 					t.Fatalf("saved facts/scope=%+v", result)
 				}
 			} else {

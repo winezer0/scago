@@ -3,6 +3,7 @@ package mavenrepo
 import (
 	"encoding/xml"
 	"fmt"
+	"net/url"
 	"strings"
 )
 
@@ -33,13 +34,25 @@ func (settings Settings) Validate() error {
 			return err
 		}
 	}
+	return validateServers(settings.Servers, ids)
+}
+
+// A nil endpoint set validates unbound settings syntax. Runtime Settings always
+// supplies its authorized endpoints so unused server IDs cannot enter routing.
+func validateServers(values []Server, ids map[string]bool) error {
 	servers := map[string]bool{}
-	for _, server := range settings.Servers {
-		if !ids[server.ID] || servers[server.ID] || strings.ContainsAny(server.Username+server.Password, "\x00\r\n") || strings.Contains(server.Username+server.Password, "${") {
+	for _, server := range values {
+		if !validID(server.ID) || ids != nil && !ids[server.ID] || servers[server.ID] || strings.ContainsAny(server.Username+server.Password, "\x00\r\n") || strings.Contains(server.Username+server.Password, "${") {
 			return fmt.Errorf(invalidSettings)
 		}
 		if strings.HasPrefix(strings.TrimSpace(server.Password), "{") {
 			return fmt.Errorf(invalidSettings)
+		}
+		for _, origin := range server.Origins {
+			parsed, err := url.Parse(origin)
+			if err != nil || ValidateURL(origin) != nil || parsed.Path != "" && parsed.Path != "/" || parsed.RawPath != "" {
+				return fmt.Errorf(invalidSettings)
+			}
 		}
 		servers[server.ID] = true
 	}
@@ -47,7 +60,7 @@ func (settings Settings) Validate() error {
 }
 
 func validateEndpoint(id, address string, ids map[string]bool) error {
-	if strings.TrimSpace(id) == "" || id != strings.TrimSpace(id) || strings.ContainsAny(id, " ,!*$\r\n\t") || ids[id] {
+	if !validID(id) || ids[id] {
 		return fmt.Errorf(invalidSettings)
 	}
 	if err := ValidateURL(address); err != nil {
@@ -55,6 +68,10 @@ func validateEndpoint(id, address string, ids map[string]bool) error {
 	}
 	ids[id] = true
 	return nil
+}
+
+func validID(id string) bool {
+	return strings.TrimSpace(id) != "" && id == strings.TrimSpace(id) && !strings.ContainsAny(id, " ,!*$\r\n\t")
 }
 
 // XML renders settings for native Maven scanners/builds without shell arguments.
@@ -69,6 +86,7 @@ func (settings Settings) XML() ([]byte, error) {
 	type repository struct {
 		ID        string `xml:"id"`
 		URL       string `xml:"url"`
+		Layout    string `xml:"layout,omitempty"`
 		Releases  policy `xml:"releases"`
 		Snapshots policy `xml:"snapshots"`
 	}
@@ -87,7 +105,7 @@ func (settings Settings) XML() ([]byte, error) {
 		Repositories []repository `xml:"repositories>repository"`
 	}{ID: managedProfile}
 	for _, value := range settings.Repositories {
-		profile.Repositories = append(profile.Repositories, repository{value.ID, value.URL, policy{value.Releases}, policy{value.Snapshots}})
+		profile.Repositories = append(profile.Repositories, repository{ID: value.ID, URL: value.URL, Layout: value.Layout, Releases: policy{value.Releases}, Snapshots: policy{value.Snapshots}})
 	}
 	document.Mirrors, document.Servers = settings.Mirrors, settings.Servers
 	document.Profiles = append(document.Profiles, profile)

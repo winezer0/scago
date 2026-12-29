@@ -19,6 +19,7 @@ const (
 	MetadataCanceled       = "mvn_metadata_canceled"
 	MetadataInvalid        = "mvn_metadata_invalid"
 	MetadataUnavailable    = "mvn_metadata_unavailable"
+	MetadataLayout         = "mvn_repository_layout_unsupported"
 )
 
 // ErrInvalidMetadata marks a fetched document rejected by the model parser.

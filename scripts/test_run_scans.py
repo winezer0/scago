@@ -138,8 +138,9 @@ class ReplayTests(unittest.TestCase):
                         replay.replay(frozen, source, output, binary)
 
     def test_wire_schema_is_bound_to_each_engine(self):
+        self.assertEqual(replay.INVENTORY_SCHEMAS, {"opensca": "1.0", "murphysec": "1.0", "scago": "1.5"})
         for name, expected in replay.INVENTORY_SCHEMAS.items():
-            for schema in ["1.0", "1.1", "1.2", "1.3", "1.4", "99"]:
+            for schema in ["1.0", "1.1", "1.2", "1.3", "1.4", "1.5", "99"]:
                 with self.subTest(name=name, schema=schema), tempfile.TemporaryDirectory() as temporary:
                     root = Path(temporary)
                     source = root / "original"

@@ -2,6 +2,7 @@ package maven
 
 import (
 	"context"
+	"errors"
 	"slices"
 	"strings"
 
@@ -27,7 +28,7 @@ func (sources *projectSources) catalog(ctx context.Context, key string, fetch fu
 	if err != nil || ctx.Err() != nil {
 		return nil, false
 	}
-	if strings.HasPrefix(key, callerCatalogPrefix) && len(sources.published) < sources.options.MaxModels {
+	if (strings.HasPrefix(key, callerCatalogPrefix) || strings.HasPrefix(key, localDescriptorPrefix)) && len(sources.published) < sources.options.MaxModels {
 		var size int64
 		for _, version := range versions {
 			size = saturatingBytes(size, int64(len(version)))
@@ -42,6 +43,21 @@ func (sources *projectSources) catalog(ctx context.Context, key string, fetch fu
 		sources.published[key] = slices.Clone(versions)
 	}
 	return versions, true
+}
+
+// Callback and directory catalogs supply version-name bytes rather than raw XML.
+// Count that explicit input once per read and retain it once per accepted cache.
+func (sources *projectSources) catalogInput(ctx context.Context, resource string, read func(context.Context) ([]string, error)) ([]string, error) {
+	budget := sources.budget.metadata
+	if budget.readBlocked {
+		return nil, budget.failure(diagnosticMetadataReadLimit, resource, budget.read, budget.limits.MaxReadBytes)
+	}
+	values, err := read(ctx)
+	var size int64
+	for _, value := range values {
+		size = saturatingBytes(size, int64(len(value)))
+	}
+	return values, errors.Join(err, budget.consume(resource, size), ctx.Err())
 }
 
 // descriptor revalidates the immutable raw model in the current hypothesis.
@@ -83,34 +99,6 @@ func (repository Repository) remember(ctx context.Context, key string, result Mo
 		repository.session.descriptors[key] = result
 	}
 	return nil
-}
-
-func (repository Repository) localModel(ctx context.Context, artifact Artifact, validate descriptorValidator) (ModelResult, error) {
-	key := localDescriptorPrefix + descriptorKey(artifact, repository)
-	if cached, exists, err := repository.accepted(ctx, key, artifact, validate); exists {
-		return cached, err
-	}
-	if repository.session != nil && repository.session.budget.metadata.readBlocked {
-		b := repository.session.budget.metadata
-		return ModelResult{}, b.failure(diagnosticMetadataReadLimit, artifact.gav(), b.read, b.limits.MaxReadBytes)
-	}
-	data, err := repository.Local(ctx, artifact)
-	if repository.session != nil {
-		if meterErr := repository.session.budget.metadata.consume(artifact.gav(), int64(len(data))); meterErr != nil {
-			return ModelResult{}, meterErr
-		}
-	}
-	if err != nil {
-		return ModelResult{}, err
-	}
-	result, err := repository.accept(ctx, data, artifact, validate)
-	if err == nil {
-		result.Resource = artifact.gav()
-		if err := repository.remember(ctx, key, result); err != nil {
-			return ModelResult{}, err
-		}
-	}
-	return result, err
 }
 
 func (sources *projectSources) admitCatalogMetadata(ctx context.Context, route mavenrepo.Route, resource string, size int64) error {

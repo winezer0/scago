@@ -10,7 +10,7 @@ import tempfile
 
 
 CONSUMERS = (
-    ("scago", "github.com/winezer0/scago", ("./inventory", "./sbom", "./npmsource", "./maven", "./cmd/scago")),
+    ("scago", "github.com/winezer0/scago", ("./inventory", "./sbom", "./npmsource", "./mavenrepo", "./mavenconfig", "./mavenexec", "./maven", "./cmd/scago")),
     ("opensca", "github.com/winezer0/opensca/v3", ("./opensca/inventory", "./opensca", "./cmd/format", "./opensca/settings")),
     ("murphysec", "github.com/winezer0/murphysec/v3", ("./inspector", "./sca", "./cmd/murphy/internal/scan", "./module/pnpm")),
 )

@@ -65,6 +65,7 @@ func TestConfigurationFingerprintTracksEffectiveInputs(t *testing.T) {
 	if err != nil || defaults.Origin.ConfigFingerprint != baseline.Origin.ConfigFingerprint {
 		t.Fatal("equivalent defaults have different fingerprints")
 	}
+	seen := map[string]string{baseline.Origin.ConfigFingerprint: "baseline"}
 	for _, tc := range []struct {
 		name   string
 		change func(*ResolveOptions)
@@ -75,6 +76,18 @@ func TestConfigurationFingerprintTracksEffectiveInputs(t *testing.T) {
 		{"property", func(o *ResolveOptions) { o.Environment.Properties = map[string]string{"x": "secret"} }},
 		{"repository", func(o *ResolveOptions) {
 			o.Repository.Settings.Repositories = []mavenrepo.Repository{{ID: "r", URL: "https://repo.example.invalid"}}
+		}},
+		{"repository layout", func(o *ResolveOptions) {
+			o.Repository.Settings.Repositories = []mavenrepo.Repository{{ID: "r", URL: "https://repo.example.invalid", Layout: "legacy"}}
+		}},
+		{"mirror", func(o *ResolveOptions) {
+			o.Repository.Settings.Mirrors = []mavenrepo.Mirror{{ID: "m", URL: "https://mirror.example.invalid", MirrorOf: "*"}}
+		}},
+		{"mirror layout", func(o *ResolveOptions) {
+			o.Repository.Settings.Mirrors = []mavenrepo.Mirror{{ID: "m", URL: "https://mirror.example.invalid", MirrorOf: "*", Layout: "legacy"}}
+		}},
+		{"mirror layout selection", func(o *ResolveOptions) {
+			o.Repository.Settings.Mirrors = []mavenrepo.Mirror{{ID: "m", URL: "https://mirror.example.invalid", MirrorOf: "*", MirrorOfLayouts: "*,!default"}}
 		}},
 		{"offline", func(o *ResolveOptions) { o.Repository.Offline = true }},
 		{"limit", func(o *ResolveOptions) { o.MaxGraphDepth = 7 }},
@@ -91,9 +104,10 @@ func TestConfigurationFingerprintTracksEffectiveInputs(t *testing.T) {
 			if err != nil {
 				t.Fatal(err)
 			}
-			if changed.Origin.ConfigFingerprint == baseline.Origin.ConfigFingerprint {
-				t.Fatal("changed analysis context has the same fingerprint")
+			if previous, exists := seen[changed.Origin.ConfigFingerprint]; exists {
+				t.Fatalf("changed analysis context shares fingerprint with %s", previous)
 			}
+			seen[changed.Origin.ConfigFingerprint] = tc.name
 		})
 	}
 	options, err := prepareResolution(ResolveOptions{Options: Options{Origin: inventory.Origin{ConfigFingerprint: "host-execution"}}})

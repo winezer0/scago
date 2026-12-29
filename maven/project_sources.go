@@ -10,6 +10,7 @@ import (
 	"io"
 	"io/fs"
 	"path"
+	"slices"
 	"strings"
 
 	"github.com/winezer0/scago/inventory"
@@ -186,18 +187,25 @@ func repositoryKey(settings mavenrepo.Settings) string {
 	for i := range settings.Repositories {
 		settings.Repositories[i].ID = encode(settings.Repositories[i].ID)
 		settings.Repositories[i].URL = encode(settings.Repositories[i].URL)
+		settings.Repositories[i].Layout = encode(settings.Repositories[i].Layout)
 	}
 	settings.Mirrors = append([]mavenrepo.Mirror(nil), settings.Mirrors...)
 	for i := range settings.Mirrors {
 		settings.Mirrors[i].ID = encode(settings.Mirrors[i].ID)
 		settings.Mirrors[i].URL = encode(settings.Mirrors[i].URL)
 		settings.Mirrors[i].MirrorOf = encode(settings.Mirrors[i].MirrorOf)
+		settings.Mirrors[i].Layout = encode(settings.Mirrors[i].Layout)
+		settings.Mirrors[i].MirrorOfLayouts = encode(settings.Mirrors[i].MirrorOfLayouts)
 	}
 	settings.Servers = append([]mavenrepo.Server(nil), settings.Servers...)
 	for i := range settings.Servers {
 		settings.Servers[i].ID = encode(settings.Servers[i].ID)
 		settings.Servers[i].Username = encode(settings.Servers[i].Username)
 		settings.Servers[i].Password = encode(settings.Servers[i].Password)
+		settings.Servers[i].Origins = slices.Clone(settings.Servers[i].Origins)
+		for j := range settings.Servers[i].Origins {
+			settings.Servers[i].Origins[j] = encode(settings.Servers[i].Origins[j])
+		}
 	}
 	data, _ := json.Marshal(settings) // Routing settings contain only JSON primitives.
 	digest := sha256.Sum256(data)
@@ -223,6 +231,9 @@ func (r *resolution) repository(repositories []mavenrepo.Repository) Repository 
 	repository := r.options.Repository
 	repository.session = r.sources
 	repository.Fetch = r.sources.budget.metadata.fetch(repository.Fetch)
+	if r.options.Settings != nil {
+		repository.Settings = r.options.Settings.BindRouting(repository.Settings, r.externalSettings().repositories)
+	}
 	if r.options.AllowProjectRepositories {
 		repository.Settings.Repositories = mergeRepositories(repository.Settings.Repositories, repositories)
 	}

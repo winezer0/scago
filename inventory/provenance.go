@@ -7,7 +7,7 @@ import (
 )
 
 const (
-	SchemaVersion            = "1.4"
+	SchemaVersion            = "1.5"
 	FormatJSON               = "scago-inventory-json"
 	OriginAnalyzer           = "analyzer"
 	OriginImport             = "import"

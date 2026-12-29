@@ -21,10 +21,6 @@ func TestPublicTargetEnvironmentProjects(t *testing.T) {
 	if root == "" {
 		t.Skip("set SCAGO_PUBLIC_MAVEN_SOURCES to the pinned checkout directory")
 	}
-	repository := os.Getenv("SCAGO_PUBLIC_MAVEN_REPO")
-	if repository == "" {
-		repository = centralURL
-	}
 	projects := map[string]string{}
 	for _, p := range publicSourceProjects() {
 		projects[p.name] = p.commit
@@ -32,7 +28,16 @@ func TestPublicTargetEnvironmentProjects(t *testing.T) {
 	for _, p := range additionalPublicProjects() {
 		projects[p.name] = p.commit
 	}
-	for _, name := range []string{"junit4", "commons-lang", "httpcore", "guava", "gson", "jackson-databind", "commons-collections", "netty-tcnative", "spring-cloud-openfeign"} {
+	testPublicTargetEnvironments(t, root, projects, []string{"junit4", "commons-lang", "httpcore", "guava", "gson", "jackson-databind", "commons-collections", "netty-tcnative", "spring-cloud-openfeign"})
+}
+
+func testPublicTargetEnvironments(t *testing.T, root string, projects map[string]string, names []string) {
+	t.Helper()
+	repository := os.Getenv("SCAGO_PUBLIC_MAVEN_REPO")
+	if repository == "" {
+		repository = centralURL
+	}
+	for _, name := range names {
 		t.Run(name, func(t *testing.T) {
 			checkout := filepath.Join(root, name)
 			git := func(args ...string) string {
@@ -91,6 +96,7 @@ func TestPublicTargetEnvironmentProjects(t *testing.T) {
 						t.Fatalf("dishonest status=%s gaps=%v", result.Status, gap)
 					}
 					assertSourceGraphContexts(t, result.Document)
+					assertPublicCompletionGraph(t, name, result)
 					matching := inventory.ForMatching(result.Document)
 					if target.name == "explicit" {
 						known = matching

@@ -64,14 +64,18 @@ func execute(ctx context.Context, args []string, stdout, stderr io.Writer) int {
 		fmt.Fprintln(stderr, "invalid path, arguments, byte limit or output format")
 		return exitFailure
 	}
-	options, cleanup, err := remote.options()
+	ctx, cancel := context.WithTimeout(ctx, remote.timeout)
+	defer cancel()
+	options, cleanup, err := remote.options(ctx)
 	if err != nil {
 		fmt.Fprintln(stderr, "invalid Maven configuration:", err)
 		return exitFailure
 	}
-	defer cleanup()
-	ctx, cancel := context.WithTimeout(ctx, remote.timeout)
-	defer cancel()
+	defer func() {
+		if err := cleanup(); err != nil {
+			fmt.Fprintln(stderr, "close Maven configuration:", err)
+		}
+	}()
 	inputSource, err := readSource(ctx, *input, *limit)
 	if err != nil {
 		fmt.Fprintln(stderr, "read POM:", err)

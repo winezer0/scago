@@ -78,14 +78,21 @@ class RepositoryCapture:
 
         class Handler(BaseHTTPRequestHandler):
             def do_GET(self):
+                self.respond(True)
+
+            def do_HEAD(self):
+                self.respond(False)
+
+            def respond(self, include_body):
                 status, body, content_type = owner.resource(self.path)
-                self.send_response(status)
-                self.send_header("Content-Type", content_type)
-                self.send_header("Content-Length", str(len(body)))
-                self.end_headers()
                 try:
-                    self.wfile.write(body)
-                except (BrokenPipeError, ConnectionResetError):
+                    self.send_response(status)
+                    self.send_header("Content-Type", content_type)
+                    self.send_header("Content-Length", str(len(body)))
+                    self.end_headers()
+                    if include_body:
+                        self.wfile.write(body)
+                except (BrokenPipeError, ConnectionResetError, ConnectionAbortedError):
                     pass  # The caller may have exhausted its own request deadline.
 
             def log_message(self, *args):

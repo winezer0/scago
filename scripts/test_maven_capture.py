@@ -1,7 +1,7 @@
-from contextlib import contextmanager
+from contextlib import closing, contextmanager
 import hashlib
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
-from http.client import IncompleteRead
+from http.client import HTTPConnection, IncompleteRead
 import json
 from pathlib import Path
 import tempfile
@@ -42,6 +42,36 @@ def upstream(responses):
 
 
 class MavenCaptureTests(unittest.TestCase):
+    def test_head_and_get_share_frozen_status_headers_and_bytes(self):
+        for status in [200, 404, 410]:
+            for methods in [("HEAD", "GET"), ("GET", "HEAD")]:
+                with self.subTest(status=status, methods=methods), tempfile.TemporaryDirectory() as temporary:
+                    with upstream([(status, b"first bytes"), (200, b"changed bytes")]) as (address, hits):
+                        with capture.RepositoryCapture(address, Path(temporary) / "metadata") as server:
+                            with closing(HTTPConnection("127.0.0.1", server.server.server_port)) as connection:
+                                for method in methods:
+                                    connection.request(method, "/g/a/1/a-1.pom")
+                                    response = connection.getresponse()
+                                    self.assertEqual(response.status, status)
+                                    self.assertEqual(response.getheader("Content-Length"), "11")
+                                    self.assertEqual(response.read(), b"" if method == "HEAD" else b"first bytes")
+                            self.assertEqual(len(server.records), 1)
+                        self.assertEqual(hits, ["/g/a/1/a-1.pom"])
+
+    def test_disconnected_client_does_not_break_response_recording(self):
+        with tempfile.TemporaryDirectory() as temporary:
+            with capture.RepositoryCapture("https://repo.example/", Path(temporary) / "metadata") as server:
+                handler = object.__new__(server.server.RequestHandlerClass)
+                handler.path = "/g/a/1/a-1.pom"
+                handler.send_response = MagicMock()
+                handler.send_header = MagicMock()
+                handler.end_headers = MagicMock()
+                handler.wfile = MagicMock()
+                for error in [BrokenPipeError, ConnectionResetError, ConnectionAbortedError]:
+                    with self.subTest(error=error), patch.object(server, "resource", return_value=(200, b"bytes", "text/plain")):
+                        handler.wfile.write.side_effect = error()
+                        handler.do_GET()
+
     def test_incomplete_upstream_read_is_retryable_and_not_frozen(self):
         response = MagicMock()
         response.__enter__.return_value = response

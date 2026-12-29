@@ -24,20 +24,21 @@ func (r *resolution) versions(request versionRequirement) ([]string, bool) {
 	key := request.artifact.Group + ":" + request.artifact.Name + ":" + repositoryKey(repository.Settings)
 	var values []string
 	available := false
+	if repository.LocalRepository != nil {
+		versions, ok := r.sources.catalog(r.ctx, localDescriptorPrefix+key, func(ctx context.Context) ([]string, error) {
+			return r.sources.catalogInput(ctx, request.artifact.gav(), func(ctx context.Context) ([]string, error) {
+				return repository.LocalRepository.Versions(ctx, request.artifact.Group, request.artifact.Name)
+			})
+		})
+		if ok {
+			values, available = append(values, versions...), true
+		}
+	}
 	if r.options.Versions != nil {
 		versions, ok := r.sources.catalog(r.ctx, callerCatalogPrefix+key, func(ctx context.Context) ([]string, error) {
-			if r.sources.budget.metadata.readBlocked {
-				return nil, r.sources.budget.metadata.failure(diagnosticMetadataReadLimit, request.artifact.gav(), r.sources.budget.metadata.read, r.sources.budget.metadata.limits.MaxReadBytes)
-			}
-			values, err := r.options.Versions(ctx, request.artifact.Group, request.artifact.Name)
-			var size int64
-			for _, value := range values {
-				size = saturatingBytes(size, int64(len(value)))
-			}
-			if meterErr := r.sources.budget.metadata.consume(request.artifact.gav(), size); meterErr != nil {
-				return nil, meterErr
-			}
-			return values, err
+			return r.sources.catalogInput(ctx, request.artifact.gav(), func(ctx context.Context) ([]string, error) {
+				return r.options.Versions(ctx, request.artifact.Group, request.artifact.Name)
+			})
 		})
 		if ok {
 			values, available = append(values, versions...), true
@@ -49,6 +50,7 @@ func (r *resolution) versions(request versionRequirement) ([]string, bool) {
 		}
 	}
 	if !repository.Offline && repository.Fetch != nil {
+		r.recordCatalogLayouts(repository.Settings, request.artifact)
 		versions, ok := r.sources.catalog(r.ctx, nativeCatalogPrefix+key, func(ctx context.Context) ([]string, error) {
 			return (mavenrepo.Catalog{Settings: repository.Settings, Fetch: repository.Fetch, AcceptMetadata: r.sources.admitCatalogMetadata}).Versions(ctx, request.artifact.Group, request.artifact.Name)
 		})
@@ -57,6 +59,17 @@ func (r *resolution) versions(request versionRequirement) ([]string, bool) {
 		}
 	}
 	return values, available
+}
+
+// Range selection combines every reachable remote catalog. Unlike an ordered
+// descriptor fallback, a missing layout can hide a higher matching version even
+// when another catalog supplied usable candidates. Keep those candidates and gap.
+func (r *resolution) recordCatalogLayouts(settings mavenrepo.Settings, artifact Artifact) {
+	for _, route := range mavenrepo.Routes(settings.Repositories, settings.Mirrors, settings.Servers) {
+		if route.Repository.ValidateLayout() != nil {
+			r.discoveryDiagnostics = append(r.discoveryDiagnostics, diagnostic(inventory.MetadataLayout, unsupportedLayoutMessage, artifact.gav()))
+		}
+	}
 }
 
 func (r *resolution) selectVersion(requests []versionRequirement) (string, error) {

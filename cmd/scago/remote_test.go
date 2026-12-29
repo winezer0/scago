@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"context"
 	"encoding/json"
+	"errors"
 	"flag"
 	"fmt"
 	"net/http"
@@ -19,6 +20,15 @@ import (
 
 func dep(name, version, extra string) string {
 	return `<dependency><groupId>g</groupId><artifactId>` + name + `</artifactId><version>` + version + `</version>` + extra + `</dependency>`
+}
+
+func TestRemoteConfigurationPreservesTaskCancellation(t *testing.T) {
+	ctx, cancel := context.WithCancel(context.Background())
+	cancel()
+	_, cleanup, err := bindRemoteFlags(flag.NewFlagSet("test", flag.ContinueOnError)).options(ctx)
+	if !errors.Is(err, context.Canceled) || cleanup != nil {
+		t.Fatalf("configuration cancellation=%v", err)
+	}
 }
 
 func pom(name, version, extra string) string {
@@ -104,12 +114,13 @@ func TestRemoteCLIParentBOMMediationAndScope(t *testing.T) {
 }
 
 func TestRemoteCLIValidatesConfiguration(t *testing.T) {
-	options, cleanup, err := bindRemoteFlags(flag.NewFlagSet("test", flag.ContinueOnError)).options()
+	options, cleanup, err := bindRemoteFlags(flag.NewFlagSet("test", flag.ContinueOnError)).options(context.Background())
 	if err != nil {
 		t.Fatal(err)
 	}
 	defer cleanup()
-	if options.Repository.Local != nil || options.Repository.Offline || len(options.Repository.Settings.Repositories) != 1 || options.Repository.Settings.Repositories[0].URL != centralURL {
+	routing := options.Settings.BindRouting(options.Repository.Settings, nil)
+	if options.Repository.Local != nil || options.Repository.LocalRepository != nil || options.Repository.Offline || len(routing.Repositories) != 1 || routing.Repositories[0].URL != centralURL || options.Settings.DiscoverHost {
 		t.Fatal("CLI did not assemble remote-only default Central routing")
 	}
 	for _, args := range [][]string{

@@ -4,7 +4,7 @@
 
 ## 项目定位
 
-当前开发分支提供独立 Maven 解析入口：[`maven`](maven/README.md) 的 `Resolve` 和 `cmd/scago` 已接通远程 parent/BOM、有效模型、多模块、传递依赖图及版本仲裁。CLI 默认使用 Maven Central，可通过重复 `-repo` 指定有序公共仓库；不读取本地 Maven 仓库或主机 settings，不执行 Maven。JUnit、Commons Lang、HttpCore 5 模块及 Guava 6 模块的固定完整源码验收均为 complete。Guava 使用经过精确 POM/JAR 摘要验证的 bundle→JAR 语义适配，保留原始声明和验证证据；未知版本、自定义插件依赖及其他未知扩展仍报告部分覆盖。纯声明入口 `Scan` 仍保留。`versionaudit` 的审计候选不等同于实际解析版本。
+当前开发分支提供独立 Maven 解析入口：[`maven`](maven/README.md) 的 `Resolve` 和 `cmd/scago` 已接通远程 parent/BOM、有效模型、多模块、传递依赖图及版本仲裁。CLI 默认使用 Maven Central，可通过重复 `-repo` 指定有序仓库。SDK/CLI 通过 `mavenconfig.Prepare` 共用 settings、镜像、凭据、代理和只读本地仓库装配；默认不发现主机配置，不执行 Maven。JUnit、Commons Lang、HttpCore 5 模块及 Guava 6 模块的固定完整源码验收均为 complete。Guava 使用经过精确 POM/JAR 摘要验证的 bundle→JAR 语义适配，保留原始声明和验证证据；未知版本、自定义插件依赖及其他未知扩展仍报告部分覆盖。纯声明入口 `Scan` 仍保留。`versionaudit` 的审计候选不等同于实际解析版本。
 
 当前支持任务显式传入 JVM 位数和 Linux 发行版事实；未提供保持未知，不读取扫描主机。Maven Wrapper 作为 build_tool 实例纳入统一依赖图及默认漏洞候选，只有显式 -exclude-tools 才排除。可从随源码提供的 JAR 自述坐标或明确下载声明取得版本，证据不足时保留未知工具及 partial；不下载或执行 Wrapper，也不声称解析其全部传递闭包。详见 [Maven 规则](maven/README.md)。
 
@@ -28,11 +28,11 @@ Maven 消费依赖时支持 `distributionManagement/relocation`：先确定迁�
 
 重定位链的别名共同参与模块内冲突仲裁，重选版本后核验新描述文件及闭包；获胜声明决定路径排除，第一条直接声明决定直接 scope。互斥硬范围保留未知版本和诊断，不发布任意旧版本的后代。原生 Maven 合成用例、继承/BOM/profile/多模块交叉场景及外部 SDK 调用已加入针对性验收。
 
-内部清单/结果 JSON 当前使用 schema `1.4`：在独立图归属、实例直接性与解析上下文基础上，保留类型化 JVM/Linux 目标事实和实例用途，并记录有效探索和累计元数据限制。拒绝读取或重新发布 1.0/1.1/1.2/1.3，不提供自动转换；按本轮选择保留历史原始产物，需要当前契约时重新分析。`inventory.DeclarationResolutions` 返回核验后的最终组件身份和版本；SDK/CLI 消费方应固定包含该契约的版本，详见 [公共清单契约](inventory/README.md)。
+内部清单/结果 JSON 当前使用 schema `1.5`：在独立图归属、实例直接性与解析上下文基础上，保留类型化 JVM/Linux 目标事实和实例用途，并记录有效探索和累计元数据限制。拒绝读取或重新发布 1.0/1.1/1.2/1.3/1.4，不提供自动转换；按本轮选择保留历史原始产物，需要当前契约时重新分析。`inventory.DeclarationResolutions` 返回核验后的最终组件身份和版本；SDK/CLI 消费方应固定包含该契约的版本，详见 [公共清单契约](inventory/README.md)。
 
 Maven 以必要覆盖优先。探索上限可由 SDK/CLI 配置；整次分析默认允许累计读取 1 GiB、保留原始输入逻辑字节 512 MiB，作为异常保护，不代表进程内存上限。失败读取和重试计入读取量，已接受的原始资源按来源在任务内冻结，复用不重复计量；各条件分支独立构建有效模型。达到限制时保留已确认组件、版本、条件及路径，明确报告 partial；入口尚无有效事实时仍遵守原有失败/退出语义。已有模型、深度和图记录限制继续有效。参数与边界见 [Maven 说明](maven/README.md)。
 
-缓存库负责存储、有效期、完整性校验、并发下载协调和容量淘汰。`mavenrepo` 提供显式仓库路由和受限 HTTP 获取，`maven` 负责描述文件获取语义与覆盖诊断；代理、缓存装配和网络授权由调用方负责。旧扫描引擎仍使用其原有业务实现，尚未切换至新增 Maven SDK。
+缓存库负责存储、有效期、完整性校验、并发下载协调和容量淘汰。`mavenrepo` 提供显式仓库路由和受限 HTTP 获取，`maven` 负责描述文件获取语义与覆盖诊断；`mavenconfig` 提供显式 settings 代理装配；自定义传输、缓存及网络授权仍由调用方负责。旧扫描引擎仍使用其原有业务实现，尚未切换至新增 Maven SDK。
 
 ## 缓存策略
 
@@ -70,6 +70,34 @@ response, err := client.Do(request)
 ```
 
 上面的调用片段展示依赖装配；调用方负责处理错误、响应体及请求截止时间。空缓存目录表示关闭持久化。
+
+Maven SDK 与 CLI 使用同一配置装配入口。以下函数接收调用方提供的项目快照；默认使用公共 Central，不读取主机 settings、本地仓库或代理变量：
+
+```go
+import (
+    "context"
+    "errors"
+    "io/fs"
+
+    "github.com/winezer0/scago/inventory"
+    "github.com/winezer0/scago/maven"
+    "github.com/winezer0/scago/mavenconfig"
+)
+
+func resolveMaven(ctx context.Context, sources fs.FS, settingsPath string) (result inventory.Result, err error) {
+    session, err := mavenconfig.Prepare(ctx, mavenconfig.Config{
+        UserSettings: settingsPath, // 留空不读取；凭据不进入公开结果。
+        Resolve: maven.ResolveOptions{Workspace: true},
+    })
+    if err != nil {
+        return result, err
+    }
+    defer func() { err = errors.Join(err, session.Close()) }()
+    return maven.Resolve(ctx, sources, session.Options)
+}
+```
+
+`mavenconfig` 管理自己打开的资源；调用方传入的 FS、Fetch 和客户端保持调用方所有权。显式本地目录通过 `Config.LocalRepository` 提供；内存或自定义 FS 通过 `Resolve.Repository.LocalRepository` 提供，两种显式来源不能同时设置。`DiscoverHost: true` 才开启主机配置发现。低层 `maven.Resolve` 仍不添加默认端点。
 
 ## CLI 和平台接入
 

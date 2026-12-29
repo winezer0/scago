@@ -6,14 +6,10 @@ import (
 	"github.com/winezer0/scago/inventory"
 )
 
-func artifactCoordinate(artifact Artifact) Coordinate {
-	return Coordinate{GroupID: Field{Present: true, Value: artifact.Group}, ArtifactID: Field{Present: true, Value: artifact.Name}, Version: Field{Present: true, Value: artifact.Version}}
-}
-
 func graphComponent(node *graphNode, origin inventory.Origin, module string) inventory.Component {
 	component := inventory.Component{Name: node.artifact.Name, Namespace: node.artifact.Group, Version: node.artifact.Version, Ecosystem: Ecosystem,
 		Direct: node.direct, Scope: graphScope(node), BOMRef: module + "#" + graphReference(node)}
-	component.PURL = artifactPURL(node.artifact)
+	component.PURL = node.artifact.PURL()
 	if component.Version != "" {
 		component.VersionSource = inventory.VersionSourceResolved
 	}
@@ -22,17 +18,6 @@ func graphComponent(node *graphNode, origin inventory.Origin, module string) inv
 	}
 	component.ID = inventory.ComponentID(component, origin)
 	return component
-}
-
-func artifactPURL(artifact Artifact) string {
-	if !concreteIdentity(artifact) {
-		return ""
-	}
-	dep := Dependency{Coordinate: artifactCoordinate(artifact), Type: Field{Value: artifact.Type}, Classifier: Field{Value: artifact.Classifier}}
-	if artifact.Type == typeJar {
-		dep.Type.Value = ""
-	}
-	return purl(dep.Coordinate, artifact.Version, qualifiers(dep))
 }
 
 func appendGraph(document *inventory.Document, graph *dependencyGraph, options ResolveOptions) {
@@ -85,9 +70,9 @@ func appendGraph(document *inventory.Document, graph *dependencyGraph, options R
 		declaration := inventory.Declaration{NodeID: instance.ID, Version: edge.declaration.rawVersion,
 			DeclaredScope: edge.declaration.rawScope, EffectiveScope: edge.to.scope, Scope: graphScope(edge.to), Context: dependencyTypeContext(edge.declaration), Evidence: edge.declaration.dependencyEvidence()}
 		if len(edge.declaration.relocations) > 0 {
-			declaration.SubjectPURL = artifactPURL(edge.declaration.relocations[0].from)
+			declaration.SubjectPURL = edge.declaration.relocations[0].from.PURL()
 		} else if edge.declaration.aliasFrom.valid() {
-			declaration.SubjectPURL = artifactPURL(edge.declaration.aliasFrom)
+			declaration.SubjectPURL = edge.declaration.aliasFrom.PURL()
 		}
 		if edge.declaration.value.Optional.Present {
 			value := text(edge.declaration.value.Optional) == "true"
@@ -176,7 +161,7 @@ func appendRelocationDecisions(document *inventory.Document, edge graphEdge, dec
 	}
 	current := declaration.SubjectPURL
 	for _, relocation := range edge.declaration.relocations {
-		from, to := artifactPURL(relocation.from), artifactPURL(relocation.to)
+		from, to := relocation.from.PURL(), relocation.to.PURL()
 		if current != from {
 			appendStep(inventory.DecisionMediation, current, from, edge.declaration.management)
 		}
