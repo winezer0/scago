@@ -1055,3 +1055,5 @@ Wrapper证据来自源码.mvn/wrapper/maven-wrapper.jar，SHA256=e63a53cfb9c4d29
 - OpenFeign在JDK17/Linux/amd64与JDK17/未知OS两组，再用冻结旧引擎独立采集6次。两组scago/OpenSCA均182项，Murphy181项，共同181项PURL逐项一致；唯一额外项仍为Maven Wrapper 3.2.0（Murphy未保留），没有新组件差异。旧引擎均partial，新候选均complete；源与副本未变化，failure_reason为空，无新比较器、构建或本地Maven缓存输入。未进行漏洞数据库匹配或最终漏洞结果等价验收。
 
 最终二进制为外部scago-propagation-v11-final.exe，SHA256为e774dc6f3843fe9b791f85660ab95a008b54ead975534966396db703b104ea0b。236份Go/模块源码摘要、测试与图核查在maven-propagation-v11-final；九项目原始输出在maven-propagation-v11-public-final；23份目标结果在maven-propagation-v11-matrix-final；旧引擎独立采集在maven-propagation-v11-frozen-final。probe/accepted及此前阶段产物保留，不覆写历史。完成范围仅限本次scago优化，未合并主工作区、发布或接入TanSpec；合并与工作区清理由用户确认后进行。
+
+用户确认合并后，5702ed7与c3745ec已从525cf3d快进合入本地主工作区main。合并前首次原始对象校验发现go.sum在Git中为LF、验收工作区为CRLF，保护检查在修改主分支之前中止；随后按规范化换行复核确认仅此物理差异，合并后将该文件的物理换行对齐验收产物，依赖和Git内容均未变化。主工作区236份Go/模块文件原始SHA256与最终验收清单全部一致，暂存区无源码差异；据此沿用已通过的针对性测试与真实项目验收，没有重复全量或race。已删除本次临时工作区scago-maven-demand及feat/maven-demand-conditions分支，保留冻结引擎与全部历史产物。合并、换行核查和清理原始记录位于maven-propagation-v11-final/merge-review；未推送远端、发布或接入TanSpec。
