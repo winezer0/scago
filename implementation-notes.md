@@ -1183,3 +1183,13 @@ TestNativePluginTreeOracle 通过显式环境变量读取上述保留输出，�
 本轮 go test -mod=readonly ./mavenrepo ./mavenconfig ./maven ./inventory ./mavenexec ./sbom ./cmd/scago -count=1 -cover 通过，覆盖率依次 86.3%、79.4%、93.8%、89.2%、90.3%、90.0%、85.1%；同范围 go vet 通过。随后补充的 CLI/SDK 与配置指纹测试也通过。AST 结构检查无大小、参数或控制嵌套告警。未运行全仓/race。主分支来源证据修复将同步到本开发分支后，再复验受影响链路和冻结公共项目；不据此提前关闭整个目标。
 
 阶段改动已提交为 99afe34，随后将主分支 857a531 同步到本开发分支。集成沿用 f6ba1de 的原生证据绑定顺序、入边声明发现证据和节点证据修复，保留本分支的统一 Artifact.PURL 与 schema 1.5；未复制第二套实现，未改变主工作区。集成后上述七包针对性测试再通过，覆盖率分别为 inventory 89.2%、maven 93.8%、mavenrepo 86.3%、mavenconfig 79.4%、mavenexec 90.3%、sbom 90.0%、CLI 85.1%。没有将主分支既有 SDK 发布批准解释为本轮功能的合并或发布批准。
+
+集成提交为 1baf931，随后完成本轮受影响链路验收：
+
+- 原九项目 18 组使用原 585 份逐项 SHA256 核验的冻结响应，全部 complete，缺失请求为零；结果读回、图归属、范围投影及 CycloneDX 候选保留断言通过。OpenFeign 全未知为 182 候选、40 图、2048 节点、4276 关系。原始记录保存在外部 maven-completion-v13-layout-public，没有覆盖 v12 或更早产物。
+- Commons Text/Resolver 新增四组使用原 176 份冻结响应，全部 complete，缺失请求为零；Text 明确/未知为 29/34 候选和 1/2 图，Resolver 两组均 66 候选、19 图。原始记录保存在 maven-completion-new-projects/completion-v13-layout。既有旧引擎独立产物和人工差异解释保留，不因本轮证据集成重建旧基线。
+- 对 SHA256=78ea7f8be11c1dadc8b4a7b0a5b2965606c43887b72c2518dc8dbb4ee394f101 的真实原生树再运行 TestNativePluginTreeOracle，通过直接依赖、生产范围与保存读回断言；未重新启动 Maven 或项目插件。
+- SDK 消费方联验重新通过 scago 八包、OpenSCA 四包、Murphy 四包针对性测试及 go vet，确认共享库没有反向导入两个引擎。对两个消费方工作区的 HEAD、未提交路径状态及每份既有修改原始 SHA256 作前后核对，完全一致；完整执行记录在 maven-completion-v13-sdk/execution.json。旧包覆盖率不足的范围仍如实保留，不声称等价替换所有旧引擎能力。
+- 集成后七包 go vet 通过；相对 7b8e629 的 35 份受影响生产 Go 文件通过 AST 大小/参数/控制嵌套检查，git diff --check 通过。go.mod/go.sum 与基线完全相同。未执行全仓或 race 测试。
+
+总目标继续保持实施中：公开命令执行入口、CLI 命令开关、实际执行上下文及模块来源闭环仍未完成。下一步仍等待已提出的最低 Go 版本/进程生命周期方案选择，推荐将最低版本升级至 1.25.5 后复用 processkit；确认前不修改模块版本或引入另一套执行器。没有合回主工作区、推送、发布、接入 TanSpec 或删除本工作区。
