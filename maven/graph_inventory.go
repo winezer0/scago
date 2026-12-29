@@ -17,7 +17,7 @@ func graphComponent(node *graphNode, origin inventory.Origin, module string) inv
 	if component.Version != "" {
 		component.VersionSource = inventory.VersionSourceResolved
 	}
-	if node.model != nil {
+	if node.model != nil && node.model.reference != (inventory.Reference{}) {
 		component.Evidence = []inventory.Reference{node.model.reference}
 	}
 	component.ID = inventory.ComponentID(component, origin)
@@ -49,6 +49,7 @@ func appendGraph(document *inventory.Document, graph *dependencyGraph, options R
 		scenario = graph.root.model.scenario
 	}
 	nodes, components := map[*graphNode]inventory.Node{}, map[*graphNode]inventory.Component{}
+	nodePositions := make(map[*graphNode]int, len(graph.nodes))
 	entry := options.entry
 	if entry == "" {
 		entry = options.Path
@@ -77,6 +78,7 @@ func appendGraph(document *inventory.Document, graph *dependencyGraph, options R
 			instance.Context[contextPackaging] = graph.root.model.packaging
 		}
 		nodes[node], components[node] = instance, component
+		nodePositions[node] = len(document.Nodes)
 		document.Nodes = append(document.Nodes, instance)
 	}
 	for _, edge := range graph.edges {
@@ -98,6 +100,10 @@ func appendGraph(document *inventory.Document, graph *dependencyGraph, options R
 		}
 		declaration.ID = inventory.DeclarationID(component.ID, declaration)
 		component.Declarations = append(component.Declarations, declaration)
+		// An incoming declaration is native evidence for this dependency even
+		// when its own descriptor could not be fetched. Never replace it with
+		// a synthetic execution-only source.
+		component.Evidence = appendReferences(component.Evidence, declaration.Evidence)
 		if len(component.Declarations) == 1 {
 			component.DeclaredVersion = declaration.Version
 		} else if component.DeclaredVersion != declaration.Version {
@@ -116,6 +122,7 @@ func appendGraph(document *inventory.Document, graph *dependencyGraph, options R
 	}
 	for _, node := range graph.nodes {
 		component := components[node]
+		document.Nodes[nodePositions[node]].Evidence = appendReferences(document.Nodes[nodePositions[node]].Evidence, component.Evidence)
 		for _, declaration := range component.Declarations {
 			if component.DeclaredVersion != declaration.Version {
 				component.DeclaredVersion = ""

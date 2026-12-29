@@ -268,12 +268,7 @@ func Merge(results Results) Document {
 		document.Decisions = append(document.Decisions, input.Decisions...)
 		document.Diagnostics = append(document.Diagnostics, input.Diagnostics...)
 		for _, component := range input.Components {
-			reference := Reference{AnalyzerID: key, RunID: result.Origin.RunID, NodeID: component.BOMRef, InputSnapshot: result.Origin.InputSnapshot}
-			component.Evidence = append(append([]Reference(nil), component.Evidence...), reference)
 			component.SourceEngines = []string{key}
-			for i := range component.Declarations {
-				component.Declarations[i].Evidence = append(append([]Reference(nil), component.Declarations[i].Evidence...), reference)
-			}
 			if index, exists := components[component.ID]; exists {
 				target := &document.Components[index]
 				MergeComponentEvidence(target, component)
