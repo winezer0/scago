@@ -153,7 +153,7 @@ func appendGraph(document *inventory.Document, graph *dependencyGraph, options R
 			OwnerPURL: components[item.owner].PURL, Version: dep.rawVersion, DeclaredScope: dep.rawScope,
 			Disposition: inventory.DeclarationNotPropagated, Reason: item.reason, Evidence: dep.dependencyEvidence(),
 			Context: entryContext(options, map[string]string{contextModule: module, contextScenario: scenario, "declaration": fmt.Sprint(index)})}
-		if dep.value.Optional.Present {
+		if dep.value.Optional.Present && text(dep.value.Optional) != "" && !propertyPattern.MatchString(text(dep.value.Optional)) {
 			value := text(dep.value.Optional) == "true"
 			declaration.Optional = &value
 		}

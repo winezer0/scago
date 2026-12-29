@@ -89,7 +89,11 @@ func (m *effectiveModel) expand(value string) string {
 }
 
 func (m *effectiveModel) expandWithEvidence(value string) (string, []inventory.Reference) {
-	state := interpolation{visiting: map[string]bool{}, remaining: maxPropertySubstitutions, bytes: maxPropertyBytes}
+	return m.interpolateValue(value, false)
+}
+
+func (m *effectiveModel) interpolateValue(value string, observe bool) (string, []inventory.Reference) {
+	state := interpolation{visiting: map[string]bool{}, remaining: maxPropertySubstitutions, bytes: maxPropertyBytes, observeOnly: observe}
 	resolved := m.interpolate(value, &state)
 	return resolved, state.evidence
 }
@@ -97,8 +101,8 @@ func (m *effectiveModel) expandWithEvidence(value string) (string, []inventory.R
 // observe preserves unresolved expressions instead of exploring conditions for
 // informational descriptor diagnostics. It cannot invoke lifecycle evaluators.
 func (m *effectiveModel) observe(value string) string {
-	state := interpolation{visiting: map[string]bool{}, remaining: maxPropertySubstitutions, bytes: maxPropertyBytes, observeOnly: true}
-	return m.interpolate(value, &state)
+	resolved, _ := m.interpolateValue(value, true)
+	return resolved
 }
 
 // modulePath interprets basedir relative to the declaring POM, never the host
@@ -214,6 +218,26 @@ func (m *effectiveModel) expandDependency(declaration modelDependency) modelDepe
 }
 
 func (m *effectiveModel) expandDependencyFields(declaration modelDependency, includeVersion bool) modelDependency {
+	mode := dependencyAllFields
+	if !includeVersion {
+		mode = dependencyManagementFields
+	}
+	return m.interpolateDependency(declaration, mode, false)
+}
+
+type dependencyInterpolation uint8
+
+const (
+	dependencyAllFields dependencyInterpolation = iota
+	dependencyIdentityFields
+	dependencyManagementFields
+)
+
+func identityField(key string) bool {
+	return key == fieldGroup || key == fieldArtifact || key == fieldType || key == fieldClassifier
+}
+
+func (m *effectiveModel) interpolateDependency(declaration modelDependency, mode dependencyInterpolation, observe bool) modelDependency {
 	dep := declaration
 	for _, field := range []struct {
 		key   string
@@ -223,17 +247,20 @@ func (m *effectiveModel) expandDependencyFields(declaration modelDependency, inc
 		{fieldType, &dep.value.Type}, {fieldClassifier, &dep.value.Classifier}, {fieldScope, &dep.value.Scope},
 		{fieldOptional, &dep.value.Optional}, {fieldSystemPath, &dep.value.SystemPath},
 	} {
-		if field.key == fieldVersion && !includeVersion {
+		if field.key == fieldVersion && (mode != dependencyAllFields || dep.managedVersion != nil) || mode == dependencyIdentityFields && !identityField(field.key) {
 			continue
 		}
-		resolved, evidence := m.expandWithEvidence(text(*field.value))
+		resolved, evidence := m.interpolateValue(text(*field.value), observe || mode == dependencyManagementFields && identityField(field.key))
 		field.value.Value = resolved
 		dep = dep.addPropertyEvidence(field.key, evidence)
+	}
+	if mode == dependencyIdentityFields {
+		return dep
 	}
 	dep.value.Exclusions = append([]Coordinate(nil), declaration.value.Exclusions...)
 	for i := range dep.value.Exclusions {
 		for _, value := range []*Field{&dep.value.Exclusions[i].GroupID, &dep.value.Exclusions[i].ArtifactID} {
-			resolved, evidence := m.expandWithEvidence(text(*value))
+			resolved, evidence := m.interpolateValue(text(*value), observe)
 			value.Value = resolved
 			dep = dep.addPropertyEvidence(fieldExclusions, evidence)
 		}

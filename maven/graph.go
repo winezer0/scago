@@ -232,6 +232,13 @@ func (g *dependencyGraph) limited(winners map[string]*graphNode) *dependencyGrap
 }
 
 func prepareDependency(root *moduleContext, owner *graphNode, declaration modelDependency) (modelDependency, string) {
+	if owner.depth > 0 && !owner.model.sessionPrepared {
+		var reason string
+		declaration, reason = owner.model.preparePropagation(declaration)
+		if reason != "" {
+			return declaration, reason
+		}
+	}
 	dep := owner.model.expandDependency(declaration)
 	if !owner.model.sessionPrepared {
 		dep = owner.model.injectManagement(dep)
@@ -242,7 +249,7 @@ func prepareDependency(root *moduleContext, owner *graphNode, declaration modelD
 		}
 		variant, _ := root.artifactDependency(dep.value)
 		root.demandGraphManagement(variant)
-		if management, ok := root.graphManagement[dependencyKey(variant)]; ok {
+		if management, ok := root.lookupGraphManagement(variant); ok {
 			management = management.resolveManagedVersion()
 			if text(management.value.Version) != "" && text(management.value.Version) != text(dep.value.Version) {
 				dep.management = append(dep.management, management.reference)
@@ -265,9 +272,8 @@ func prepareDependency(root *moduleContext, owner *graphNode, declaration modelD
 }
 
 func (m *effectiveModel) injectManagement(dep modelDependency) modelDependency {
-	m.demandManagement(dep.value)
-	if entry, ok := m.management[dependencyKey(dep.value)]; ok {
-		management := entry.dependency()
+	m.demandManagement(dep.value, false)
+	if management, ok := m.lookupManagement(dep.value); ok {
 		hadVersion := text(dep.value.Version) != ""
 		dep = mergeDependency(dep, management, false).resolveManagedVersion()
 		if !hadVersion && text(dep.value.Version) != "" {

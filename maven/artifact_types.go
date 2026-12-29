@@ -68,28 +68,36 @@ func (m *moduleContext) supportedPackaging() bool {
 
 func (m *moduleContext) artifactManagement() map[string]modelDependency {
 	result := map[string]modelDependency{}
+	m.managementOrder = nil
+	m.conditionalManagement = false
 	for _, key := range m.model.managementOrder {
 		dep := m.model.management[key].dependency()
 		dep.value, dep.typeEvidence = m.artifactDependency(dep.value)
-		variant := dependencyKey(dep.value)
+		variant := managementStorageKey(dep.value, dep.managedKey != nil, len(m.managementOrder))
 		if previous, exists := result[variant]; exists {
-			previous = previous.resolveManagedVersion()
-			dep = dep.resolveManagedVersion()
-			merged := mergeDependency(previous, dep, false)
-			additional := dep.reference
-			// Resolver aliases select the first nonempty version/scope and union
-			// exclusions, while model injection still uses the declared type.
-			if text(previous.value.Version) == "" && text(dep.value.Version) != "" {
-				merged.reference = dep.reference
-				additional = previous.reference
-			}
-			merged.management = append(append([]inventory.Reference(nil), previous.management...), additional)
-			result[variant] = merged
+			result[variant] = mergeArtifactManagement(previous, dep)
 			continue
 		}
 		result[variant] = dep
+		m.managementOrder = append(m.managementOrder, variant)
+		m.conditionalManagement = m.conditionalManagement || dep.managedKey != nil
 	}
 	return result
+}
+
+func mergeArtifactManagement(previous, dep modelDependency) modelDependency {
+	previous = previous.resolveManagedVersion()
+	dep = dep.resolveManagedVersion()
+	merged := mergeDependency(previous, dep, false)
+	additional := dep.reference
+	// Resolver aliases select the first nonempty version/scope and union
+	// exclusions, while model injection still uses the declared type.
+	if text(previous.value.Version) == "" && text(dep.value.Version) != "" {
+		merged.reference = dep.reference
+		additional = previous.reference
+	}
+	merged.management = append(append([]inventory.Reference(nil), previous.management...), additional)
+	return merged
 }
 
 func dependencyTypeContext(dep modelDependency) map[string]string {

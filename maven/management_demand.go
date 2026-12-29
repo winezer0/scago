@@ -48,11 +48,19 @@ func (m *effectiveModel) managementProfileReady(profile modelProfile, gate *mave
 	return ready && known
 }
 
-func (m *effectiveModel) demandManagement(dep Dependency) {
+func (m *effectiveModel) demandManagement(dep Dependency, eligibility bool) {
+	if len(m.pendingManagement) == 0 {
+		return
+	}
 	key := dependencyKey(dep)
-	existing := m.management[key].raw()
+	current, _ := m.lookupManagement(dep)
+	existing := current.value
 	for _, pending := range m.pendingManagement {
-		if dependencyKey(pending.dependency) == key && pending.affects(dep, existing, false) {
+		affects := pending.affects(dep, existing, false)
+		if eligibility {
+			affects = !pending.scopeShadowed && text(dep.Scope) == "" && (text(pending.dependency.Scope) != "" || text(existing.Scope) != "")
+		}
+		if dependencyKey(pending.dependency) == key && affects {
 			pending.activation.Read()
 		}
 	}
@@ -61,8 +69,12 @@ func (m *effectiveModel) demandManagement(dep Dependency) {
 // Resolver aliases are module-local. A root's test-jar management must still be
 // observed when a transitive declaration arrives as jar with classifier tests.
 func (m *moduleContext) demandGraphManagement(dep Dependency) {
+	if len(m.model.pendingManagement) == 0 {
+		return
+	}
 	key := dependencyKey(dep)
-	existing := m.graphManagement[key].value
+	current, _ := m.lookupGraphManagement(dep)
+	existing := current.value
 	for _, pending := range m.model.pendingManagement {
 		variant, _ := m.artifactDependency(pending.dependency)
 		if dependencyKey(variant) == key && pending.affects(dep, existing, true) {

@@ -164,7 +164,7 @@ func (s *osSession) transformModel(model *effectiveModel) *effectiveModel {
 	result.managementOrder = nil
 	for _, key := range model.managementOrder {
 		dep := s.transformDependency(model.management[key].dependency())
-		variant := dependencyKey(dep.value)
+		variant := managementStorageKey(dep.value, dep.managedKey != nil, len(result.managementOrder))
 		if _, exists := result.management[variant]; !exists {
 			result.management[variant] = &managementEntry{declaration: &dep}
 			result.managementOrder = append(result.managementOrder, variant)
@@ -174,9 +174,17 @@ func (s *osSession) transformModel(model *effectiveModel) *effectiveModel {
 }
 
 func (s *osSession) transformDependency(dep modelDependency) modelDependency {
+	if dep.managedKey != nil {
+		pending := *dep.managedKey
+		pending.session = s
+		dep.managedKey = &pending
+	}
 	dep.value.Exclusions = append([]Coordinate(nil), dep.value.Exclusions...)
 	dictionary := effectiveModel{properties: s.properties}
 	for _, field := range dependencyOSFields(&dep.value) {
+		if dep.managedKey != nil && identityField(field.key) {
+			continue
+		}
 		if field.key == fieldVersion && dep.managedVersion != nil {
 			pending := *dep.managedVersion
 			pending.session = s

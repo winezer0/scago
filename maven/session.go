@@ -11,11 +11,13 @@ import (
 // built. Effective models remain reusable descriptor facts; mediation only reads
 // these module-local handler and management tables.
 type moduleContext struct {
-	model             *effectiveModel
-	artifactTypes     map[string]artifactType
-	graphManagement   map[string]modelDependency
-	diagnostics       []inventory.Diagnostic
-	selectionComplete bool
+	model                 *effectiveModel
+	artifactTypes         map[string]artifactType
+	graphManagement       map[string]modelDependency
+	managementOrder       []string
+	conditionalManagement bool
+	diagnostics           []inventory.Diagnostic
+	selectionComplete     bool
 }
 
 type resolutionSession struct {

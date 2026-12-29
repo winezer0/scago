@@ -124,7 +124,8 @@ func (r *resolution) canonicalDependency(root *moduleContext, owner *graphNode, 
 		if owner.depth == 0 || artifact.Group == descriptor.artifact.Group && artifact.Name == descriptor.artifact.Name {
 			break
 		}
-		management, ok := root.graphManagement[dependencyKey(dep.value)]
+		root.demandGraphManagement(dep.value)
+		management, ok := root.lookupGraphManagement(dep.value)
 		if !ok {
 			break
 		}

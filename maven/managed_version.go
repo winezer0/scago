@@ -15,10 +15,16 @@ func (entry *managementEntry) raw() Dependency {
 	if entry == nil {
 		return Dependency{}
 	}
+	return entry.declarationView().value
+}
+
+// declarationView borrows immutable semantic fields. Only dependency
+// materializes the consuming import chain's owned provenance.
+func (entry *managementEntry) declarationView() *modelDependency {
 	for entry.imported != nil {
 		entry = entry.imported
 	}
-	return entry.declaration.value
+	return entry.declaration
 }
 
 func (entry *managementEntry) dependency() modelDependency {
@@ -30,10 +36,10 @@ func (entry *managementEntry) dependency() modelDependency {
 	return value
 }
 
-// managedVersion binds interpolation to the defining effective model, not the
+// managedInterpolation binds interpolation to the defining effective model, not the
 // importer. It belongs to one hypothesis and is never cached across resolutions.
 // Session properties run only after model interpolation, as for declarations.
-type managedVersion struct {
+type managedInterpolation struct {
 	model   *effectiveModel
 	session *osSession
 }

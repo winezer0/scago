@@ -15,7 +15,8 @@ import (
 var errModelCycle = errors.New(modelCycleMessage)
 
 type modelDependency struct {
-	managedVersion         *managedVersion
+	managedVersion         *managedInterpolation
+	managedKey             *managedInterpolation
 	propertyEvidence       map[string][]inventory.Reference
 	value                  Dependency
 	rawVersion, rawScope   string
@@ -39,6 +40,7 @@ type effectiveModel struct {
 	dependencies, managed []modelDependency
 	management            map[string]*managementEntry
 	managementOrder       []string
+	conditionalManagement bool
 	pendingManagement     []managementDemand
 	pendingExtensions     []extensionDemand
 	modules               []Field
@@ -335,9 +337,15 @@ func mergeDependency(dominant, fallback modelDependency, override bool) modelDep
 func (m *effectiveModel) inheritDependencies(child, parent []modelDependency) []modelDependency {
 	result := make([]modelDependency, 0, len(child)+len(parent))
 	positions := map[string]int{}
+	var conditional []int
 	for _, value := range append(append([]modelDependency(nil), child...), parent...) {
-		key := m.dependencyKey(value.value)
-		if index, ok := positions[key]; ok {
+		observed := m.interpolateDependency(value, dependencyIdentityFields, true)
+		key := dependencyKey(observed.value)
+		index, ok := positions[key]
+		if !ok {
+			index, ok = m.inheritedIdentityMatch(result, conditional, observed)
+		}
+		if ok {
 			optional := result[index].value.Optional
 			result[index] = mergeDependency(result[index], value, false)
 			if !optional.Present {
@@ -347,6 +355,9 @@ func (m *effectiveModel) inheritDependencies(child, parent []modelDependency) []
 			continue
 		}
 		positions[key] = len(result)
+		if conditionalIdentity(observed.value) {
+			conditional = append(conditional, len(result))
+		}
 		result = append(result, value)
 	}
 	return result
@@ -364,15 +375,21 @@ func (m *effectiveModel) dependencyKey(value Dependency) string {
 
 func (r *resolution) management(m *effectiveModel) {
 	m.management = map[string]*managementEntry{}
+	m.conditionalManagement = false
 	var imports []modelDependency
 	for _, declaration := range m.managed {
 		dep := m.expandDependencyFields(declaration, false)
-		dep.managedVersion = &managedVersion{model: m}
+		dep.managedVersion = &managedInterpolation{model: m}
 		if text(dep.value.Scope) == scopeImport {
+			dep = m.interpolateDependency(dep, dependencyIdentityFields, false)
 			imports = append(imports, dep.resolveManagedVersion())
 			continue
 		}
-		key := dependencyKey(dep.value)
+		if conditionalIdentity(dep.value) {
+			dep.managedKey = dep.managedVersion
+			m.conditionalManagement = true
+		}
+		key := managementStorageKey(dep.value, dep.managedKey != nil, len(m.managementOrder))
 		if _, exists := m.management[key]; !exists {
 			m.management[key] = &managementEntry{declaration: &dep}
 			m.managementOrder = append(m.managementOrder, key)
@@ -388,11 +405,14 @@ func (r *resolution) management(m *effectiveModel) {
 		m.importManagementDemands(bom)
 		importEvidence := dep.dependencyEvidence()
 		for _, key := range bom.managementOrder {
-			if _, exists := m.management[key]; exists {
+			entry := bom.management[key]
+			storageKey := managementStorageKey(entry.raw(), conditionalIdentity(entry.raw()), len(m.managementOrder))
+			if _, exists := m.management[storageKey]; exists {
 				continue
 			}
-			m.management[key] = &managementEntry{imported: bom.management[key], evidence: importEvidence}
-			m.managementOrder = append(m.managementOrder, key)
+			m.management[storageKey] = &managementEntry{imported: entry, evidence: importEvidence}
+			m.conditionalManagement = m.conditionalManagement || conditionalIdentity(entry.raw())
+			m.managementOrder = append(m.managementOrder, storageKey)
 		}
 	}
 }
