@@ -60,6 +60,9 @@ type VersionCatalog func(ctx context.Context, group, name string) ([]string, err
 // MaxModelDepth bounds active parent/BOM construction and nested module levels
 // including the root (default 128). MaxGraphDepth bounds dependency edges from
 // each project root (default 256); a terminal node at the bound is complete.
+// Exploration applies independently to each entry's dependency exploration and
+// each structural ownership probe. It is not a task-wide graph count. Effective
+// values are recorded in the resolution context and configuration fingerprint.
 type ResolveOptions struct {
 	Options
 	Repository               Repository
@@ -67,6 +70,8 @@ type ResolveOptions struct {
 	Environment              inventory.MavenEnvironment
 	AllowProjectRepositories bool
 	Limits                   inventory.Limits
+	Exploration              inventory.MavenExplorationLimits
+	MetadataLimits           inventory.MavenMetadataLimits
 	MaxModels                int
 	MaxModelDepth            int
 	MaxGraphDepth            int
@@ -103,8 +108,13 @@ func Resolve(ctx context.Context, sources fs.FS, options ResolveOptions) (invent
 	if options.Path == "" {
 		options.Path = DefaultPath
 	}
-	data, err := readSnapshot(ctx, sources, options.Path, options.MaxBytes)
+	shared := newProjectSources(sources, options)
+	defer shared.release()
+	data, err := readSnapshot(ctx, sources, options.Path, options.MaxBytes, shared.budget.metadata)
 	if err != nil {
+		if metadataFailure(err) {
+			return shared.limitedResult(ctx, options)
+		}
 		return inventory.Result{}, err
 	}
 	options.Options, err = sourceOptions(data, options.Options)
@@ -122,7 +132,10 @@ func Resolve(ctx context.Context, sources fs.FS, options ResolveOptions) (invent
 	if err != nil {
 		return inventory.Result{}, err
 	}
-	shared := newProjectSources(sources, options)
+	shared.options = options
+	if _, err := shared.accept(options.Path, pom, data); err != nil {
+		return shared.limitedResult(ctx, options)
+	}
 	shared.readCoreExtensions(ctx)
 	if err := ctx.Err(); err != nil {
 		return inventory.Result{}, err
@@ -130,12 +143,22 @@ func Resolve(ctx context.Context, sources fs.FS, options ResolveOptions) (invent
 	if !shared.budget.admitModel(fileModelPrefix + options.Path) {
 		return inventory.Result{}, errResolutionBudget
 	}
-	shared.accept(options.Path, pom, data)
 	result, _, err := resolveGraphs(ctx, shared, options, targets)
-	return result, err
+	if err != nil {
+		return inventory.Result{}, err
+	}
+	return shared.publishResources(result)
 }
 
 func prepareResolution(options ResolveOptions) (ResolveOptions, error) {
+	options.MetadataLimits = options.MetadataLimits.Defaults()
+	if err := options.MetadataLimits.Validate(); err != nil {
+		return options, err
+	}
+	options.Exploration = options.Exploration.Defaults()
+	if err := options.Exploration.Validate(); err != nil {
+		return options, err
+	}
 	if err := options.Environment.Validate(); err != nil {
 		return options, err
 	}
@@ -165,7 +188,7 @@ func resolveGraphs(ctx context.Context, shared *projectSources, options ResolveO
 	if err := ctx.Err(); err != nil {
 		return inventory.Result{}, trace, err
 	}
-	graphs, conditions, err := mavenversion.Explore(mavenversion.WithTargetOS(ctx, options.Environment.OS), targets, func(branch context.Context) (inventory.Document, error) {
+	graphs, conditions, err := mavenversion.Explore(mavenversion.WithTargetOS(ctx, options.Environment.OS), targets, options.Exploration, func(branch context.Context) (inventory.Document, error) {
 		r := newResolution(branch, shared, options)
 		roots, err := r.discover(options.Path)
 		if err != nil {
@@ -220,7 +243,7 @@ func resolveGraphs(ctx context.Context, shared *projectSources, options ResolveO
 	if limit != nil {
 		document.Diagnostics = append(document.Diagnostics, limit.Diagnostic())
 	}
-	result, normalizeErr := (inventory.Result{Origin: options.Origin, Document: document}).Normalize()
+	result, normalizeErr := inventory.NewResult(document, inventory.Execution{Status: inventory.StatusComplete})
 	trace.exhaustive = limit == nil && len(graphs) > 0
 	slices.Sort(trace.modules)
 	return result, trace, normalizeErr

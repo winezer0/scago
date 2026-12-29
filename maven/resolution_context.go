@@ -11,7 +11,7 @@ import (
 	"github.com/winezer0/scago/inventory"
 )
 
-const resolutionPolicy = "scago-maven/v7"
+const resolutionPolicy = "scago-maven/v9"
 
 // prepareContext freezes caller collections before any discovery or branching.
 // Runtime callbacks have no portable identity; their presence is recorded. Hosts
@@ -57,22 +57,23 @@ func prepareContext(options ResolveOptions) (ResolveOptions, error) {
 	if options.Workspace {
 		path = workspaceRoot
 	}
-	context := &inventory.ResolutionContext{Policy: resolutionPolicy, Environment: inventory.Environment{Maven: options.Environment.Clone()}, SourcePath: path,
-		Workspace: options.Workspace, AllowProjectRepositories: options.AllowProjectRepositories, Offline: options.Repository.Offline,
-		HasLocalSource: options.Repository.Local != nil, HasRemoteSource: options.Repository.Fetch != nil, HasVersionCatalog: options.Versions != nil,
-		Limits: options.Limits, MaxModels: options.MaxModels, MaxModelDepth: options.MaxModelDepth, MaxGraphDepth: options.MaxGraphDepth,
-		MaxSourceBytes: options.MaxBytes, MaxSourceDepth: options.MaxDepth, MaxMetadataBytes: options.Repository.MaxBytes,
-		MaxMetadataDepth: options.Repository.MaxDepth, AttemptTimeoutNanos: int64(options.Repository.AttemptTimeout)}
-	context.Environment.Maven.Properties = nil
+	context := &inventory.ResolutionContext{Policy: resolutionPolicy, SourcePath: path, Limits: options.Limits,
+		Maven: &inventory.MavenResolutionContext{Environment: options.Environment.Clone(), Exploration: options.Exploration, MetadataLimits: options.MetadataLimits,
+			Workspace: options.Workspace, AllowProjectRepositories: options.AllowProjectRepositories, Offline: options.Repository.Offline,
+			HasLocalSource: options.Repository.Local != nil, HasRemoteSource: options.Repository.Fetch != nil, HasVersionCatalog: options.Versions != nil,
+			MaxModels: options.MaxModels, MaxModelDepth: options.MaxModelDepth, MaxGraphDepth: options.MaxGraphDepth,
+			MaxSourceBytes: options.MaxBytes, MaxSourceDepth: options.MaxDepth, MaxMetadataBytes: options.Repository.MaxBytes,
+			MaxMetadataDepth: options.Repository.MaxDepth, AttemptTimeoutNanos: int64(options.Repository.AttemptTimeout)}}
+	context.Maven.Environment.Properties = nil
 	for key := range options.Environment.Properties {
-		context.PropertyNames = append(context.PropertyNames, key)
+		context.Maven.PropertyNames = append(context.Maven.PropertyNames, key)
 	}
-	sort.Strings(context.PropertyNames)
+	sort.Strings(context.Maven.PropertyNames)
 	for _, repository := range settings.Repositories {
-		context.Repositories = append(context.Repositories, inventory.ResolutionRepository{ID: repository.ID, URL: repository.URL, Releases: repository.Releases, Snapshots: repository.Snapshots})
+		context.Maven.Repositories = append(context.Maven.Repositories, inventory.ResolutionRepository{ID: repository.ID, URL: repository.URL, Releases: repository.Releases, Snapshots: repository.Snapshots})
 	}
 	for _, mirror := range settings.Mirrors {
-		context.Repositories = append(context.Repositories, inventory.ResolutionRepository{ID: mirror.ID, URL: mirror.URL, MirrorOf: mirror.MirrorOf, Blocked: mirror.Blocked})
+		context.Maven.Repositories = append(context.Maven.Repositories, inventory.ResolutionRepository{ID: mirror.ID, URL: mirror.URL, MirrorOf: mirror.MirrorOf, Blocked: mirror.Blocked})
 	}
 	// All members are JSON-safe concrete DTOs; credentials are hashed, never
 	// attached to the published context or included in error messages.

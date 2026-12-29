@@ -128,6 +128,7 @@ func (r *resolution) canonicalDependency(root *moduleContext, owner *graphNode, 
 		if !ok {
 			break
 		}
+		management = management.resolveManagedVersion()
 		dep.management = append(dep.management, management.reference)
 		dep.management = append(dep.management, management.management...)
 		dep = mergeDependency(dep, management, true)

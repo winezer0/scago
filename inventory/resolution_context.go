@@ -1,8 +1,10 @@
 package inventory
 
 import (
+	"bytes"
 	"crypto/sha256"
 	"encoding/hex"
+	"encoding/json"
 	"fmt"
 	"slices"
 	"strings"
@@ -17,19 +19,28 @@ const (
 // values and repository credentials are represented only by Fingerprint.
 // Independently merged results retain their contexts in Results, not here.
 type ResolutionContext struct {
-	Policy                   string                 `json:"policy"`
-	Fingerprint              string                 `json:"fingerprint"`
-	Environment              Environment            `json:"environment"`
+	Policy      string `json:"policy"`
+	Fingerprint string `json:"fingerprint"`
+	SourcePath  string `json:"source_path"`
+	Limits      Limits `json:"limits"`
+	// Maven is absent when the producer did not report Maven resolver inputs.
+	Maven *MavenResolutionContext `json:"maven,omitempty"`
+}
+
+// MavenResolutionContext records Maven-specific inputs without imposing them
+// on other ecosystems or native-engine adapters. Unknown inputs remain absent.
+type MavenResolutionContext struct {
+	Exploration              MavenExplorationLimits `json:"exploration"`
+	MetadataLimits           MavenMetadataLimits    `json:"metadata_limits"`
+	Environment              MavenEnvironment       `json:"environment"`
 	PropertyNames            []string               `json:"property_names,omitempty"`
 	Repositories             []ResolutionRepository `json:"repositories,omitempty"`
-	SourcePath               string                 `json:"source_path"`
 	Workspace                bool                   `json:"workspace"`
 	AllowProjectRepositories bool                   `json:"allow_project_repositories"`
 	Offline                  bool                   `json:"offline"`
 	HasLocalSource           bool                   `json:"has_local_source"`
 	HasRemoteSource          bool                   `json:"has_remote_source"`
 	HasVersionCatalog        bool                   `json:"has_version_catalog"`
-	Limits                   Limits                 `json:"limits"`
 	MaxModels                int                    `json:"max_models"`
 	MaxModelDepth            int                    `json:"max_model_depth"`
 	MaxGraphDepth            int                    `json:"max_graph_depth"`
@@ -50,6 +61,25 @@ type ResolutionRepository struct {
 	Snapshots *bool  `json:"snapshots,omitempty"`
 }
 
+// UnmarshalJSON rejects unsupported context layouts instead of silently losing
+// resolver inputs. This includes the earlier unpublished flat 1.3 draft.
+// The receiver is assigned only after the complete context has been validated.
+func (context *ResolutionContext) UnmarshalJSON(data []byte) error {
+	type wire ResolutionContext
+	var decoded wire
+	decoder := json.NewDecoder(bytes.NewReader(data))
+	decoder.DisallowUnknownFields()
+	if err := decoder.Decode(&decoded); err != nil {
+		return fmt.Errorf("%w: %v", ErrInvalidResult, err)
+	}
+	value := ResolutionContext(decoded)
+	if err := value.validate(); err != nil {
+		return err
+	}
+	*context = value
+	return nil
+}
+
 func (context *ResolutionContext) validate() error {
 	if context == nil {
 		return nil
@@ -58,10 +88,19 @@ func (context *ResolutionContext) validate() error {
 	if err != nil || len(fingerprint) != sha256.Size || strings.TrimSpace(context.Policy) == "" {
 		return fmt.Errorf(invalidResolutionContextIdentity)
 	}
-	if err := context.Environment.Maven.Validate(); err != nil {
+	if context.Maven == nil {
+		return nil
+	}
+	if err := context.Maven.Exploration.Validate(); err != nil {
 		return err
 	}
-	if len(context.Environment.Maven.Properties) != 0 {
+	if err := context.Maven.MetadataLimits.Validate(); err != nil {
+		return err
+	}
+	if err := context.Maven.Environment.Validate(); err != nil {
+		return err
+	}
+	if len(context.Maven.Environment.Properties) != 0 {
 		return fmt.Errorf(resolutionContextPropertyValues)
 	}
 	return nil
@@ -72,11 +111,16 @@ func ownResolutionContext(context *ResolutionContext) *ResolutionContext {
 		return nil
 	}
 	owned := *context
-	owned.Environment = context.Environment.Clone()
-	owned.PropertyNames = slices.Clone(context.PropertyNames)
-	owned.Repositories = slices.Clone(context.Repositories)
-	for i := range owned.Repositories {
-		repository := &owned.Repositories[i]
+	if context.Maven == nil {
+		return &owned
+	}
+	maven := *context.Maven
+	owned.Maven = &maven
+	owned.Maven.Environment = context.Maven.Environment.Clone()
+	owned.Maven.PropertyNames = slices.Clone(context.Maven.PropertyNames)
+	owned.Maven.Repositories = slices.Clone(context.Maven.Repositories)
+	for i := range owned.Maven.Repositories {
+		repository := &owned.Maven.Repositories[i]
 		if repository.Releases != nil {
 			value := *repository.Releases
 			repository.Releases = &value

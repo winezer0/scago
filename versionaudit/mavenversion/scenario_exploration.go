@@ -12,12 +12,8 @@ import (
 )
 
 const (
-	maximumScenarios = 128
-	// Full graphs dominate memory and export cost. Bound retained graphs as well
-	// as native attempts; unfinished hypotheses remain explicit coverage gaps.
-	maximumCompletedScenarios = 16
-	scenarioLimitMessage      = "Maven target exploration budget exhausted"
-	scenarioLimitDetails      = "%s: %d resolutions, %d completed scenarios, %d pending hypotheses; coverage is incomplete"
+	scenarioLimitMessage = "Maven target exploration budget exhausted"
+	scenarioLimitDetails = "%s: %d resolutions, %d completed scenarios, %d pending hypotheses; coverage is incomplete"
 )
 
 // ErrScenarioLimit identifies budget exhaustion. Only this error may accompany
@@ -124,7 +120,13 @@ func (q *scenarioFrontier) expand(group int, s *Scenario) {
 // Every returned path remains conditional when exploration is incomplete.
 // Errors from run, cancellation and deadlines return no graphs. Native state
 // retained by a completed result must not be mutated by subsequent runs.
-func Explore[T any](ctx context.Context, targets []JDKTarget, run func(context.Context) (T, error)) ([]T, [][]string, error) {
+// limits applies to this invocation only; zero fields select SDK defaults.
+// Invalid limits return before run is called.
+func Explore[T any](ctx context.Context, targets []JDKTarget, limits inventory.MavenExplorationLimits, run func(context.Context) (T, error)) ([]T, [][]string, error) {
+	limits = limits.Defaults()
+	if err := limits.Validate(); err != nil {
+		return nil, nil, err
+	}
 	var values []T
 	var conditions [][]string
 	queue := scenarioFrontier{}
@@ -140,7 +142,7 @@ func Explore[T any](ctx context.Context, targets []JDKTarget, run func(context.C
 		if err := ctx.Err(); err != nil {
 			return nil, nil, err
 		}
-		if attempts >= maximumScenarios || len(values) >= maximumCompletedScenarios {
+		if attempts >= limits.MaxAttempts || len(values) >= limits.MaxCompleted {
 			limit := queue.limit(attempts, len(values))
 			if limit.Pending > 0 {
 				return values, conditions, limit

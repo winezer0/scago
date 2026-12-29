@@ -41,7 +41,7 @@ python -B scripts/run_scans.py --baseline-bundle C:/ISEC/Deving/worktrees/scago-
 
 回放不修改原始字段、路径、ID、诊断或来源证据，不生成自动差异结论。验收时结合原始产物、源码调用链和人工确定的预期，分析版本、实例、声明、决策及诊断。组件数量或退出状态一致不能代替正确性验证。
 
-每个引擎按自身固定契约校验：冻结 OpenSCA/MurphySec 输出 schema 1.0，当前 scago 候选输出 schema 1.3。记录 `inventory_schema_version`，不改写旧产物版本，不用新读取器猜测旧结果；错误或不匹配版本判为无效采集。脚本回归覆盖三引擎与 1.0/1.1/1.2/1.3/未知版本的组合，继续保留新采集的原始产物。升级 1.3 本轮按明确选择保留历史原始产物；历史清理只发生在此前 1.2 阶段，见实施记录。本轮不改写或删除旧二进制、结果、源码和仓库响应。
+每个引擎按自身固定契约校验：冻结 OpenSCA/MurphySec 输出 schema 1.0，当前 scago 候选输出 schema 1.4。记录 `inventory_schema_version`，不改写旧产物版本，不用新读取器猜测旧结果；错误或不匹配版本判为无效采集。脚本回归覆盖三引擎与 1.0/1.1/1.2/1.3/1.4/未知版本的组合，继续保留新采集的原始产物。升级 1.3 本轮按明确选择保留历史原始产物；历史清理只发生在此前 1.2 阶段，见实施记录。本轮不改写或删除旧二进制、结果、源码和仓库响应。
 
 首批 Maven 直接声明及空项目回放保留了原始证据。后续四个固定公共完整源码项目已完成三引擎在线采集，保留目录为 `C:/ISEC/Deving/scago-acceptance-20261228/engines-<项目>-maven-verified`。实际身份核对、构建专用 profile、辅助项目根边界及共享后代关系差异见 `implementation-notes.md`。这不代表整个 Maven 生态、所有声明证据或平台接入已经验收完成。
 
@@ -53,3 +53,26 @@ OS 会话转换阶段的历史采集为 `engines-<项目>-os-session-final`，�
 
 
 schema 1.3/v7 最新采集使用 scago-maven-schema13-v7.exe，目录 engines-{netty-tcnative,spring-cloud-openfeign}-schema13-v7-{known,os-unknown}。known 为三方共有的 JDK17/Linux/amd64；os-unknown 只提供 JDK17。采集契约要求显式 JDK，且只允许冻结引擎已支持的共有字段，不能把新增 JVM/Linux 字段传给旧读取器冒充对齐。全未知 {} 被采集前校验拒绝，未生成有效三方产物；九项目全未知及新增类型事实另由候选 CLI 验收，不放宽既有采集合同。四次采集共十二个独立执行均有效，原始结果与身份/诊断差异见 implementation-notes。
+
+## 未发布 SDK 契约联验
+
+`test_sdk_consumers.py` 使用临时 Go workspace 组合三个显式检出的源码模块，校验 module 身份并选择最高 Go 指令。仅运行共享契约及两个 SDK/输出调用链的相关包测试与 vet，使用 readonly 模块模式；不写入仓库 go.work、不改 go.mod/go.sum、不发布版本、不计算引擎等价性。源分支需要包含本轮 InventoryResult 及图适配，不能传入冻结旧 CLI 的源码冒充新契约。此联验与历史冻结基线采集分开。
+
+```powershell
+python -B scripts/test_sdk_consumers.py --opensca-root C:/ISEC/Deving/worktrees/opensca-sdk-contract --murphysec-root C:/ISEC/Deving/worktrees/murphysec-sdk-contract
+python -B -m unittest discover -s scripts -p test_sdk_consumers_test.py -v
+```
+
+新接口尚未发布，仓库外的临时 workspace 用于联验；正式合并/发布 scago 后才更新两个引擎的正式版本依赖，不能把本地 replace 或不存在的版本提交到模块文件。TanSpec 平台持久化、漏洞查询和并列引擎接入仍属后续任务。
+
+## 公共项目的可保留验收证据
+
+九项目目标矩阵仍由 cmd/scago/TestPublicTargetEnvironmentProjects 执行，源码目录使用 SCAGO_PUBLIC_MAVEN_SOURCES，公共镜像使用 SCAGO_PUBLIC_MAVEN_REPO。新增可选 SCAGO_PUBLIC_MAVEN_EVIDENCE 指定证据根目录；必须位于各项目源码之外。每个项目/目标创建独立且尚不存在的目录，保存 environment.json、execution.json（命令、退出码、日志、提交）、result.json 和 cyclonedx.json。没有该变量时沿用测试临时目录，不增加产品 CLI 配置或默认额外输出。不覆盖旧目录；复跑使用新的证据根目录。
+
+本轮证据位于 C:/ISEC/Deving/scago-acceptance-20261228/status-contract-20261229；public/ 保留九项目两目标的完整 JSON/标准投影，engines-{gson,spring-cloud-openfeign,netty-tcnative}-{explicit,os-unknown} 保留冻结旧 CLI 与新候选的六次独立采集。共有目标只使用冻结引擎支持的 JDK17 和 OS 字段，全未知 {} 与新类型事实仍仅在候选矩阵中验证。实际差异和验收边界见 implementation-notes。
+
+## Maven v9 探索与资源验收
+
+当前最终候选为外部 maven-resources-20261229/reuse-validation-v9/scago-maven-v9.exe（schema 1.4）。reuse-validation-v9 保存两项目六种配置、优化前后各两轮共 24 次独立 CLI 结果、源码/二进制摘要和 390 份冻结响应；只剔除生成时间核查本引擎结果稳定性，没有新增跨引擎比较器。metadata-control-v9 与 evidence-reuse-profile-v9 分别保存四组采样，alloc_space 是累计分配，不能当作峰值内存。
+
+public-final-v9 保存九项目 18 组、既有公共单入口/目录/扩展项目和 Ant 的最终日志及 Result/标准导出。frozen-engines-final-v9 保存 Gson、Netty、OpenFeign ×明确 JDK17/Linux/amd64或仅 JDK17六次独立采集、共18次有效执行；旧引擎仍使用 initial-20261228 的不可变二进制和 schema 1.0，候选为1.4。未知 OS 不等于完全未知环境，未给冻结引擎传入它们不支持的新目标字段。每份 report、metadata manifest 和原始结果保留，人工差异及接受边界见 implementation-notes。本轮没有覆盖或删除任何历史产物。

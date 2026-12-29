@@ -15,6 +15,7 @@ import (
 var errModelCycle = errors.New(modelCycleMessage)
 
 type modelDependency struct {
+	managedVersion         *managedVersion
 	propertyEvidence       map[string][]inventory.Reference
 	value                  Dependency
 	rawVersion, rawScope   string
@@ -284,7 +285,10 @@ func (r *resolution) loadModel(requested Artifact, repositories []mavenrepo.Repo
 		}
 		return nil, []inventory.Diagnostic{diagnostic(inventory.MetadataUnavailable, metadataUnavailableMessage, requested.gav())}
 	}
-	if accepted == nil {
+	// Validation can build a provisional effective model before the repository
+	// admits the descriptor. A failed admission/fallback must never commit that
+	// callback side effect or replace accepted snapshot evidence with empty data.
+	if result.POM == nil || accepted == nil {
 		return nil, result.Diagnostics
 	}
 	accepted.reference.InputSnapshot = result.SHA256
@@ -303,6 +307,7 @@ func mergeDependency(dominant, fallback modelDependency, override bool) modelDep
 	value := dominant
 	if !value.value.Version.Present || text(value.value.Version) == "" || override && text(fallback.value.Version) != "" {
 		value.value.Version = fallback.value.Version
+		value.managedVersion = fallback.managedVersion
 		value = value.replacePropertyEvidence(fieldVersion, fallback.propertyEvidence[fieldVersion])
 	}
 	if !value.value.Scope.Present || text(value.value.Scope) == "" || override && text(fallback.value.Scope) != "" {
@@ -357,9 +362,10 @@ func (r *resolution) management(m *effectiveModel) {
 	m.management = map[string]modelDependency{}
 	var imports []modelDependency
 	for _, declaration := range m.managed {
-		dep := m.expandDependency(declaration)
+		dep := m.expandDependencyFields(declaration, false)
+		dep.managedVersion = &managedVersion{model: m}
 		if text(dep.value.Scope) == scopeImport {
-			imports = append(imports, dep)
+			imports = append(imports, dep.resolveManagedVersion())
 			continue
 		}
 		key := dependencyKey(dep.value)

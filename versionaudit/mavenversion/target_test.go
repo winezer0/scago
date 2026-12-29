@@ -2,6 +2,7 @@ package mavenversion
 
 import (
 	"context"
+	"github.com/winezer0/scago/inventory"
 	"strings"
 	"testing"
 )
@@ -53,7 +54,7 @@ func TestNormalizeTargetJDKs(t *testing.T) {
 
 func TestScenariosPreserveExclusiveVersions(t *testing.T) {
 	targets, _ := Targets("", "")
-	values, conditions, err := Explore(context.Background(), targets, func(ctx context.Context) (string, error) {
+	values, conditions, err := Explore(context.Background(), targets, inventory.MavenExplorationLimits{}, func(ctx context.Context) (string, error) {
 		s := ScenarioFrom(ctx)
 		version := "base"
 		if s.JDK("1.8") {

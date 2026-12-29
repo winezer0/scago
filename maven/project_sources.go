@@ -41,7 +41,7 @@ func newProjectSources(files fs.FS, options ResolveOptions) *projectSources {
 	return &projectSources{fs: files, options: options, accepted: map[string]*sourceModel{}, descriptors: map[string]ModelResult{}, published: map[string][]string{}, snapshots: map[string]snapshotSelection{}, budget: newScanBudget(options)}
 }
 
-func readSnapshot(ctx context.Context, files fs.FS, filename string, limit int) ([]byte, error) {
+func readSnapshot(ctx context.Context, files fs.FS, filename string, limit int, budget *metadataBudget) ([]byte, error) {
 	if err := ctx.Err(); err != nil {
 		return nil, err
 	}
@@ -59,7 +59,7 @@ func readSnapshot(ctx context.Context, files fs.FS, filename string, limit int) 
 	if statErr != nil || !info.Mode().IsRegular() {
 		return nil, errors.Join(fs.ErrInvalid, statErr, file.Close())
 	}
-	data, readErr := io.ReadAll(io.LimitReader(file, int64(limit)+1))
+	data, readErr := io.ReadAll(io.LimitReader(budget.reader(file, filename), int64(limit)+1))
 	closeErr := file.Close()
 	if err := ctx.Err(); err != nil {
 		return nil, err
@@ -90,7 +90,7 @@ func (sources *projectSources) readWithSnapshot(ctx context.Context, filename st
 	if !sources.budget.admitModel(fileModelPrefix + filename) {
 		return nil, "", errResolutionBudget
 	}
-	data, err := readSnapshot(ctx, sources.fs, filename, sources.options.MaxBytes)
+	data, err := readSnapshot(ctx, sources.fs, filename, sources.options.MaxBytes, sources.budget.metadata)
 	if err != nil {
 		return nil, "", err
 	}
@@ -100,14 +100,18 @@ func (sources *projectSources) readWithSnapshot(ctx context.Context, filename st
 	if err != nil {
 		return nil, snapshot, err
 	}
-	return sources.accept(filename, pom, data), snapshot, nil
+	accepted, err := sources.accept(filename, pom, data)
+	return accepted, snapshot, err
 }
 
-func (sources *projectSources) accept(filename string, pom POM, data []byte) *sourceModel {
+func (sources *projectSources) accept(filename string, pom POM, data []byte) (*sourceModel, error) {
+	if err := sources.budget.metadata.retain(fileModelPrefix+filename, filename, int64(len(data))); err != nil {
+		return nil, err
+	}
 	digest := sha256.Sum256(data)
 	model := &sourceModel{pom: pom, filename: filename, reference: sourceReference(filename, hex.EncodeToString(digest[:]), sources.options.Origin)}
 	sources.accepted[filename] = model
-	return model
+	return model, nil
 }
 
 func relativePOM(owner, relative string) (string, bool) {
@@ -217,10 +221,22 @@ func mergeRepositories(dominant, fallback []mavenrepo.Repository) []mavenrepo.Re
 
 func (r *resolution) repository(repositories []mavenrepo.Repository) Repository {
 	repository := r.options.Repository
+	repository.session = r.sources
+	repository.Fetch = r.sources.budget.metadata.fetch(repository.Fetch)
 	if r.options.AllowProjectRepositories {
 		repository.Settings.Repositories = mergeRepositories(repository.Settings.Repositories, repositories)
 	}
 	return repository
+}
+
+// release drops task-owned metadata only after the normalized result has taken
+// ownership of its evidence. Transport readers are closed at each read site.
+func (sources *projectSources) release() {
+	sources.accepted, sources.descriptors, sources.published, sources.snapshots = nil, nil, nil, nil
+	sources.extensionArtifacts, sources.coreExtensions = nil, nil
+	sources.budget.metadata.inputs = nil
+	sources.budget.metadata.retained = 0
+	sources.budget.metadata.issues, sources.budget.metadata.reported = nil, nil
 }
 
 func (r *resolution) fileModel(filename string) (*effectiveModel, error) {

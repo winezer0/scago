@@ -23,7 +23,7 @@ func TestResolutionContextSurvivesPersistenceWithoutSecrets(t *testing.T) {
 				t.Fatal(err)
 			}
 			configuration := result.Document.Resolution
-			if configuration == nil || configuration.Fingerprint == "" || result.Origin.ConfigFingerprint != configuration.Fingerprint || configuration.Environment.Maven.OS.Name != "Linux" || !reflect.DeepEqual(configuration.PropertyNames, []string{"token"}) {
+			if configuration == nil || configuration.Maven == nil || configuration.Fingerprint == "" || result.Origin.ConfigFingerprint != configuration.Fingerprint || configuration.Maven.Environment.OS.Name != "Linux" || !reflect.DeepEqual(configuration.Maven.PropertyNames, []string{"token"}) {
 				t.Fatal("effective configuration was not published")
 			}
 			data, err := json.Marshal(result)
@@ -46,10 +46,10 @@ func TestResolutionContextSurvivesPersistenceWithoutSecrets(t *testing.T) {
 			if err != nil {
 				t.Fatal(err)
 			}
-			view.Document.Resolution.Environment.Maven.Profiles[0] = "changed"
-			view.Document.Resolution.PropertyNames[0] = "changed"
-			view.Document.Resolution.Repositories[0].ID = "changed"
-			if result.Document.Resolution.Environment.Maven.Profiles[0] != "chosen" || result.Document.Resolution.PropertyNames[0] != "token" || result.Document.Resolution.Repositories[0].ID != "explicit" {
+			view.Document.Resolution.Maven.Environment.Profiles[0] = "changed"
+			view.Document.Resolution.Maven.PropertyNames[0] = "changed"
+			view.Document.Resolution.Maven.Repositories[0].ID = "changed"
+			if result.Document.Resolution.Maven.Environment.Profiles[0] != "chosen" || result.Document.Resolution.Maven.PropertyNames[0] != "token" || result.Document.Resolution.Maven.Repositories[0].ID != "explicit" {
 				t.Fatal("projection shared mutable configuration")
 			}
 		})
@@ -78,6 +78,10 @@ func TestConfigurationFingerprintTracksEffectiveInputs(t *testing.T) {
 		}},
 		{"offline", func(o *ResolveOptions) { o.Repository.Offline = true }},
 		{"limit", func(o *ResolveOptions) { o.MaxGraphDepth = 7 }},
+		{"attempt limit", func(o *ResolveOptions) { o.Exploration.MaxAttempts = 512 }},
+		{"completed limit", func(o *ResolveOptions) { o.Exploration.MaxCompleted = 64 }},
+		{"read byte limit", func(o *ResolveOptions) { o.MetadataLimits.MaxReadBytes = 4096 }},
+		{"retained byte limit", func(o *ResolveOptions) { o.MetadataLimits.MaxRetainedBytes = 2048 }},
 		{"workspace", func(o *ResolveOptions) { o.Workspace = true }},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
@@ -106,7 +110,7 @@ func TestTargetContextDistinguishesIdenticalDependencyResults(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		if result.Document.Resolution.Environment.Maven.OS.Name != target {
+		if result.Document.Resolution.Maven.Environment.OS.Name != target {
 			t.Fatal("target context missing")
 		}
 		fingerprints = append(fingerprints, result.Origin.ConfigFingerprint)

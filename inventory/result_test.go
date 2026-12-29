@@ -38,7 +38,7 @@ func moduleContract(t *testing.T) Result {
 		relation.DeclarationIDs = []string{endpoints[2]}
 		document.Relations = append(document.Relations, relation)
 	}
-	result, err := (Result{Origin: Origin{Kind: OriginAnalyzer, AnalyzerID: "fixture", RunID: "run"}, Document: document}).Normalize()
+	result, err := (Result{Status: StatusComplete, Origin: Origin{Kind: OriginAnalyzer, AnalyzerID: "fixture", RunID: "run"}, Document: document}).Normalize()
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -51,7 +51,7 @@ func TestResultStatusAndConsistency(t *testing.T) {
 		status, impact string
 		want           string
 	}{
-		{"complete", "", CoverageNone, StatusComplete}, {"coverage gap", StatusComplete, CoverageIncomplete, StatusPartial}, {"conservative partial", StatusPartial, CoverageNone, StatusPartial}, {"failed", StatusFailed, CoverageIncomplete, StatusFailed},
+		{"complete", StatusComplete, CoverageNone, StatusComplete}, {"unknown coverage", "", CoverageNone, StatusPartial}, {"coverage gap", StatusComplete, CoverageIncomplete, StatusPartial}, {"conservative partial", StatusPartial, CoverageNone, StatusPartial}, {"failed", StatusFailed, CoverageIncomplete, StatusFailed},
 	} {
 		t.Run(test.name, func(t *testing.T) {
 			input := Result{Status: test.status, Diagnostics: []Diagnostic{{Code: "test", CoverageImpact: test.impact}}}

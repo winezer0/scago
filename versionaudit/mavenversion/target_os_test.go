@@ -28,7 +28,7 @@ func TestExplicitTargetOS(t *testing.T) {
 		t.Fatal("unknown host inferred")
 	}
 	targets, _ := Targets("21", "")
-	values, _, err := Explore(WithTargetOS(context.Background(), windows), targets, func(ctx context.Context) (bool, error) {
+	values, _, err := Explore(WithTargetOS(context.Background(), windows), targets, inventory.MavenExplorationLimits{}, func(ctx context.Context) (bool, error) {
 		return ScenarioFrom(ctx).Activate(OSActivation(OSFamily, "windows"), OSActivation(OSArch, "amd64")), nil
 	})
 	if err != nil || len(values) != 1 || !values[0] {
@@ -62,7 +62,7 @@ func TestUnknownWindowsFamiliesRemainMutuallyExclusive(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	values, _, err := Explore(context.Background(), targets, func(ctx context.Context) ([2]bool, error) {
+	values, _, err := Explore(context.Background(), targets, inventory.MavenExplorationLimits{}, func(ctx context.Context) ([2]bool, error) {
 		scenario := ScenarioFrom(ctx)
 		nt := scenario.Activate(OSActivation(OSFamily, "winnt"))
 		legacy := scenario.Activate(OSActivation(OSFamily, "win9x"))

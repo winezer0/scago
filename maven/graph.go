@@ -242,6 +242,7 @@ func prepareDependency(root *moduleContext, owner *graphNode, declaration modelD
 		}
 		variant, _ := root.artifactDependency(dep.value)
 		if management, ok := root.graphManagement[dependencyKey(variant)]; ok {
+			management = management.resolveManagedVersion()
 			if text(management.value.Version) != "" && text(management.value.Version) != text(dep.value.Version) {
 				dep.management = append(dep.management, management.reference)
 				dep.management = append(dep.management, management.management...)
@@ -264,10 +265,11 @@ func prepareDependency(root *moduleContext, owner *graphNode, declaration modelD
 
 func (m *effectiveModel) injectManagement(dep modelDependency) modelDependency {
 	if management, ok := m.management[dependencyKey(dep.value)]; ok {
-		if text(dep.value.Version) == "" && text(management.value.Version) != "" {
+		hadVersion := text(dep.value.Version) != ""
+		dep = mergeDependency(dep, management, false).resolveManagedVersion()
+		if !hadVersion && text(dep.value.Version) != "" {
 			dep.management = append(dep.management, management.reference)
 		}
-		dep = mergeDependency(dep, management, false)
 	}
 	return dep
 }

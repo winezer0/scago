@@ -27,11 +27,14 @@ const (
 // archive. A supplied JAR takes precedence over a future download declaration.
 func (sources *projectSources) readWrapperJar(ctx context.Context, mvn string) (*wrapperInput, bool) {
 	filename := path.Join(mvn, wrapperJar)
-	data, err := readSnapshot(ctx, sources.fs, filename, sources.options.MaxBytes)
+	data, err := readSnapshot(ctx, sources.fs, filename, sources.options.MaxBytes, sources.budget.metadata)
 	if errors.Is(err, fs.ErrNotExist) {
 		return nil, false
 	}
 	if err != nil {
+		return unknownWrapper(filename, sources.options.Origin), true
+	}
+	if err := sources.budget.metadata.retain(fileModelPrefix+filename, filename, int64(len(data))); err != nil {
 		return unknownWrapper(filename, sources.options.Origin), true
 	}
 	digest := sha256.Sum256(data)

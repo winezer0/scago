@@ -177,13 +177,25 @@ func (s *osSession) transformDependency(dep modelDependency) modelDependency {
 	dep.value.Exclusions = append([]Coordinate(nil), dep.value.Exclusions...)
 	dictionary := effectiveModel{properties: s.properties}
 	for _, field := range dependencyOSFields(&dep.value) {
-		value, evidence := dictionary.expandWithEvidence(text(*field.value))
-		field.value.Value = value
-		if len(evidence) > 0 {
-			dep = dep.addPropertyEvidence(field.key, appendReferences(evidence, s.evidence))
+		if field.key == fieldVersion && dep.managedVersion != nil {
+			pending := *dep.managedVersion
+			pending.session = s
+			dep.managedVersion = &pending
+			continue
 		}
+		s.transformField(&dep, field, &dictionary)
 	}
 	return dep
+}
+
+// transformField keeps late interpolation and its evidence identical for eager
+// declarations and managed versions consumed after the session was prepared.
+func (s *osSession) transformField(dep *modelDependency, field dependencyOSField, dictionary *effectiveModel) {
+	value, evidence := dictionary.expandWithEvidence(text(*field.value))
+	field.value.Value = value
+	if len(evidence) > 0 {
+		*dep = dep.addPropertyEvidence(field.key, appendReferences(evidence, s.evidence))
+	}
 }
 
 type dependencyOSField struct {

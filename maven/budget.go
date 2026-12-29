@@ -27,10 +27,11 @@ type scanBudget struct {
 	models       map[string]bool
 	nodes, edges int
 	components   map[string]int
+	metadata     *metadataBudget
 }
 
 func newScanBudget(options ResolveOptions) *scanBudget {
-	return &scanBudget{options: options, models: map[string]bool{}, components: map[string]int{}}
+	return &scanBudget{options: options, models: map[string]bool{}, components: map[string]int{}, metadata: newMetadataBudget(options.MetadataLimits)}
 }
 
 func (b *scanBudget) admitModel(key string) bool {

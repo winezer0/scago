@@ -29,6 +29,7 @@ func incompleteDiagnostics(diagnostics []Diagnostic) bool {
 
 // Normalize prepares a publishable result without rebinding a different origin.
 // Missing envelope values are filled; conflicting origins or schemas fail.
+// An absent status retains unknown coverage as partial with a diagnostic.
 // Incomplete diagnostics downgrade complete to partial, never erase known facts.
 // An explicitly partial/failed result is never silently promoted.
 func (result Result) Normalize() (Result, error) {
@@ -52,6 +53,11 @@ func (result Result) Normalize() (Result, error) {
 	}
 	result.SchemaVersion = SchemaVersion
 	result.Document = Normalize(result.Document)
+	if result.Status == "" {
+		result.Status = StatusPartial
+		result.Diagnostics = append(append([]Diagnostic(nil), result.Diagnostics...), Diagnostic{Code: DiagnosticCoverageUnknown, Message: coverageUnknownMessage,
+			Category: DiagnosticCoverage, CoverageImpact: CoverageIncomplete})
+	}
 	seen := map[string]bool{}
 	for _, diagnostic := range result.Document.Diagnostics {
 		seen[identity(diagnosticPrefix, diagnostic)] = true
@@ -63,9 +69,6 @@ func (result Result) Normalize() (Result, error) {
 		}
 	}
 	result.Diagnostics = task
-	if result.Status == "" {
-		result.Status = StatusComplete
-	}
 	if result.Status == StatusComplete && (incompleteDiagnostics(result.AllDiagnostics()) || result.Document.Analysis.incomplete(result.Scope)) {
 		result.Status = StatusPartial
 	}

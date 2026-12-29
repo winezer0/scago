@@ -134,6 +134,9 @@ func (r *resolution) verifyExtension(capability reviewedExtension, repositories 
 		if hex.EncodeToString(digest[:]) != capability.jarSHA {
 			continue
 		}
+		if err := r.sources.budget.metadata.retain(descriptorSourceKey(route, resource), resource, int64(len(data))); err != nil {
+			continue
+		}
 		proof := extensionProof{evidence: []inventory.Reference{sourceReference(capability.artifact.gav(), capability.pomSHA, r.options.Origin), sourceReference(capability.artifact.gav()+jarExtension, capability.jarSHA, r.options.Origin)}, diagnostics: model.Diagnostics}
 		proof.evidence[1].NodeID = capability.descriptor
 		if cleanup {

@@ -109,7 +109,7 @@ func assertGuavaWorkspaceIsolation(t *testing.T, document inventory.Document) {
 			consumedIDs[component.PURL] = true
 		}
 		if node.Context["module"] == "guava-gwt/pom.xml" && component.Name == "guava" && component.Version == "33.2.1-jre" {
-			if node.Context["maven_entry"] != "pom.xml" || len(node.Evidence) != 1 || node.Evidence[0].Location.Path != "guava/pom.xml" {
+			if node.Context["entry"] != "pom.xml" || len(node.Evidence) != 1 || node.Evidence[0].Location.Path != "guava/pom.xml" {
 				t.Fatalf("JRE source crossed entry: %+v", node)
 			}
 			jre = true

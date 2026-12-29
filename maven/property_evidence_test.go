@@ -1,73 +1,56 @@
 package maven
 
 import (
+	"reflect"
 	"testing"
 
 	"github.com/winezer0/scago/inventory"
 )
 
-func TestPropertyEvidenceFollowsSelectedDefinitions(t *testing.T) {
-	parent := fixtureProject("parent", "1", `<properties><lib.version>${base}</lib.version><base>2</base></properties>`)
-	dependency := fixtureDependencies(fixtureDependency("library", "${lib.version}", ""))
-	for _, tc := range []struct {
-		name, body, version, path, node string
-		environment                     inventory.MavenEnvironment
+func TestDependencyEvidencePreservesFieldOrderAndOwnership(t *testing.T) {
+	root := inventory.Reference{Kind: inventory.EvidenceManifest, NodeID: "dependency", Location: &inventory.Location{Path: "pom.xml"}}
+	shared := inventory.Reference{Kind: inventory.EvidenceManifest, NodeID: "shared", Location: &inventory.Location{Path: "parent/pom.xml"}}
+	equal := shared
+	equal.Location = &inventory.Location{Path: "parent/pom.xml"}
+	group := inventory.Reference{NodeID: "group"}
+	version := inventory.Reference{NodeID: "version"}
+	exclusion := inventory.Reference{NodeID: "exclusion"}
+	dep := modelDependency{reference: root, typeEvidence: []inventory.Reference{shared}, propertyEvidence: map[string][]inventory.Reference{
+		fieldGroup: {group, equal}, fieldVersion: {version, group}, fieldExclusions: {exclusion, version},
+	}}
+	evidence := dep.dependencyEvidence()
+	want := []inventory.Reference{root, shared, group, version, exclusion}
+	if !reflect.DeepEqual(evidence, want) {
+		t.Fatalf("field evidence order or value equality lost: %+v", evidence)
+	}
+	evidence[0].NodeID, evidence[1].NodeID = "changed", "changed"
+	if dep.reference.NodeID != "dependency" || dep.typeEvidence[0].NodeID != "shared" || dep.propertyEvidence[fieldGroup][0].NodeID != "group" {
+		t.Fatal("returned evidence container aliases model input")
+	}
+	cloned := appendReferences(dep.typeEvidence, nil)
+	cloned[0].NodeID = "changed"
+	if dep.typeEvidence[0].NodeID != "shared" || appendReferences(nil, nil) != nil {
+		t.Fatal("append ownership or empty semantics changed")
+	}
+}
+
+func BenchmarkMavenDependencyEvidence(b *testing.B) {
+	for _, test := range []struct {
+		name   string
+		fields map[string][]inventory.Reference
 	}{
-		{"inherited nested", "", "2", "parent.xml", "properties/base", inventory.MavenEnvironment{JDK: "17"}},
-		{"child override", `<properties><lib.version>3</lib.version></properties>`, "3", "pom.xml", "properties/lib.version", inventory.MavenEnvironment{JDK: "17"}},
-		{"active profile", `<profiles><profile><id>chosen</id><properties><lib.version>3</lib.version></properties></profile></profiles>`, "3", "pom.xml", "profiles/chosen/properties/lib.version", inventory.MavenEnvironment{JDK: "17", Profiles: []string{"chosen"}}},
-		{"inactive profile", `<profiles><profile><id>unused</id><properties><lib.version>3</lib.version></properties></profile></profiles>`, "2", "parent.xml", "properties/base", inventory.MavenEnvironment{JDK: "17"}},
-		{"user override", "", "3", inventory.FlagMavenEnvironment, userPropertyPrefix + "lib.version", inventory.MavenEnvironment{JDK: "17", Properties: map[string]string{"lib.version": "3"}}},
+		{"literal", nil},
+		{"version_property", map[string][]inventory.Reference{fieldVersion: {{NodeID: "version"}}}},
+		{"repeated_properties", map[string][]inventory.Reference{fieldGroup: {{NodeID: "shared"}}, fieldArtifact: {{NodeID: "shared"}}, fieldVersion: {{NodeID: "shared"}}, fieldType: {{NodeID: "shared"}}, fieldClassifier: {{NodeID: "shared"}}}},
 	} {
-		t.Run(tc.name, func(t *testing.T) {
-			result := resolveComplex(t, map[string]string{"pom.xml": fixtureProject("app", "1", parentDeclaration("parent", "parent.xml")+tc.body+dependency), "parent.xml": parent}, remoteModels(map[string]string{"library:2": "", "library:3": ""}), tc.environment)
-			if result.Status != inventory.StatusComplete || len(result.Document.Components) != 1 || result.Document.Components[0].Version != tc.version {
-				t.Fatalf("wrong interpolation: %+v", result)
-			}
-			component := result.Document.Components[0]
-			if component.Declarations[0].Version != "${lib.version}" || !hasPropertyReference(component.Declarations[0].Evidence, tc.path, tc.node) {
-				t.Fatal("declaration lost original expression/property definition")
-			}
-			if len(result.Document.Decisions) != 1 || !hasPropertyReference(result.Document.Decisions[0].Evidence, tc.path, tc.node) {
-				t.Fatal("version decision lost property definition")
-			}
-			if tc.version == "3" && hasPropertyReference(component.Declarations[0].Evidence, "parent.xml", "properties/base") {
-				t.Fatal("unused parent value was reported as a selected definition")
+		b.Run(test.name, func(b *testing.B) {
+			dep := modelDependency{reference: inventory.Reference{NodeID: "dependency"}, propertyEvidence: test.fields}
+			b.ReportAllocs()
+			for b.Loop() {
+				if len(dep.dependencyEvidence()) == 0 {
+					b.Fatal("missing dependency evidence")
+				}
 			}
 		})
 	}
-}
-
-func TestBOMAndTransitiveManagementKeepPropertyEvidence(t *testing.T) {
-	root := fixtureProject("app", "1", fixtureManagement(fixtureDependency("bom", "1", `<type>pom</type><scope>import</scope>`))+fixtureDependencies(fixtureDependency("bridge", "1", "")))
-	models := remoteModels(map[string]string{
-		"bom:1":    `<properties><managed.version>3</managed.version></properties>` + fixtureManagement(fixtureDependency("library", "${managed.version}", "")),
-		"bridge:1": fixtureDependencies(fixtureDependency("library", "1", "")), "library:3": "",
-	})
-	result := resolveComplex(t, map[string]string{"pom.xml": root}, models, inventory.MavenEnvironment{JDK: "17"})
-	if result.Status != inventory.StatusComplete {
-		t.Fatalf("unexpected gaps: %+v", result.AllDiagnostics())
-	}
-	found := false
-	for _, component := range result.Document.Components {
-		if component.Name != "library" {
-			continue
-		}
-		found = true
-		if component.Version != "3" || !hasPropertyReference(component.Declarations[0].Evidence, "fixture:bom:1", "properties/managed.version") {
-			t.Fatalf("BOM definition lost: %+v", component)
-		}
-	}
-	if !found {
-		t.Fatal("transitive component missing")
-	}
-}
-
-func hasPropertyReference(evidence []inventory.Reference, path, node string) bool {
-	for _, reference := range evidence {
-		if reference.Location != nil && reference.Location.Path == path && reference.NodeID == node && reference.InputSnapshot != "" {
-			return true
-		}
-	}
-	return false
 }

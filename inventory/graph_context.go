@@ -6,8 +6,8 @@ import (
 )
 
 const (
-	ContextEntry                = "maven_entry"
-	ContextScenario             = "maven_scenario"
+	ContextEntry                = "entry"
+	ContextScenario             = "scenario"
 	DirectnessUnknown           = "unknown"
 	DirectnessDirect            = "direct"
 	DirectnessTransitive        = "transitive"
@@ -30,11 +30,14 @@ type Graph struct {
 	Entry    string `json:"entry,omitempty"`
 	Module   string `json:"module,omitempty"`
 	Scenario string `json:"scenario,omitempty"`
+	// OriginalRef distinguishes native graphs whose target hypothesis is unknown.
+	// It is producer-local evidence, not a synthetic activation condition.
+	OriginalRef string `json:"original_ref,omitempty"`
 }
 
 // GraphID namespaces graph ownership by execution and source/target boundaries.
 func GraphID(graph Graph) string {
-	return identity(graphPrefix, graph.Origin, graph.Entry, graph.Module, graph.Scenario)
+	return identity(graphPrefix, graph.Origin, graph.Entry, graph.Module, graph.Scenario, graph.OriginalRef)
 }
 
 func graphForContext(origin Origin, context map[string]string) Graph {

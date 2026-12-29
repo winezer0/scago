@@ -51,11 +51,14 @@ func (sources *projectSources) readWrapper(ctx context.Context) *wrapperInput {
 	if tool, exists := sources.readWrapperJar(ctx, mvn); exists {
 		return tool
 	}
-	data, err := readSnapshot(ctx, sources.fs, filename, sources.options.MaxBytes)
+	data, err := readSnapshot(ctx, sources.fs, filename, sources.options.MaxBytes, sources.budget.metadata)
 	if errors.Is(err, fs.ErrNotExist) {
 		return nil
 	}
 	if err != nil {
+		return unknownWrapper(filename, sources.options.Origin)
+	}
+	if err := sources.budget.metadata.retain(fileModelPrefix+filename, filename, int64(len(data))); err != nil {
 		return unknownWrapper(filename, sources.options.Origin)
 	}
 	digest := sha256.Sum256(data)

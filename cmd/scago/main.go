@@ -28,7 +28,6 @@ const (
 )
 
 type source struct {
-	data []byte
 	path string
 	root *os.Root
 }
@@ -184,11 +183,7 @@ func readSource(ctx context.Context, input string, limit int) (source, error) {
 	if !info.Mode().IsRegular() {
 		return source{}, fmt.Errorf("POM must be a regular file")
 	}
-	data, err := io.ReadAll(io.LimitReader(file, int64(limit)+1))
-	if err != nil {
-		return source{}, err
-	}
-	if len(data) > limit {
+	if info.Size() > int64(limit) {
 		return source{}, maven.ErrLimit
 	}
 	if err := ctx.Err(); err != nil {
@@ -198,7 +193,7 @@ func readSource(ctx context.Context, input string, limit int) (source, error) {
 	if err != nil {
 		return source{}, err
 	}
-	return source{data: data, path: filepath.Base(resolved), root: root}, nil
+	return source{path: filepath.Base(resolved), root: root}, nil
 }
 
 func writeOutput(path string, data []byte, stdout io.Writer) error {

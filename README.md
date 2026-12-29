@@ -18,9 +18,9 @@
 
 `scago` 是独立 Go 库，不依赖 TanSpec 的业务代码、数据库或运行中的服务。`inventory/` 定义清单契约，`sbom/` 负责标准格式转换；两包使用 packageurl-go 归一化身份。`dependencycache/` 仍只依赖 Go 标准库。扫描器将库编译进自己的 CLI 或 SDK，可以独立运行。
 
-公共清单的接口、证据边界和示例见 [inventory 契约](inventory/README.md)。当前分支新增的清单接口尚未发布；消费仓通过隔离 Go workspace 联验，正式发布后再固定依赖，不能用此前缓存版本构建新接口。
+公共清单同时承接 scago 与外部原生引擎的 SDK 结果：Document 保存事实，Result 保存状态和诊断；未声明的覆盖保持未知，Maven 上下文可选。外部 SDK 通过 NewResult 发布，各引擎负责原生映射，共享核心不导入引擎。公共清单的接口、证据边界和示例见 [inventory 契约](inventory/README.md)。当前分支新增的清单接口尚未发布；消费仓通过隔离 Go workspace 联验，正式发布后再固定依赖，不能用此前缓存版本构建新接口。
 
-当前结果契约新增统一归一化、状态与引用归属校验、显式审计范围投影及 JSON 保存读回。独立 CLI 的 `-format scago-json` 输出包含状态和诊断的完整 `inventory.Result`；默认 `scago-inventory-json` 继续输出 Document。Maven 两个 SDK 扫描入口使用同一结果发布逻辑；该契约交付不代表完整 Maven 替代验收已经完成。
+当前结果契约新增统一归一化、状态与引用归属校验、显式审计范围投影及 JSON 保存读回。独立 CLI 的 `-format scago-json` 输出包含状态和诊断的完整 `inventory.Result`；默认 `scago-inventory-json` 继续输出 Document。Maven 的声明解析、单入口解析与目录解析使用同一结果发布逻辑；该契约交付不代表完整 Maven 替代验收已经完成。
 
 Maven CLI 指定项目目录时默认发现全部 POM，各独立入口分别建立 reactor 和依赖图；直接指定 POM 文件时仅解析该入口。未激活 profile 声明的模块保留归属，不能因发现文件而自行成为独立入口。内部 JSON 的 `analysis` 记录发现范围、各入口状态及 POM 的 active/conditional/inactive/unexplored 选择事实，信息级诊断可查看未选中路径、目标条件和声明来源；确定未激活的坏 POM 不降低覆盖，尚未完成探索不能冒充未激活。固定 Guava 仓库模式已验证 5 个入口、14 个源模块完整解析，组件数量变化须结合源项目和被依赖实例角色解释。
 
@@ -28,9 +28,9 @@ Maven 消费依赖时支持 `distributionManagement/relocation`：先确定迁�
 
 重定位链的别名共同参与模块内冲突仲裁，重选版本后核验新描述文件及闭包；获胜声明决定路径排除，第一条直接声明决定直接 scope。互斥硬范围保留未知版本和诊断，不发布任意旧版本的后代。原生 Maven 合成用例、继承/BOM/profile/多模块交叉场景及外部 SDK 调用已加入针对性验收。
 
-内部清单/结果 JSON 当前使用 schema `1.3`：在独立图归属、实例直接性与解析上下文基础上，增加类型化 JVM/Linux 目标事实和实例用途。拒绝读取或重新发布 1.0/1.1/1.2，不提供自动转换；按本轮选择保留历史原始产物，需要当前契约时重新分析。`inventory.DeclarationResolutions` 返回核验后的最终组件身份和版本；SDK/CLI 消费方应固定包含该契约的版本，详见 [公共清单契约](inventory/README.md)。
+内部清单/结果 JSON 当前使用 schema `1.4`：在独立图归属、实例直接性与解析上下文基础上，保留类型化 JVM/Linux 目标事实和实例用途，并记录有效探索和累计元数据限制。拒绝读取或重新发布 1.0/1.1/1.2/1.3，不提供自动转换；按本轮选择保留历史原始产物，需要当前契约时重新分析。`inventory.DeclarationResolutions` 返回核验后的最终组件身份和版本；SDK/CLI 消费方应固定包含该契约的版本，详见 [公共清单契约](inventory/README.md)。
 
-Maven 的模型准入与节点/组件/依赖记录预算在整次分析中共享，并限制 parent/BOM 和模块深度；超限保留部分结果及原因。已接受的原始 POM 按来源在扫描内冻结，各条件分支独立构建有效模型，减少重复下载。CLI 预算参数与计量规则见 [Maven 说明](maven/README.md)。
+Maven 以必要覆盖优先。探索上限可由 SDK/CLI 配置；整次分析默认允许累计读取 1 GiB、保留原始输入逻辑字节 512 MiB，作为异常保护，不代表进程内存上限。失败读取和重试计入读取量，已接受的原始资源按来源在任务内冻结，复用不重复计量；各条件分支独立构建有效模型。达到限制时保留已确认组件、版本、条件及路径，明确报告 partial；入口尚无有效事实时仍遵守原有失败/退出语义。已有模型、深度和图记录限制继续有效。参数与边界见 [Maven 说明](maven/README.md)。
 
 缓存库负责存储、有效期、完整性校验、并发下载协调和容量淘汰。`mavenrepo` 提供显式仓库路由和受限 HTTP 获取，`maven` 负责描述文件获取语义与覆盖诊断；代理、缓存装配和网络授权由调用方负责。旧扫描引擎仍使用其原有业务实现，尚未切换至新增 Maven SDK。
 

@@ -2,7 +2,7 @@
 
 `github.com/winezer0/scago/inventory` 拥有与平台无关的模型、确定性身份、来源绑定、合并、图引用校验和 JSON 保存读回。`github.com/winezer0/scago/sbom` 拥有 CycloneDX JSON/XML、SPDX JSON/Tag-Value 导入与 CycloneDX JSON 导出。`github.com/winezer0/scago/versionaudit` 提供共享声明解析、版本比较、具体版本校验、显式端点候选和目录缓存工具；`github.com/winezer0/scago/versionaudit/mavenversion` 提供 Maven 原生硬约束解析、满足性判断和普通版本偏好。依赖方向为 Maven 子包调用通用包，通用包不依赖子包。原生图遍历、版本目录配置、审计策略、漏洞匹配、数据库、权限和任务调度由调用方负责。
 
-内部格式为 `scago-inventory-json`，`schema_version` 为 `1.3`，Result 信封使用相同版本。`Unmarshal` 拒绝其他版本、悬空引用、跨图关系和超出图预算的输入；HTTP/CLI 适配器还须限制原始字节数。拒绝读取或重新发布 1.0/1.1/1.2，不提供自动转换，当前消费需重新分析；本轮保留历史 scago 原始产物，冻结 OpenSCA/MurphySec 结果仍按各自契约保存。标准 SBOM 经过导入转换进入该格式，不使用平台专属属性作为事实。
+内部格式为 `scago-inventory-json`，`schema_version` 为 `1.4`，Result 信封使用相同版本。`Unmarshal` 拒绝其他版本、悬空引用、跨图关系和超出图预算的输入；HTTP/CLI 适配器还须限制原始字节数。拒绝读取或重新发布 1.0/1.1/1.2/1.3，不提供自动转换，当前消费需重新分析；本轮保留历史 scago 原始产物，冻结 OpenSCA/MurphySec 结果仍按各自契约保存。标准 SBOM 经过导入转换进入该格式，不使用平台专属属性作为事实。
 
 ## 身份标识
 
@@ -26,7 +26,7 @@ encoded, err := inventory.Marshal(document)
 | 对象 | 责任与身份 |
 |---|---|
 | `Component` | PURL（保留 qualifiers）与匹配上下文定义组件；无 PURL 时使用来源及原始引用，不仅按名称合并 |
-| `Graph` | 独立解析图的执行来源、入口、模块和场景；实例必须引用存在的 `graph_id` |
+| `Graph` | 独立解析图的执行来源、入口、模块、场景及生产者原始引用；实例必须引用存在的 `graph_id` |
 | `Node` | 一次依赖实例；模块、框架、发行版、架构等上下文与原始引用不因组件合并而丢失 |
 | `Relation` | 独立图内的有向关系；关联具体声明，禁止从包级投影恢复来源路径 |
 | `Declaration` | 每次声明的版本、原始/生效作用域、可选性、条件和排除；未知可选性为 `nil` |
@@ -35,11 +35,11 @@ encoded, err := inventory.Marshal(document)
 | `Origin` / `ToolDeclarations` | 平台实际执行来源与输入文档自称工具分开，导入工具不能冒充实际执行分析器 |
 | `Result` / `Results` | 每个来源最新发布结果及覆盖状态；保留独立图，`Merge` 生成供扫描的整合清单 |
 
-`Graph` 是实例路径的边界，`entry/module/scenario` 是明确字段。`Relation` 两端必须属于同一图；节点、声明和决策中已提供的同名上下文必须与其图一致。`WithOrigin` 同步重绑定图、节点及全部下游引用；不同运行或配置的图不能因 PURL 相同而合并。Go 内存构造可省略图字段，由 `Normalize` 从公共上下文构造默认图；已提供的错误图引用不会被修复，读取 1.3 JSON 时也不会补猜已有节点的缺失归属或直接性。
+`Graph` 是实例路径的边界，`entry/module/scenario` 是公共字段，对应同名 Context 键，不绑定 Maven。原生引擎可用 `Graph.OriginalRef` 区分同入口的独立图；它不是目标条件，未知场景不得编造为已知 OS/profile。`Relation` 两端必须属于同一图；节点、声明和决策中已提供的同名上下文必须与其图一致。`WithOrigin` 同步重绑定图、节点及全部下游引用；不同运行或配置的图不能因 PURL 相同而合并。Go 内存构造可省略图字段，由 `Normalize` 从公共上下文构造默认图；已提供的错误图引用不会被修复，读取 1.3 JSON 时也不会补猜已有节点的缺失归属或直接性。
 
 `Node.directness` 为 `direct/transitive/unknown`。Maven 显式发布实例直接性；普通构造可从项目根依赖路径取得直接/传递证据，无路径证据保持 unknown。`Component.Direct` 只作聚合摘要，不能把 false 当成已知传递依赖。`ForScope(DirectOnly: true)` 保留 unknown 并产生 `directness_unknown` 覆盖诊断，因此不会把未知依赖静默删成 complete 空结果。
 
-`Document.resolution` 保存单次 Maven 解析的有效配置：版本化策略、目标 OS/JDK/profile、属性名、显式仓库/镜像、限制、来源能力及配置指纹。属性值和仓库凭据不写入该上下文，实际值参与 SHA-256 指纹；禁止在保存/重读时附带属性明文。`Origin.ConfigFingerprint` 缺省使用该指纹，调用方已提供的执行指纹保持原值。回调仅记录是否提供，不能从指纹推断回调实现相同，宿主可另绑定更强执行身份。范围投影深拷贝并保留上下文；`Merge` 不合成多来源解析配置，权威上下文保存在各独立 Result。标准 CycloneDX 导出不承诺保留图归属、直接性未知或完整解析上下文。
+`Document.resolution` 是可选的通用上下文，公共字段为 policy/fingerprint/source_path/limits；可选 `resolution.maven` 保存 Maven 专属输入，其 environment 直接使用 MavenEnvironment。非 Maven 或上游未提供时不填 Maven 对象，也不从空值推断已关闭网络或没有限制。Maven 解析的有效配置包括：版本化策略、目标 OS/JDK/profile、属性名、显式仓库/镜像、限制、来源能力及配置指纹。属性值和仓库凭据不写入该上下文，实际值参与 SHA-256 指纹；禁止在保存/重读时附带属性明文。`Origin.ConfigFingerprint` 缺省使用该指纹，调用方已提供的执行指纹保持原值。回调仅记录是否提供，不能从指纹推断回调实现相同，宿主可另绑定更强执行身份。范围投影深拷贝并保留上下文；`Merge` 不合成多来源解析配置，权威上下文保存在各独立 Result。标准 CycloneDX 导出不承诺保留图归属、直接性未知或完整解析上下文。
 
 `ComponentID`、`QueryID` 和实例 ID 分开。相同 PURL 的不同框架或发行版不能因漏洞查询目标类似而错误合并。`Merge` 按来源键排序，保留冲突声明和证据；失败来源不贡献事实，仍贡献诊断。`edges` 是包级便利投影，`nodes`/`relations` 是路径权威来源。
 
@@ -58,6 +58,12 @@ Maven 仓库模式新增可选 `Document.analysis`，两种内部 JSON 均保留
 发现未完成、入口失败或存在 unexplored 输入时不能发布整体 complete。`ForScope` 保留各入口原始完整解析状态；仅依赖诊断可被合法范围投影消除，发现失败、入口失败和未知输入选择始终影响覆盖。确定未激活的输入只产生信息级诊断，不降低覆盖。共享模块可在一个入口 inactive、另一个入口 active，不允许据前者全局排除模块。`Merge` 不拼接不同分析器的发现计划，权威边界留在独立 Result；标准 CycloneDX 只导出标准事实，不承诺保留 `analysis`。同一个组件可同时出现在源项目和被消费角色中，应通过节点角色及路径核对，不能用 `components` 的减少推断丢失依赖。
 
 `selections.reason` 的具体原因由生态解析器拥有；Maven 的禁用、条件不匹配、默认抑制和上级未选中规则见其 README，公共契约不再实现 profile 判断。Maven relocation 复用 `DecisionReplacement`，通过 `value_kind=package` 表达每步 PURL，关联生效节点、原始声明和描述文件证据；不在公共查询中重做 Maven 选择规则。
+
+SDK 原生结果通过 `inventory.NewResult(document, inventory.Execution{Status: ..., Error: ..., Diagnostics: ...})` 发布；它复用 Result 的归一化、引用校验和状态规则，不反向引用引擎。Status 省略表示生产者未声明覆盖，即使扫描无 error 也发布 partial，并附 analysis_coverage_unknown；不能把旧引擎缺少元数据当成完整分析。Error 被保留为任务执行诊断：有事实为 partial，无事实为 failed；返回的 Go error 仅表示契约无法发布，调用方仍可从引擎原 API 获取执行 error。范围投影不会消除未知覆盖或任务执行失败。
+
+OpenSCA 的 `TaskResult.InventoryResult(limits)` 与 MurphySec 的 `Result.InventoryResult()` 在各自仓库将当前原生对象直接适配为该信封；原有 `Inventory` 仍负责仅 Document 的转换，两者共用映射逻辑。不同引擎的 Result 分别保存；平台绑定实际 RunID/输入摘要后再按需 Merge，不先合并包再重建路径。旧 JSON 不能通过新接口自动升级。
+
+缺省状态规则由 `Result.Normalize()` 统一拥有：直接构造 Go Result、NewResult、json.Marshal、ForScope 和 Result 的 CycloneDX 导出均将空 Status 视为覆盖未知，保留 partial 与 analysis_coverage_unknown，重复归一化不重复累计诊断。生产者确认覆盖后必须显式填写 StatusComplete；Maven 的 Scan、Resolve、ResolveWorkspace 已在各自范围内明确声明，实际覆盖缺口仍将其降为 partial。此行为改变了此前直接 Normalize 空状态自动 complete 的未发布草稿规则。已存储 JSON 缺少 status 仍是无效合同，读取端不补造生产者声明。
 
 生态解析器统一返回 `inventory.Result`。`result.Normalize()` 补齐缺失的 schema/来源、归一化事实和诊断并校验；来源或 schema 已有冲突时返回错误，不擅自重新绑定。需要改变执行来源时先显式调用 `WithOrigin`。`result.Validate()` 校验已经发布的结果；组件、实例、声明、关系、决策标识必须唯一，显式引用还必须属于正确的组件和实例，诊断中已知的模块归属必须一致。单纯指向一个存在的标识不代表关联正确。
 
@@ -91,3 +97,13 @@ Maven 仓库模式新增可选 `Document.analysis`，两种内部 JSON 均保留
 第三方 CycloneDX JSON/XML 不需要这些扩展。导入时已知摘要及 `opensca:diagnostic/error` 只转换为明确标注的生产者声明诊断，不改变组件、版本、过滤范围或执行来源；partial/failed 声明保留覆盖告警，complete 声明不能证明上游完整。未知扩展不导致组件被拒绝。没有完整性声明只表示无法判断上游覆盖，不能由缺少声明推断原项目无遗漏；平台需分开记录输入解析、上游覆盖和数据库查询覆盖。
 
 13 类生态身份与限定符回归位于 `sbom/ecosystem_test.go`。导入能力不等于生态解析、范围解释或版本目录能力；这些能力由消费项目逐项登记。
+
+此前 1.3 开发阶段统一 SDK 结构时，ResolutionContext 已拒绝未发布的平铺草稿及未知上下文字段，防止环境信息被静默忽略。当前契约为 1.4，旧版本整体拒绝，历史原始产物继续保留，需当前结构时重新分析。完整 Maven 环境位于 `resolution.maven.environment`；这不是旧版 JSON 迁移支持。
+
+### Maven 探索与累计元数据配置（1.4）
+
+MavenResolutionContext.Exploration 使用共享 MavenExplorationLimits，记录实际生效的 MaxAttempts、MaxCompleted。零值只允许作为 SDK 输入选择默认值；存储的 Maven 上下文缺少有效正数限制时拒绝读取，不能把旧结果解释为带有新保证。没有 Maven 输入事实的原生引擎可继续不提供 Maven 上下文。限制属于每次独立探索，包括各入口和结构归属探测，不代表全任务完成图总数；多模块场景可以产生多个图。历史原始产物保持原版本，不自动转换或删除。
+
+MavenResolutionContext.MetadataLimits 使用共享 MavenMetadataLimits，记录 MaxReadBytes 和 MaxRetainedBytes；两者缺少、为零或为负时，存储上下文拒绝读取。SDK 输入零值分别采用 1 GiB / 512 MiB，负数拒绝；有效值均影响配置指纹。此前未发布且缺少 metadata_limits 的 1.4 阶段草稿也不能冒充当前完整上下文，历史原始产物保留，需重新分析；这不是旧格式自动迁移。原生引擎没有这些输入时可以省略整个 Maven 上下文。
+
+读取量是 SDK 实际消费的原始正文/回调返回字节，包括失败读取和重试，不是网络流量。为区分恰好 EOF 与截断，流式读取最多多探测一个计入读取量的字节。保留量按任务中已接受原始输入的逻辑大小计，同一缓存来源不重复计量；不是 Go 堆或实际驻留内存。回调内部 I/O 和分配归调用方管理；SDK 只能计量返回数据。详细生命周期与限制后状态见 Maven 文档。

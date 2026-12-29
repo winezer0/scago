@@ -10,6 +10,59 @@ import (
 	"testing"
 )
 
+func TestCatalogMetadataAdmissionAndCleanup(t *testing.T) {
+	const body = `<metadata><versioning><versions><version>1</version></versions></versioning></metadata>`
+	for _, mode := range []string{"accepted", "rejected", "invalid", "fetch failure", "nil reader"} {
+		t.Run(mode, func(t *testing.T) {
+			closed, admitted := 0, 0
+			catalog := Catalog{Settings: Settings{Repositories: []Repository{{ID: "explicit", URL: "https://repo.example.invalid"}}}, Fetch: func(context.Context, Route, string) (io.ReadCloser, error) {
+				if mode == "nil reader" {
+					return nil, nil
+				}
+				input := body
+				if mode == "invalid" {
+					input = `<not-metadata/>`
+				}
+				reader := &admissionReader{Reader: strings.NewReader(input), closed: &closed}
+				if mode == "fetch failure" {
+					return reader, errors.New("unavailable")
+				}
+				return reader, nil
+			}, AcceptMetadata: func(_ context.Context, _ Route, resource string, size int64) error {
+				admitted++
+				if resource != "g/library/maven-metadata.xml" || size != int64(len(body)) {
+					t.Fatalf("resource=%s size=%d", resource, size)
+				}
+				if mode == "rejected" {
+					return errors.New("admission rejected")
+				}
+				return nil
+			}}
+			values, err := catalog.Versions(context.Background(), "g", "library")
+			if mode == "accepted" && (err != nil || len(values) != 1) || mode != "accepted" && err == nil {
+				t.Fatalf("values=%v err=%v", values, err)
+			}
+			wantAdmission, wantClose := 0, 1
+			if mode == "accepted" || mode == "rejected" {
+				wantAdmission = 1
+			}
+			if mode == "nil reader" {
+				wantClose = 0
+			}
+			if admitted != wantAdmission || closed != wantClose {
+				t.Fatalf("admitted=%d closed=%d", admitted, closed)
+			}
+		})
+	}
+}
+
+type admissionReader struct {
+	io.Reader
+	closed *int
+}
+
+func (reader *admissionReader) Close() error { *reader.closed++; return nil }
+
 func TestCatalogPrivateMirrorAndEmptyFallback(t *testing.T) {
 	for _, empty := range []bool{false, true} {
 		t.Run(map[bool]string{true: "empty", false: "populated"}[empty], func(t *testing.T) {

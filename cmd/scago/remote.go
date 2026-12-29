@@ -18,16 +18,20 @@ import (
 )
 
 const (
-	centralURL            = "https://repo.maven.apache.org/maven2/"
-	defaultScanTimeout    = 10 * time.Minute
-	defaultRequestTimeout = 30 * time.Second
-	maxEnvironmentBytes   = 64 << 10
-	flagMaxModels         = "max-models"
-	flagMaxModelDepth     = "max-model-depth"
-	flagMaxGraphDepth     = "max-graph-depth"
-	flagMaxNodes          = "max-nodes"
-	flagMaxComponents     = "max-components"
-	flagMaxEdges          = "max-edges"
+	centralURL                   = "https://repo.maven.apache.org/maven2/"
+	defaultScanTimeout           = 10 * time.Minute
+	defaultRequestTimeout        = 30 * time.Second
+	maxEnvironmentBytes          = 64 << 10
+	flagMaxModels                = "max-models"
+	flagMaxModelDepth            = "max-model-depth"
+	flagMaxGraphDepth            = "max-graph-depth"
+	flagMaxNodes                 = "max-nodes"
+	flagMaxComponents            = "max-components"
+	flagMaxEdges                 = "max-edges"
+	flagMaxScenarioAttempts      = "max-scenario-attempts"
+	flagMaxCompletedScenarios    = "max-completed-scenarios"
+	flagMaxReadBytes             = "max-read-bytes"
+	flagMaxRetainedMetadataBytes = "max-retained-metadata-bytes"
 )
 
 type repositories []string
@@ -42,6 +46,8 @@ type remoteFlags struct {
 	projectRepositories                     bool
 	maxModels, maxModelDepth, maxGraphDepth int
 	limits                                  inventory.Limits
+	exploration                             inventory.MavenExplorationLimits
+	metadataLimits                          inventory.MavenMetadataLimits
 }
 
 func bindRemoteFlags(flags *flag.FlagSet) *remoteFlags {
@@ -57,6 +63,10 @@ func bindRemoteFlags(flags *flag.FlagSet) *remoteFlags {
 	flags.IntVar(&options.limits.Nodes, flagMaxNodes, 0, "node occurrences across all modules and conditions; 0 uses SDK default")
 	flags.IntVar(&options.limits.Components, flagMaxComponents, 0, "distinct component identities including projects; 0 uses SDK default")
 	flags.IntVar(&options.limits.Edges, flagMaxEdges, 0, "dependency and omitted declaration records across all graphs; 0 uses SDK default")
+	flags.IntVar(&options.exploration.MaxAttempts, flagMaxScenarioAttempts, 0, "attempts per independent condition exploration; 0 uses SDK default")
+	flags.IntVar(&options.exploration.MaxCompleted, flagMaxCompletedScenarios, 0, "completed scenarios per independent exploration; 0 uses SDK default")
+	flags.Int64Var(&options.metadataLimits.MaxReadBytes, flagMaxReadBytes, 0, "cumulative metadata input bytes per analysis, including retries; 0 uses SDK default")
+	flags.Int64Var(&options.metadataLimits.MaxRetainedBytes, flagMaxRetainedMetadataBytes, 0, "logical input bytes represented in task metadata stores; 0 uses SDK default")
 	return options
 }
 
@@ -64,6 +74,8 @@ func bindRemoteFlags(flags *flag.FlagSet) *remoteFlags {
 // local artifact repositories or host build environment variables.
 func (flags *remoteFlags) options() (maven.ResolveOptions, func(), error) {
 	options := maven.ResolveOptions{AllowProjectRepositories: flags.projectRepositories, MaxModels: flags.maxModels, MaxModelDepth: flags.maxModelDepth, MaxGraphDepth: flags.maxGraphDepth, Limits: flags.limits}
+	options.Exploration = flags.exploration
+	options.MetadataLimits = flags.metadataLimits
 	if flags.timeout <= 0 || flags.requestTimeout <= 0 {
 		return options, nil, fmt.Errorf("timeouts must be positive")
 	}

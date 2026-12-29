@@ -163,6 +163,10 @@ func (m *effectiveModel) builtinProperties(parent Artifact) {
 }
 
 func (m *effectiveModel) expandDependency(declaration modelDependency) modelDependency {
+	return m.expandDependencyFields(declaration, true)
+}
+
+func (m *effectiveModel) expandDependencyFields(declaration modelDependency, includeVersion bool) modelDependency {
 	dep := declaration
 	for _, field := range []struct {
 		key   string
@@ -172,6 +176,9 @@ func (m *effectiveModel) expandDependency(declaration modelDependency) modelDepe
 		{fieldType, &dep.value.Type}, {fieldClassifier, &dep.value.Classifier}, {fieldScope, &dep.value.Scope},
 		{fieldOptional, &dep.value.Optional}, {fieldSystemPath, &dep.value.SystemPath},
 	} {
+		if field.key == fieldVersion && !includeVersion {
+			continue
+		}
 		resolved, evidence := m.expandWithEvidence(text(*field.value))
 		field.value.Value = resolved
 		dep = dep.addPropertyEvidence(field.key, evidence)
@@ -188,17 +195,41 @@ func (m *effectiveModel) expandDependency(declaration modelDependency) modelDepe
 }
 
 func appendReferences(existing, incoming []inventory.Reference) []inventory.Reference {
-	result := append([]inventory.Reference(nil), existing...)
+	if len(existing)+len(incoming) == 0 {
+		return nil
+	}
+	result := make([]inventory.Reference, len(existing), len(existing)+len(incoming))
+	copy(result, existing)
+	return appendReferenceValues(result, incoming)
+}
+
+// appendReferenceValues extends an exclusively owned construction buffer.
+// It never changes an existing element or the referenced source locations.
+func appendReferenceValues(result, incoming []inventory.Reference) []inventory.Reference {
 	for _, reference := range incoming {
 		found := false
 		for _, previous := range result {
-			found = found || reflect.DeepEqual(previous, reference)
+			if sameReference(previous, reference) {
+				found = true
+				break
+			}
 		}
 		if !found {
 			result = append(result, reference)
 		}
 	}
 	return result
+}
+
+// Reference's scalar fields are comparable. Keep the existing value-based
+// location equality without boxing two complete references for every comparison.
+func sameReference(left, right inventory.Reference) bool {
+	if left == right {
+		return true
+	}
+	leftLocation, rightLocation := left.Location, right.Location
+	left.Location, right.Location = nil, nil
+	return left == right && reflect.DeepEqual(leftLocation, rightLocation)
 }
 
 func (dep modelDependency) replacePropertyEvidence(field string, evidence []inventory.Reference) modelDependency {
@@ -218,9 +249,16 @@ func (dep modelDependency) addPropertyEvidence(field string, evidence []inventor
 }
 
 func (dep modelDependency) dependencyEvidence() []inventory.Reference {
-	evidence := appendReferences([]inventory.Reference{dep.reference}, dep.typeEvidence)
-	for _, field := range []string{fieldGroup, fieldArtifact, fieldVersion, fieldType, fieldClassifier, fieldScope, fieldOptional, fieldSystemPath, fieldExclusions} {
-		evidence = appendReferences(evidence, dep.propertyEvidence[field])
+	fields := [...]string{fieldGroup, fieldArtifact, fieldVersion, fieldType, fieldClassifier, fieldScope, fieldOptional, fieldSystemPath, fieldExclusions}
+	capacity := 1 + len(dep.typeEvidence)
+	for _, field := range fields {
+		capacity += len(dep.propertyEvidence[field])
+	}
+	evidence := make([]inventory.Reference, 1, capacity)
+	evidence[0] = dep.reference
+	evidence = appendReferenceValues(evidence, dep.typeEvidence)
+	for _, field := range fields {
+		evidence = appendReferenceValues(evidence, dep.propertyEvidence[field])
 	}
 	return evidence
 }

@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"context"
 	"encoding/json"
+	"fmt"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -53,13 +54,21 @@ func TestPublicTargetEnvironmentProjects(t *testing.T) {
 				t.Run(target.name, func(t *testing.T) {
 					ctx, cancel := context.WithTimeout(context.Background(), 8*time.Minute)
 					defer cancel()
-					temp := t.TempDir()
+					temp := publicTargetEvidence(t, checkout)
 					environment, output := filepath.Join(temp, "environment.json"), filepath.Join(temp, "result.json")
 					if err := os.WriteFile(environment, []byte(target.body), 0600); err != nil {
 						t.Fatal(err)
 					}
 					var stdout, stderr bytes.Buffer
-					code := execute(ctx, []string{"-path", checkout, "-repo", repository, "-maven-environment", environment, "-format", "scago-json", "-out", output, "-timeout", "8m"}, &stdout, &stderr)
+					args := []string{"-path", checkout, "-repo", repository, "-maven-environment", environment, "-format", "scago-json", "-out", output, "-timeout", "8m"}
+					code := execute(ctx, args, &stdout, &stderr)
+					record, err := json.MarshalIndent(map[string]any{"args": args, "exit_code": code, "stdout": stdout.String(), "stderr": stderr.String(), "commit": projects[name]}, "", "  ")
+					if err != nil {
+						t.Fatal(err)
+					}
+					if err := os.WriteFile(filepath.Join(temp, "execution.json"), record, 0600); err != nil {
+						t.Fatal(err)
+					}
 					data, err := os.ReadFile(output)
 					if err != nil {
 						t.Fatalf("exit=%d stderr=%s read=%v", code, &stderr, err)
@@ -86,7 +95,7 @@ func TestPublicTargetEnvironmentProjects(t *testing.T) {
 					if target.name == "explicit" {
 						known = matching
 					} else {
-						facts := result.Document.Resolution.Environment.Maven
+						facts := result.Document.Resolution.Maven.Environment
 						if facts.JVMBitness != 0 || facts.OS.Name != "" || facts.JDK != "" || facts.LinuxRelease != nil {
 							t.Fatal("unknown target replaced with host facts")
 						}
@@ -94,6 +103,9 @@ func TestPublicTargetEnvironmentProjects(t *testing.T) {
 					}
 					encoded, err := sbom.MarshalCycloneDXResult(result)
 					if err != nil {
+						t.Fatal(err)
+					}
+					if err := os.WriteFile(filepath.Join(temp, "cyclonedx.json"), encoded, 0600); err != nil {
 						t.Fatal(err)
 					}
 					parsed, err := sbom.Parse(encoded, sbom.FormatCycloneDXJSON, "", 0, 0)
@@ -138,5 +150,69 @@ func assertUnknownTargetRetainsCandidates(t *testing.T, known, unknown inventory
 		if !found {
 			t.Fatalf("unknown target lost explicit candidate %s", candidate.PURL)
 		}
+	}
+}
+
+// Evidence is opt-in, outside the source tree, and never overwrites an earlier run.
+func publicTargetEvidence(t *testing.T, sources string) string {
+	t.Helper()
+	root := os.Getenv("SCAGO_PUBLIC_MAVEN_EVIDENCE")
+	if root == "" {
+		return t.TempDir()
+	}
+	directory, err := createPublicEvidence(root, sources, strings.ReplaceAll(t.Name(), "/", "_"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	return directory
+}
+
+func createPublicEvidence(root, sources, name string) (string, error) {
+	root, err := filepath.Abs(root)
+	if err != nil {
+		return "", err
+	}
+	sources, err = filepath.Abs(sources)
+	if err != nil {
+		return "", err
+	}
+	relative, err := filepath.Rel(sources, root)
+	if err != nil {
+		return "", err
+	}
+	if relative == "." || relative != ".." && !strings.HasPrefix(relative, ".."+string(filepath.Separator)) {
+		return "", fmt.Errorf("evidence directory must be outside source checkouts")
+	}
+	if err := os.MkdirAll(root, 0700); err != nil {
+		return "", err
+	}
+	directory := filepath.Join(root, name)
+	if err := os.Mkdir(directory, 0700); err != nil {
+		return "", err
+	}
+	return directory, nil
+}
+
+func TestPublicEvidencePreservesEarlierRunsAndSource(t *testing.T) {
+	root := t.TempDir()
+	sources := filepath.Join(root, "sources")
+	for _, test := range []struct {
+		name, path string
+		fail       bool
+	}{
+		{"source root", sources, true},
+		{"source child", filepath.Join(sources, "output"), true},
+		{"external", filepath.Join(root, "evidence"), false},
+		{"existing run", filepath.Join(root, "evidence"), true},
+	} {
+		t.Run(test.name, func(t *testing.T) {
+			_, err := createPublicEvidence(test.path, sources, "run")
+			if (err != nil) != test.fail {
+				t.Fatalf("directory error: %v", err)
+			}
+		})
+	}
+	if _, err := os.Stat(sources); !os.IsNotExist(err) {
+		t.Fatal("evidence touched sources", err)
 	}
 }

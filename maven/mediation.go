@@ -26,7 +26,18 @@ func (r *resolution) versions(request versionRequirement) ([]string, bool) {
 	available := false
 	if r.options.Versions != nil {
 		versions, ok := r.sources.catalog(r.ctx, callerCatalogPrefix+key, func(ctx context.Context) ([]string, error) {
-			return r.options.Versions(ctx, request.artifact.Group, request.artifact.Name)
+			if r.sources.budget.metadata.readBlocked {
+				return nil, r.sources.budget.metadata.failure(diagnosticMetadataReadLimit, request.artifact.gav(), r.sources.budget.metadata.read, r.sources.budget.metadata.limits.MaxReadBytes)
+			}
+			values, err := r.options.Versions(ctx, request.artifact.Group, request.artifact.Name)
+			var size int64
+			for _, value := range values {
+				size = saturatingBytes(size, int64(len(value)))
+			}
+			if meterErr := r.sources.budget.metadata.consume(request.artifact.gav(), size); meterErr != nil {
+				return nil, meterErr
+			}
+			return values, err
 		})
 		if ok {
 			values, available = append(values, versions...), true
@@ -39,7 +50,7 @@ func (r *resolution) versions(request versionRequirement) ([]string, bool) {
 	}
 	if !repository.Offline && repository.Fetch != nil {
 		versions, ok := r.sources.catalog(r.ctx, nativeCatalogPrefix+key, func(ctx context.Context) ([]string, error) {
-			return (mavenrepo.Catalog{Settings: repository.Settings, Fetch: repository.Fetch}).Versions(ctx, request.artifact.Group, request.artifact.Name)
+			return (mavenrepo.Catalog{Settings: repository.Settings, Fetch: repository.Fetch, AcceptMetadata: r.sources.admitCatalogMetadata}).Versions(ctx, request.artifact.Group, request.artifact.Name)
 		})
 		if ok {
 			values, available = append(values, versions...), true

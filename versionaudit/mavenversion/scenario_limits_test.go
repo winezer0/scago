@@ -10,7 +10,7 @@ import (
 )
 
 func TestScenarioBudgetRetainsOnlyCompletedResults(t *testing.T) {
-	values, conditions, err := Explore(context.Background(), []JDKTarget{ProductionJDKs()}, func(ctx context.Context) (int, error) {
+	values, conditions, err := Explore(context.Background(), []JDKTarget{ProductionJDKs()}, inventory.MavenExplorationLimits{}, func(ctx context.Context) (int, error) {
 		scenario := ScenarioFrom(ctx)
 		mask := 0
 		for i := 0; i < 8; i++ {
@@ -27,7 +27,7 @@ func TestScenarioBudgetRetainsOnlyCompletedResults(t *testing.T) {
 	if !errors.Is(err, ErrScenarioLimit) || !errors.As(err, &limit) {
 		t.Fatalf("err=%v", err)
 	}
-	if len(values) != maximumCompletedScenarios || len(values) != len(conditions) || limit.Completed != len(values) || limit.Attempts > maximumScenarios || limit.Pending == 0 {
+	if len(values) != inventory.DefaultMavenMaxCompleted || len(values) != len(conditions) || limit.Completed != len(values) || limit.Attempts > inventory.DefaultMavenMaxAttempts || limit.Pending == 0 {
 		t.Fatalf("values=%v conditions=%v limit=%+v", values, conditions, limit)
 	}
 	for i, value := range values {
@@ -43,7 +43,7 @@ func TestScenarioBudgetRetainsOnlyCompletedResults(t *testing.T) {
 
 func TestScenarioBudgetWithoutCompletedResults(t *testing.T) {
 	calls := 0
-	values, conditions, err := Explore(context.Background(), []JDKTarget{ProductionJDKs()}, func(ctx context.Context) (int, error) {
+	values, conditions, err := Explore(context.Background(), []JDKTarget{ProductionJDKs()}, inventory.MavenExplorationLimits{}, func(ctx context.Context) (int, error) {
 		ScenarioFrom(ctx).Choose(fmt.Sprintf("new:%d", calls))
 		calls++
 		return -1, nil
@@ -55,7 +55,7 @@ func TestScenarioBudgetWithoutCompletedResults(t *testing.T) {
 
 func TestScenarioBatchedReadsCompleteBeforeExpanding(t *testing.T) {
 	firstCompletedAt, calls := 0, 0
-	values, _, err := Explore(context.Background(), []JDKTarget{ProductionJDKs()}, func(ctx context.Context) (int, error) {
+	values, _, err := Explore(context.Background(), []JDKTarget{ProductionJDKs()}, inventory.MavenExplorationLimits{}, func(ctx context.Context) (int, error) {
 		calls++
 		scenario := ScenarioFrom(ctx)
 		for i := 0; i < 100; i++ {
@@ -66,7 +66,7 @@ func TestScenarioBatchedReadsCompleteBeforeExpanding(t *testing.T) {
 		}
 		return calls, nil
 	})
-	if !errors.Is(err, ErrScenarioLimit) || len(values) != maximumCompletedScenarios || firstCompletedAt != 2 {
+	if !errors.Is(err, ErrScenarioLimit) || len(values) != inventory.DefaultMavenMaxCompleted || firstCompletedAt != 2 {
 		t.Fatalf("completed=%d first=%d calls=%d err=%v", len(values), firstCompletedAt, calls, err)
 	}
 }
@@ -74,7 +74,7 @@ func TestScenarioBatchedReadsCompleteBeforeExpanding(t *testing.T) {
 func TestScenarioBatchedReadsPreserveEveryAssignment(t *testing.T) {
 	for _, count := range []int{3, 4} {
 		t.Run(fmt.Sprint(count), func(t *testing.T) {
-			values, _, err := Explore(context.Background(), []JDKTarget{ProductionJDKs()}, func(ctx context.Context) (int, error) {
+			values, _, err := Explore(context.Background(), []JDKTarget{ProductionJDKs()}, inventory.MavenExplorationLimits{}, func(ctx context.Context) (int, error) {
 				mask := 0
 				for i := 0; i < count; i++ {
 					if ScenarioFrom(ctx).Choose(fmt.Sprintf("flag:%d", i)) {
@@ -107,7 +107,7 @@ func TestScenarioBudgetDoesNotMaskExecutionFailures(t *testing.T) {
 				cause = context.DeadlineExceeded
 			}
 			completed := 0
-			values, conditions, err := Explore(ctx, []JDKTarget{ProductionJDKs()}, func(branch context.Context) (int, error) {
+			values, conditions, err := Explore(ctx, []JDKTarget{ProductionJDKs()}, inventory.MavenExplorationLimits{}, func(branch context.Context) (int, error) {
 				scenario := ScenarioFrom(branch)
 				scenario.Choose("choice")
 				if scenario.PendingCondition() == "" {
@@ -134,7 +134,7 @@ func TestScenarioBudgetDoesNotMaskExecutionFailures(t *testing.T) {
 
 func TestScenarioFrontierAdvancesAllTargets(t *testing.T) {
 	targets, _ := Targets("8,21", "")
-	values, conditions, err := Explore(context.Background(), targets, func(ctx context.Context) (int, error) {
+	values, conditions, err := Explore(context.Background(), targets, inventory.MavenExplorationLimits{}, func(ctx context.Context) (int, error) {
 		scenario := ScenarioFrom(ctx)
 		for i := 0; i < 8; i++ {
 			scenario.Choose(fmt.Sprintf("flag:%d", i))
@@ -158,5 +158,48 @@ func TestInvalidLegacyPatchAndOverflow(t *testing.T) {
 		if _, err := Targets(input, ""); err == nil {
 			t.Errorf("accepted %s", input)
 		}
+	}
+}
+
+func TestConfiguredExplorationPreservesCoverageAndBoundaries(t *testing.T) {
+	for _, test := range []struct {
+		name      string
+		limits    inventory.MavenExplorationLimits
+		completed int
+		limited   bool
+	}{
+		{"one completed", inventory.MavenExplorationLimits{MaxCompleted: 1}, 1, true},
+		{"all at exact boundary", inventory.MavenExplorationLimits{MaxCompleted: 8}, 8, false},
+		{"attempt boundary", inventory.MavenExplorationLimits{MaxAttempts: 1}, 0, true},
+	} {
+		t.Run(test.name, func(t *testing.T) {
+			values, conditions, err := Explore(context.Background(), []JDKTarget{ProductionJDKs()}, test.limits, func(ctx context.Context) (int, error) {
+				value := 0
+				for i := range 3 {
+					if ScenarioFrom(ctx).Choose(fmt.Sprintf("choice:%d", i)) {
+						value |= 1 << i
+					}
+				}
+				return value, nil
+			})
+			if len(values) != test.completed || len(conditions) != len(values) || errors.Is(err, ErrScenarioLimit) != test.limited {
+				t.Fatalf("values=%v conditions=%v err=%v", values, conditions, err)
+			}
+			seen := map[int]bool{}
+			for _, value := range values {
+				if seen[value] {
+					t.Fatal("duplicate scenario")
+				}
+				seen[value] = true
+			}
+		})
+	}
+	called := false
+	_, _, err := Explore(context.Background(), []JDKTarget{ProductionJDKs()}, inventory.MavenExplorationLimits{MaxAttempts: -1}, func(context.Context) (int, error) {
+		called = true
+		return 0, nil
+	})
+	if err == nil || called {
+		t.Fatal("invalid limits reached native resolution")
 	}
 }

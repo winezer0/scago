@@ -73,6 +73,8 @@ func (m *moduleContext) artifactManagement() map[string]modelDependency {
 		dep.value, dep.typeEvidence = m.artifactDependency(dep.value)
 		variant := dependencyKey(dep.value)
 		if previous, exists := result[variant]; exists {
+			previous = previous.resolveManagedVersion()
+			dep = dep.resolveManagedVersion()
 			merged := mergeDependency(previous, dep, false)
 			additional := dep.reference
 			// Resolver aliases select the first nonempty version/scope and union

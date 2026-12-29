@@ -71,6 +71,7 @@ func resolveWorkspace(ctx context.Context, files fs.FS, options ResolveOptions) 
 	options.Path = workspaceRoot
 	plan := &workspacePlan{sources: newProjectSources(files, options), inputs: map[string]*inventory.AnalysisInput{}, children: map[string][]string{}, failures: map[string]error{}, inputIssues: map[string][]inventory.Diagnostic{}, moduleEvidence: map[string][]declaredModule{}, selectionTraces: map[string]moduleSelectionTrace{},
 		analysis: inventory.Analysis{Mode: inventory.AnalysisWorkspace, Root: workspaceRoot, DiscoveryComplete: true}}
+	defer plan.sources.release()
 	if err := plan.discover(ctx); err != nil {
 		return inventory.Result{}, err
 	}
@@ -92,7 +93,11 @@ func resolveWorkspace(ctx context.Context, files fs.FS, options ResolveOptions) 
 	}
 	options.Origin = bound.Origin
 	plan.sources.options.Origin = bound.Origin
-	return plan.resolve(ctx, options, entries, targets)
+	result, err := plan.resolve(ctx, options, entries, targets)
+	if err != nil {
+		return inventory.Result{}, err
+	}
+	return plan.sources.publishResources(result)
 }
 
 func (plan *workspacePlan) names() []string {
@@ -160,6 +165,10 @@ func (plan *workspacePlan) readInput(ctx context.Context, name string) {
 }
 
 func sourceFailureReason(err error) string {
+	var resource *metadataLimitError
+	if errors.As(err, &resource) {
+		return resource.code
+	}
 	switch {
 	case errors.Is(err, errResolutionBudget):
 		return reasonDiscoveryLimit
@@ -220,11 +229,11 @@ func (plan *workspacePlan) resolve(ctx context.Context, options ResolveOptions, 
 		plan.analysis.Inputs = append(plan.analysis.Inputs, input)
 	}
 	document.Analysis = &plan.analysis
-	status := ""
+	status := inventory.StatusComplete
 	if len(entries) > 0 && len(document.Nodes) == 0 {
 		status = inventory.StatusFailed
 	}
-	return (inventory.Result{Origin: options.Origin, Status: status, Document: document}).Normalize()
+	return inventory.NewResult(document, inventory.Execution{Status: status})
 }
 
 func markResolutionInputs(relevant map[string]bool, modules []string, issues []inventory.Diagnostic) {
@@ -280,6 +289,10 @@ func (plan *workspacePlan) resolveEntry(ctx context.Context, options ResolveOpti
 }
 
 func entryFailure(entry string, err error) inventory.Diagnostic {
+	var resource *metadataLimitError
+	if errors.As(err, &resource) {
+		return resource.diagnostic()
+	}
 	if errors.Is(err, ErrInvalidPOM) || errors.Is(err, ErrLimit) {
 		return diagnostic(diagnosticInvalidModel, invalidModelMessage, entry)
 	}

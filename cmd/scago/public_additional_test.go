@@ -97,7 +97,7 @@ func assertAdditionalPublicSemantics(t *testing.T, name string, result inventory
 	doc := result.Document
 	scenarios := map[string]bool{}
 	for _, node := range doc.Nodes {
-		scenarios[node.Context["maven_scenario"]] = true
+		scenarios[node.Context["scenario"]] = true
 	}
 	wantScenarios := map[string]int{"gson": 16, "jackson-databind": 4, "commons-collections": 1, "netty-tcnative": 4, "spring-cloud-openfeign": 2}[name]
 	if len(scenarios) != wantScenarios {

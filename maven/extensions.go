@@ -210,11 +210,15 @@ func (sources *projectSources) readCoreExtensions(ctx context.Context) {
 		sources.coreExtensionError(filename, nil)
 		return
 	}
-	data, err := readSnapshot(ctx, sources.fs, filename, sources.options.MaxBytes)
+	data, err := readSnapshot(ctx, sources.fs, filename, sources.options.MaxBytes, sources.budget.metadata)
 	if errors.Is(err, fs.ErrNotExist) {
 		return
 	}
 	if err != nil {
+		if metadataFailure(err) {
+			sources.coreExtensions = append(sources.coreExtensions, sources.budget.metadata.issues...)
+			return
+		}
 		sources.coreExtensionError(filename, nil)
 		return
 	}
@@ -232,6 +236,10 @@ func (sources *projectSources) readCoreExtensions(ctx context.Context) {
 	}
 	if decoder(xmlData).Decode(&document) != nil {
 		sources.coreExtensionError(filename, data)
+		return
+	}
+	if err := sources.budget.metadata.retain(fileModelPrefix+filename, filename, int64(len(data))); err != nil {
+		sources.coreExtensions = append(sources.coreExtensions, sources.budget.metadata.issues...)
 		return
 	}
 	digest := sha256.Sum256(data)

@@ -43,7 +43,7 @@ func (plan *workspacePlan) probeModules(ctx context.Context, name string, target
 	}
 	options := plan.sources.options
 	options.Path, options.entry = name, name
-	_, _, err = mavenversion.Explore(mavenversion.WithTargetOS(ctx, options.Environment.OS), targets, func(branch context.Context) (inventory.Document, error) {
+	_, _, err = mavenversion.Explore(mavenversion.WithTargetOS(ctx, options.Environment.OS), targets, options.Exploration, func(branch context.Context) (inventory.Document, error) {
 		r := newResolution(branch, plan.sources, options)
 		r.discovering = true // Structural discovery must not resolve BOMs or dependencies.
 		model, err := r.fileModel(name)

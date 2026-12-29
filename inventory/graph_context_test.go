@@ -11,7 +11,7 @@ import (
 func TestDirectOnlyRetainsUnknownAfterPersistence(t *testing.T) {
 	for _, direct := range []bool{false, true} {
 		t.Run(map[bool]string{false: "unknown", true: "known direct"}[direct], func(t *testing.T) {
-			result, err := (Result{Document: Document{Components: []Component{{PURL: "pkg:maven/g/library@1", Direct: direct}}}}).Normalize()
+			result, err := (Result{Status: StatusComplete, Document: Document{Components: []Component{{PURL: "pkg:maven/g/library@1", Direct: direct}}}}).Normalize()
 			if err != nil {
 				t.Fatal(err)
 			}
@@ -108,19 +108,19 @@ func TestGraphOwnershipIsValidatedAtReadAndBinding(t *testing.T) {
 	}
 }
 
-func TestSchema13RejectsOldDocumentsAndResults(t *testing.T) {
+func TestSchema14RejectsOldDocumentsAndResults(t *testing.T) {
 	result, err := (Result{Document: Document{Components: []Component{{PURL: "pkg:maven/g/library@1"}}}}).Normalize()
 	if err != nil {
 		t.Fatal(err)
 	}
-	if result.SchemaVersion != "1.3" || result.Document.SchemaVersion != "1.3" {
+	if result.SchemaVersion != "1.4" || result.Document.SchemaVersion != "1.4" {
 		t.Fatal("unexpected wire schema")
 	}
 	data, err := json.Marshal(result)
 	if err != nil {
 		t.Fatal(err)
 	}
-	for _, schema := range []string{"1.0", "1.1", "1.2"} {
+	for _, schema := range []string{"1.0", "1.1", "1.2", "1.3"} {
 		t.Run(schema, func(t *testing.T) {
 			changed := bytes.ReplaceAll(data, []byte(`"schema_version":"`+SchemaVersion+`"`), []byte(`"schema_version":"`+schema+`"`))
 			var restored Result
@@ -182,7 +182,7 @@ func TestDirectOnlyKeepsExplicitUnknownBehindRemovedPath(t *testing.T) {
 func TestResolutionContextRejectsSecretValuesAndBadIdentity(t *testing.T) {
 	for _, context := range []*ResolutionContext{
 		{Policy: "test", Fingerprint: "invalid"},
-		{Policy: "test", Fingerprint: strings.Repeat("a", 64), Environment: Environment{Maven: MavenEnvironment{Properties: map[string]string{"token": "secret"}}}},
+		{Policy: "test", Fingerprint: strings.Repeat("a", 64), Maven: &MavenResolutionContext{Environment: MavenEnvironment{Properties: map[string]string{"token": "secret"}}}},
 	} {
 		if _, err := Marshal(Document{Resolution: context}); err == nil {
 			t.Fatal("invalid public configuration was serialized")

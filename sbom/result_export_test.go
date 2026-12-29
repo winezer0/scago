@@ -16,6 +16,7 @@ func TestResultExportCarriesCoverageWithoutChangingCandidates(t *testing.T) {
 		gap          bool
 	}{
 		{"complete", inventory.StatusComplete, nil, false},
+		{"unknown", "", nil, false},
 		{"partial", inventory.StatusPartial, nil, true},
 		{"downgraded", inventory.StatusComplete, nil, true},
 		{"explicit scope", inventory.StatusComplete, &inventory.Scope{ExcludeDev: true}, false},
@@ -38,7 +39,7 @@ func TestResultExportCarriesCoverageWithoutChangingCandidates(t *testing.T) {
 				properties[property.Name] = property.Value
 			}
 			wantStatus := inventory.StatusComplete
-			if test.gap {
+			if test.gap || test.status == "" {
 				wantStatus = inventory.StatusPartial
 			}
 			wantScope := `{}`
@@ -51,6 +52,9 @@ func TestResultExportCarriesCoverageWithoutChangingCandidates(t *testing.T) {
 			if test.gap && properties["scago:incomplete-reasons"] != `["metadata_unavailable"]` {
 				t.Fatal("execution-level coverage reason was lost")
 			}
+			if test.status == "" && properties["scago:incomplete-reasons"] != `["analysis_coverage_unknown"]` {
+				t.Fatal("unknown producer coverage was lost")
+			}
 			parsed, err := Parse(data, FormatCycloneDXJSON, "", 0, 0)
 			if err != nil {
 				t.Fatal(err)
@@ -62,7 +66,7 @@ func TestResultExportCarriesCoverageWithoutChangingCandidates(t *testing.T) {
 			for _, diagnostic := range parsed.Document.Diagnostics {
 				incomplete = incomplete || diagnostic.Incomplete()
 			}
-			if incomplete != test.gap {
+			if incomplete != (test.gap || test.status == "") {
 				t.Fatal("producer partial was hidden or complete claim proved a gap")
 			}
 			plain, err := MarshalCycloneDX(input.Document)

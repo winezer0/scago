@@ -116,7 +116,7 @@ func (r *resolution) applyProfiles(m *effectiveModel, elements []Element) {
 	scenario := mavenversion.ScenarioFrom(r.ctx)
 	graphDefault := false
 	for _, profile := range profiles {
-		graphDefault = graphDefault || !disabled[profile.ID] && profile.Activation.ActiveByDefault && profileRelevant(profile)
+		graphDefault = graphDefault || !disabled[profile.ID] && profile.Activation.ActiveByDefault && m.profileDirectEffects(profile)
 	}
 	type selected struct {
 		profile    modelProfile
@@ -152,12 +152,12 @@ func (r *resolution) applyProfiles(m *effectiveModel, elements []Element) {
 			}
 			continue
 		}
-		lazy := !graphDefault && profile.Properties != nil && !profileDirectEffects(profile)
+		lazy := !graphDefault && profile.Properties != nil && !m.profileDirectEffects(profile)
 		match, certain := scenario.EvaluateActivation(conditions...)
-		if !certain && !lazy && (graphDefault || profileRelevant(profile)) {
+		if !certain && !lazy && (graphDefault || m.profileRelevant(profile)) {
 			match = scenario.Activate(conditions...)
 		}
-		if !certain && !profileRelevant(profile) && !graphDefault {
+		if !certain && !m.profileRelevant(profile) && !graphDefault {
 			issue := diagnostic(inventory.DiagnosticProfileActivationUnknown, "Graph-neutral Maven profile activation is unknown.", m.reference.Location.Path)
 			issue.Profile, issue.Category, issue.CoverageImpact = profile.ID, inventory.DiagnosticPolicy, inventory.CoverageNone
 			m.diagnostics = append(m.diagnostics, issue)
@@ -171,7 +171,7 @@ func (r *resolution) applyProfiles(m *effectiveModel, elements []Element) {
 	for _, selection := range append(defaults, active...) {
 		profile := selection.profile
 		isDefault := profile.Activation.ActiveByDefault && selection.lazy && len(selection.conditions) == 0 && !explicit[profile.ID]
-		if isDefault && profileDirectEffects(profile) {
+		if isDefault && m.profileDirectEffects(profile) {
 			if suppressor, suppressed := firstActiveProfile(scenario, suppressors, suppressorIDs); suppressed {
 				m.profileSelections[profile.ID] = profileSelection{reason: reasonProfileDefaultSuppressed, suppressor: suppressor}
 				continue
@@ -215,17 +215,17 @@ func firstActiveProfile(scenario *mavenversion.Scenario, conditions [][]mavenver
 	return "", false
 }
 
-func profileRelevant(profile modelProfile) bool {
-	return profileDirectEffects(profile) || profile.Properties != nil
+func (m *effectiveModel) profileRelevant(profile modelProfile) bool {
+	return m.profileDirectEffects(profile) || profile.Properties != nil
 }
-func profileDirectEffects(profile modelProfile) bool {
+func (m *effectiveModel) profileDirectEffects(profile modelProfile) bool {
 	extensions, err := modelExtensions(profile.Additional)
 	for _, extension := range extensions {
 		if extension.enabled.Present {
 			return true
 		}
 	}
-	return len(profile.Dependencies)+len(profile.Managed)+len(profile.Modules)+len(profile.Repositories) > 0 || err != nil
+	return len(profile.Dependencies)+len(profile.Managed)+len(profile.Repositories) > 0 || m.filename != "" && len(profile.Modules) > 0 || err != nil
 }
 
 func (r *resolution) activation(owner *effectiveModel, activation profileActivation) ([]mavenversion.ActivationCondition, bool, bool) {

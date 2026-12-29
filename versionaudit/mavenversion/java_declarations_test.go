@@ -2,6 +2,7 @@ package mavenversion
 
 import (
 	"context"
+	"github.com/winezer0/scago/inventory"
 	"slices"
 	"testing"
 )
@@ -27,7 +28,7 @@ func TestJavaDeclarationsKeepAllSources(t *testing.T) {
 
 func TestScenariosRejectComplementaryRangeCombination(t *testing.T) {
 	targets, _ := Targets("", "")
-	values, _, err := Explore(context.Background(), targets, func(ctx context.Context) ([2]bool, error) {
+	values, _, err := Explore(context.Background(), targets, inventory.MavenExplorationLimits{}, func(ctx context.Context) ([2]bool, error) {
 		s := ScenarioFrom(ctx)
 		return [2]bool{s.JDK("[11,)"), s.JDK("(,11)")}, nil
 	})

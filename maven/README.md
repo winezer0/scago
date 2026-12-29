@@ -26,11 +26,15 @@ SDK 不隐式添加中央仓库，不发现主机 settings、本地仓库或构�
 
 继承按插值后的 group/artifact/type/classifier 合并，保留子声明的原始版本和 scope，同时继承缺省版本、scope、optional 与排除。子模型管理项优先于继承项，直接管理项优先于导入 BOM，同级 BOM 首项优先；BOM 属性在 BOM 自身上下文求值。
 
+管理表先确定匹配键，普通管理版本推迟到实际采用时读取条件属性；显式版本不触发被覆盖管理版本的分支。物理身份别名发生冲突时仍须求值，以保留首个非空版本及排除合并语义，尚未承诺消除所有未使用条目的探索。BOM 导入版本仍须在加载前求值，导入项保留定义 BOM 的属性上下文，继承项使用消费子模型的属性。默认 profile 只有属性时按实际读取延迟判定抑制；含依赖、模块等直接效果时仍完整探索。远程 parent/BOM/依赖描述文件的 modules 不选择本地源码，源码聚合项目的 modules 则继续保留独立条件和选择边界。
+
+复用仅限本次扫描已经接受的原始来源与现有版本目录；有效模型、管理版本求值和 OS 会话仍属于各自目标假设，不跨场景或扫描缓存。延迟求值沿用原有字段证据与模型插值 → 会话转换顺序，不按组件集合相同合并图。针对性回归见 condition_influence_test.go、condition_management_test.go、condition_isolation_test.go；实测结果见实施记录。
+
 插值逐字段保留实际读取的属性定义及其快照，嵌套变量同时保留中间定义；父 POM、BOM 和激活 profile 的来源不会退化为引用变量的子 POM。继承和管理只转移实际采用字段的证据，已被子声明或用户属性覆盖的定义不冒充最终来源。声明、版本决策、非传播声明及 relocation 步骤都携带相关证据；用户属性仅记录配置来源与指纹，不在配置上下文中回显属性值。
 
 解析顺序为选中模型/reactor 构造、会话扩展准备、模块策略生成、依赖描述和图仲裁。扩展证明与诊断在会话准备阶段取得，模块上下文独立拥有制品处理器和物理管理表；`buildGraph` 不再改写有效模型，仲裁重试不重复扩展准备。核心扩展及已确认的会话影响按入口/场景记录。已验证的 os-maven-plugin 在所有选中模型完成后统一转换依赖字段；组件属性缺口与模块选择完整性分开，未知扩展仍保持原有保守边界。
 
-`Resolve` 在分支前冻结显式环境和仓库设置，默认值生效后计算配置指纹。两种内部 JSON 都保存 `Document.resolution`，目标环境复用公共 `Environment`，Maven 位于 `resolution.environment.maven`。回调只记录是否存在，凭据和属性值仅参与指纹；调用方自有 `Origin.ConfigFingerprint` 不被覆盖。每个模块/场景发布明确 `Graph` 与 `Node.graph_id/directness`，公共校验会拒绝跨入口、模块或场景误连；结果仍由 inventory 包统一保存、重读和投影。
+`Resolve` 在分支前冻结显式环境和仓库设置，默认值生效后计算配置指纹。两种内部 JSON 都保存 `Document.resolution`，通用上下文不绑定生态，Maven 专属输入位于可选 `resolution.maven`，目标事实位于 `resolution.maven.environment`，复用 `MavenEnvironment`。回调只记录是否存在，凭据和属性值仅参与指纹；调用方自有 `Origin.ConfigFingerprint` 不被覆盖。每个模块/场景发布明确 `Graph` 与 `Node.graph_id/directness`，公共校验会拒绝跨入口、模块或场景误连；结果仍由 inventory 包统一保存、重读和投影。
 
 模型继承和管理注入使用声明的 type/classifier；进入依赖图前再转换为实际扩展名/classifier，避免将 `test-jar` 和 `jar + tests` 当作两个冲突身份。内置处理覆盖 test-jar、java-source、javadoc、ejb-client、ejb 和 maven-plugin；显式 classifier 优先。管理项顺序固定，物理身份别名使用首个非空版本/scope并合并排除，保留参与管理的来源。原始类型通过声明 context 保留，项目 packaging 通过根节点 context 保留。
 
@@ -54,6 +58,10 @@ go run ./cmd/scago -path C:\projects\example -repo https://maven.aliyun.com/repo
 | `-timeout 10m` | 任务总预算 |
 | `-request-timeout 30s` | 单个远程资源预算；两次尝试共用此预算 |
 | `-max-bytes 4194304` | 每个源码输入（POM、Wrapper JAR/配置）大小，最多 64 MiB；远程 POM 使用 SDK 默认 4 MiB |
+| `-max-scenario-attempts 0` | 每次独立条件探索默认 128 次尝试；负数拒绝 |
+| `-max-completed-scenarios 0` | 每次独立探索默认 16 个完成场景；场景可含多个模块图 |
+| `-max-read-bytes 0` | 整次任务累计消费原始输入，默认 1073741824 字节（1 GiB） |
+| `-max-retained-metadata-bytes 0` | 整次任务保留元数据逻辑字节，默认 536870912（512 MiB），不是堆内存 |
 | `-max-models 0` | 整次分析的不同源码路径、GAV/仓库配置请求数；默认 10000，计入在途和失败请求 |
 | `-max-model-depth 0` | parent/BOM 构建栈及模块嵌套层级，包含根；默认 128 |
 | `-max-graph-depth 0` | 从各项目根开始的依赖边深度；默认 256，边界处无后代则完整 |
@@ -84,7 +92,7 @@ SDK 仍调用同一个 `Resolve`，设置 `ResolveOptions.Workspace=true`，`Pat
 
 先用原有有效模型及条件分支机制展开普通模块和所有 profile 的模块声明，保留 inactive profile 自身属性、父属性和用户属性。结构归属不激活 profile，不创建依赖事实；XML 可解析但缺少 artifactId 的 POM 仍可声明模块，身份校验失败不能导致其子模块自行成为独立入口。已声明但未选中的模块保持 `unselected`，目录中未被声明的 POM 成为独立入口；循环归属按路径选择确定入口并报告循环，不能把循环的后代误当唯一入口。路径属性无法展开时报告原因，保留独立候选，避免静默漏扫。`${basedir}`、`${project.basedir}`、`${pom.basedir}` 在模块路径中以声明 POM 所在目录解释，两种模式复用同一规则。
 
-每个入口使用自己的 reactor、有效模型、版本仲裁和最近 `.mvn` 调用范围；只共享本次扫描已接受的原始资源和已有资源限制。同 GAV 的另一个独立项目不授权源码替代，仍从显式公共仓库读取依赖；明确的相对 parent 与当前 reactor 内源码引用继续有效。节点及相关记录以 `maven_entry` 区分入口，`module` 保留快照相对路径，条件仍使用 `maven_scenario`。
+每个入口使用自己的 reactor、有效模型、版本仲裁和最近 `.mvn` 调用范围；只共享本次扫描已接受的原始资源和已有资源限制。同 GAV 的另一个独立项目不授权源码替代，仍从显式公共仓库读取依赖；明确的相对 parent 与当前 reactor 内源码引用继续有效。节点及相关记录以 `entry` 区分入口，`module` 保留快照相对路径，条件仍使用 `scenario`。
 
 两种内部 JSON 格式都保留 `Document.analysis`：`inputs` 列出 entry/module/unselected/invalid/excluded、路径、原因、已接受文件字节摘要、声明方和逐入口 `selections`；`projects` 列出入口、原始完整解析状态、成功构建模型的模块、诊断码及 `selection_complete`。选择记录与解析是否成功分开：已选中的缺失/损坏模块仍是 active/conditional，模型深度或图保留上限不能把它改成未激活。单入口不增加该字段。覆盖状态同时考虑发现是否完整、各入口状态及 unexplored 输入；错误配置或整体取消仍返回 error，局部坏 POM 不丢弃其他结果。源项目身份与被依赖角色可以共存，不能仅用外部组件数量衡量覆盖。
 
@@ -124,7 +132,7 @@ SDK 仍调用同一个 `Resolve`，设置 `ResolveOptions.Workspace=true`，`Pat
 
 范围重选后重新核验选中描述文件的迁移，版本选择与完整别名身份在当前模块内共同收敛。只有获胜声明提供后代及路径排除；同一冲突组的直接 scope 保留第一条直接声明并向后传播，符合 Maven JavaScopeSelector。无交集的硬范围保留约束及唯一的未知版本节点，不能被另一条别名恢复成具体版本，不能展开任意旧闭包；其他已知依赖仍保留。相关回归见 `relocation_mediation_test.go`、`relocation_combinations_test.go`，原生 Maven 3.9.9 合成项目验收和失败尝试见实施记录。冲突分组及选择依据为 [ConflictMarker](https://github.com/apache/maven-resolver/blob/maven-resolver-1.9.22/maven-resolver-util/src/main/java/org/eclipse/aether/util/graph/transformer/ConflictMarker.java) 和 [NearestVersionSelector](https://github.com/apache/maven-resolver/blob/maven-resolver-1.9.22/maven-resolver-util/src/main/java/org/eclipse/aether/util/graph/transformer/NearestVersionSelector.java)。
 
-`replacement` 决策以 `value_kind=package` 逐步保留原/目标 PURL（含版本及 qualifiers）、原始声明引用、描述文件快照及迁移元素位置；声明的 `subject_purl` 锚定第一步来源。迁移之间的目标管理，以及最后的版本仲裁，以 package mediation 显式连接；原始版本表达式到最终版本的决策另以 version 表达，二者不会互相覆盖。共享 `DeclarationResolutions` 因此可核验完整路径，并返回与图一致的最终身份和版本。内部 JSON 使用 schema 1.3，见 [公共契约](../inventory/README.md)。声明原始版本和作用域保持原文。父模型读取、BOM 导入和源码 reactor/项目根不自动更换身份；relocation 不从 parent 继承，也不从 profile 的 distributionManagement 注入，符合 [Maven 3.9.9 ModelMerger](https://github.com/apache/maven/blob/maven-3.9.9/maven-model/src/main/java/org/apache/maven/model/merge/ModelMerger.java) 的合并边界。消费规则依据为 [Maven 描述文件读取器](https://github.com/apache/maven/blob/maven-3.9.9/maven-resolver-provider/src/main/java/org/apache/maven/repository/internal/DefaultArtifactDescriptorReader.java)、[依赖收集器](https://github.com/apache/maven-resolver/blob/maven-resolver-1.9.22/maven-resolver-impl/src/main/java/org/eclipse/aether/internal/impl/collect/df/DfDependencyCollector.java) 及 [迁移指南](https://maven.apache.org/guides/mini/guide-relocation.html)。
+`replacement` 决策以 `value_kind=package` 逐步保留原/目标 PURL（含版本及 qualifiers）、原始声明引用、描述文件快照及迁移元素位置；声明的 `subject_purl` 锚定第一步来源。迁移之间的目标管理，以及最后的版本仲裁，以 package mediation 显式连接；原始版本表达式到最终版本的决策另以 version 表达，二者不会互相覆盖。共享 `DeclarationResolutions` 因此可核验完整路径，并返回与图一致的最终身份和版本。内部 JSON 使用 schema 1.4，见 [公共契约](../inventory/README.md)。声明原始版本和作用域保持原文。父模型读取、BOM 导入和源码 reactor/项目根不自动更换身份；relocation 不从 parent 继承，也不从 profile 的 distributionManagement 注入，符合 [Maven 3.9.9 ModelMerger](https://github.com/apache/maven/blob/maven-3.9.9/maven-model/src/main/java/org/apache/maven/model/merge/ModelMerger.java) 的合并边界。消费规则依据为 [Maven 描述文件读取器](https://github.com/apache/maven/blob/maven-3.9.9/maven-resolver-provider/src/main/java/org/apache/maven/repository/internal/DefaultArtifactDescriptorReader.java)、[依赖收集器](https://github.com/apache/maven-resolver/blob/maven-resolver-1.9.22/maven-resolver-impl/src/main/java/org/eclipse/aether/internal/impl/collect/df/DfDependencyCollector.java) 及 [迁移指南](https://maven.apache.org/guides/mini/guide-relocation.html)。
 
 迁移环、无效/未展开目标、目标缺失或既有模型限制均报告 partial，保留最后可确认身份和其他已知组件，不使用旧依赖闭包冒充成功。每条迁移及目标管理链共享模型深度检查、任务模型准入和原始资源缓存，没有新 CLI 限制参数。无法读取冲突声明的描述文件时，其是否迁移到其他身份仍未知，另一路版本获胜不能消除该覆盖缺口。
 
@@ -142,7 +150,7 @@ SDK 仍调用同一个 `Resolve`，设置 `ResolveOptions.Workspace=true`，`Pat
 
 可变 SNAPSHOT 的 metadata 选择只在其选定 POM 被接受后冻结，避免条件分支切换时追到新的时间戳；选定 POM 缺失或无效时仍允许后续尝试恢复。基础 POM → metadata → 选定 POM 的原有顺序保持。
 
-支持 UTF-8（含 BOM）、显式 ASCII 和 ISO-8859-1；后者转换最多扩张两倍，摘要仍取原始字节。拒绝其他编码、DTD、非法 XML、外来命名空间和重复单值字段。默认 POM 限制为 4 MiB、64 层、100000 个元素；模型准入、parent/BOM 与模块深度、依赖图深度、跨模块及条件的节点/组件/记录预算已统一。条件探索仍复用既有最多 128 次尝试、16 个完成图的限制。累计元数据字节和进程内存上限尚未单独实现。
+支持 UTF-8（含 BOM）、显式 ASCII 和 ISO-8859-1；后者转换最多扩张两倍，摘要仍取原始字节。拒绝其他编码、DTD、非法 XML、外来命名空间和重复单值字段。默认 POM 限制为 4 MiB、64 层、100000 个元素；模型准入、parent/BOM 与模块深度、依赖图深度、跨模块及条件的节点/组件/记录预算已统一。条件探索仍复用既有最多 128 次尝试、16 个完成目标场景的限制，一个场景可包含多个模块图。累计元数据字节和进程内存上限尚未单独实现。
 
 扩展识别覆盖 `<build><extensions>`、已启用的 `<build><plugins><plugin><extensions>` 与源码入口范围内 `.mvn/extensions.xml`。扩展不执行，无法确认的项目/继承/核心扩展影响报告 incomplete，同时保留已解析组件；依赖描述文件及其父模型的构建扩展只保留 `coverage_impact=none` 信息，BOM 的构建配置不导入使用者。这与 [Maven 3.9.9 描述文件读取器](https://github.com/apache/maven/blob/maven-3.9.9/maven-resolver-provider/src/main/java/org/apache/maven/repository/internal/DefaultArtifactDescriptorReader.java) 的插件处理边界一致。每条扩展诊断保留坐标、类型、所属 profile、POM/核心配置路径、元素位置与原始字节 SHA-256。
 
@@ -152,7 +160,7 @@ SDK 仍调用同一个 `Resolve`，设置 `ResolveOptions.Workspace=true`，`Pat
 
 `kr.motd.maven:os-maven-plugin:1.7.1` 仅在发布 POM/JAR 及注册描述通过精确验证后建模 `afterProjectsRead`。从显式目标 OS/arch 按该版本的规范化规则取得 `os.detected.name`、`os.detected.arch` 和可确定的 `os.detected.classifier`，统一转换所有选中模块的依赖及管理项，包括 groupId/artifactId/version/classifier/systemPath/exclusions；不执行扩展类或构建目标。模型管理注入先于该转换，不能用转换后新匹配的 classifier 补出原本缺失的版本。原始声明、实际属性来源、目标配置与扩展发布证明保留。
 
-转换不修改项目坐标、profile/modules、scope/type/optional，也不重新激活源码 profile。之后读取的远程描述文件使用注入的仓库系统属性，优先级低于该描述文件属性及显式用户属性；远程属性激活也使用这层系统输入。先前作为 parent/BOM 读取的远程有效模型按阶段重建，原始响应继续复用。`classifierWithLikes` 按扩展的特殊规则选择当前入口项目属性，再取用户属性，与普通依赖插值的优先级分开。当前解析策略为 `scago-maven/v7`，内部 JSON 使用 schema 1.3。v7 增加类型化目标事实与 Wrapper 实例；v6 修正非特殊 OS family 的 os.name 子串判定，保留缺少目标名称时的未知分支，并补齐 winnt 与 win9x 的区分；原生 Maven 3.9.9 激活器核验见实施记录。
+转换不修改项目坐标、profile/modules、scope/type/optional，也不重新激活源码 profile。之后读取的远程描述文件使用注入的仓库系统属性，优先级低于该描述文件属性及显式用户属性；远程属性激活也使用这层系统输入。先前作为 parent/BOM 读取的远程有效模型按阶段重建，原始响应继续复用。`classifierWithLikes` 按扩展的特殊规则选择当前入口项目属性，再取用户属性，与普通依赖插值的优先级分开。当前解析策略为 `scago-maven/v9`，内部 JSON 使用 schema 1.4。v9 增加统一的有效探索、累计元数据配置及指纹；v8 按实际采用的管理版本读取条件属性，并区分源码模块与远程描述文件模块；v7 增加类型化目标事实与 Wrapper 实例；v6 修正非特殊 OS family 的 os.name 子串判定，保留缺少目标名称时的未知分支，并补齐 winnt 与 win9x 的区分；原生 Maven 3.9.9 激活器核验见实施记录。
 
 目标输入现支持 JVM bitness、Linux ID/ID_LIKE/VERSION_ID；未知/明确不存在的表达见 [公共契约](../inventory/README.md#类型化目标事实与工具用途)。仅在已验证 OS 会话注入阶段使用这些事实，不反向激活源码 profile；未提供时保持未知，不按 arch 猜 JVM 位数，不读取扫描宿主文件。classifier 后缀按请求 like 的先后顺序选第一个匹配项，较早项未知时不能跳到较晚项猜结果。`os.detected.version` 系列没有进入该扩展的 late 字典。未解属性只有实际保留的依赖仍使用时才产生 `mvn_os_property_unknown`，未使用的管理项、构建工具配置和被省略的传递可选/test 边不因此降低组件覆盖。Maven 在扩展前就会拒绝未解的依赖版本；scago 可继续审计并保留恢复出的依赖，但以 `mvn_model_invalid` 报告 partial，不将其当作原生有效模型。
 
@@ -271,3 +279,19 @@ Gson/OpenFeign 全未知时触及既有条件探索上限，保留完成分支�
     go test ./cmd/scago -run '^TestPublic(SourceProjects|WorkspaceProjects|Relocation|AdditionalProjects|TargetEnvironmentProjects)$' -v -count=1 -timeout=20m
 
 实际结果、旧引擎独立采集及差异原因见实施记录。普通 profile、默认抑制、自动 OS/env/JDK、显式启停与未知目标日常回归见 CLI 的 profile_audit_test.go，目标事实和工具边界见 Maven 的 target_facts_test.go、wrapper*_test.go 及 CLI tool_audit_test.go。
+
+### 探索配置与覆盖优先（v9）
+
+SDK 通过 ResolveOptions.Exploration（inventory.MavenExplorationLimits）设置 MaxAttempts/MaxCompleted；CLI 对应 -max-scenario-attempts/-max-completed-scenarios。0 分别采用 128/16，负数拒绝，显式正数不另加隐藏上限。限制统一传入实际依赖解析和工作区模块归属探测；每次独立探索分别计量，完成场景不是完成图数。它们随有效配置保存并影响指纹。增加完成场景上限时也须保证尝试上限足够，达到任一限制而仍有前沿就保持 partial，已经穷尽则允许在精确边界 complete。
+
+本轮以必要覆盖为优先：不通过删除真实条件、候选或路径来节省资源。构造回归证明低上限仍保留确定依赖，提高到 32 后保留全部 5 个条件依赖。冻结 390 份响应、全未知环境、MaxAttempts=512 的独立 CLI 测量：Gson 在完成上限 16 时 partial，32/64 时 complete（58 候选、224 图）；OpenFeign 在 16/32/64 时仍 partial（182 候选，80/160/320 图）。这些测量均没有新增仓库响应，不能把候选相同误当成所有条件路径已覆盖。默认保留 128/16，不把一次样本的完成数当作所有项目的通用值；需要扩大未知环境覆盖时显式提高两项配置，未穷尽仍保持 partial。
+
+SDK ResolveOptions.MetadataLimits（inventory.MavenMetadataLimits）和 CLI 的 -max-read-bytes / -max-retained-metadata-bytes 统一配置累计读取与保留逻辑字节。输入 0 采用 1 GiB / 512 MiB，负数拒绝；有效值保存到 resolution.maven.metadata_limits 并影响指纹。它们是异常保护，九项目 18 组默认配置验收没有触发。当前 Gson/OpenFeign 全未知 partial 仍来自探索前沿，不能归因为新增字节限制。
+
+计量覆盖源码 POM、远程描述文件、版本目录原始 XML、SNAPSHOT 选择元数据、Local/Versions 回调、核心扩展及其校验 JAR、Wrapper 配置和源码 JAR。读取按 SDK 实际收到的正文/输入计，失败与重试累计；缓存命中不重新读取。保留按已接受输入原始大小计，同一任务来源只计一次，未缓存目录不计为保留；原生目录与回调列表分别使用 XML 原始字节/返回字符串 UTF-8 字节总和。不将压缩包内已计原始归档的派生条目再次计量。此值不是网络流量、实际 Go 堆或累计分配量。回调自身 I/O 与内存仍由调用方限制。
+
+流式读取在恰好达到边界时允许最多一个探测字节确认 EOF，该字节计入实际读取量；发现超限后不接受截断数据，也不继续获取新来源，已接受缓存仍可用。达到保留上限时不提交未准入模型，但允许后续更小的有效输入按剩余额度准入。超限报告 mvn_metadata_read_limit / mvn_metadata_retention_limit，保留已经确认的声明、版本、条件和路径；缺失闭包保持未知，不能按“未激活”隐藏，也不自动退回另一种分析模式。任务返回后释放任务元数据存储，结果证据已独立拥有。
+
+复用优化仅改进声明证据的局部构造缓冲和等值比较，保留字段顺序与去重语义，不共享有效模型或跨场景缓冲。冻结 390 份响应，Gson/OpenFeign 的明确、全未知及扩大探索上限各进行优化前后两轮独立 CLI，共 24 次；仅排除生成时间后，六组完整结果摘要各自一致。四组公共项目采样累计分配从 pprof 的 12679.44 MB 降至 11041.71 MB（约 12.9%，非峰值内存），不据一次耗时样本承诺吞吐提升。
+
+最终九项目 18 组 CLI 保存/回读及标准候选往返全部通过；明确目标均 complete，全未知 Gson/OpenFeign partial，其他 complete。Gson、Netty、OpenFeign 的明确 OS/未知 OS 六次冻结三引擎采集全部有效，人工核查的组件、工具、图及诊断差异见 implementation-notes。此前 1.3 和本轮各阶段原始产物均保留。

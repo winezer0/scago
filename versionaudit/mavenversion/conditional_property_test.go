@@ -2,6 +2,7 @@ package mavenversion
 
 import (
 	"context"
+	"github.com/winezer0/scago/inventory"
 	"slices"
 	"testing"
 )
@@ -9,7 +10,7 @@ import (
 func TestConditionalPropertyRead(t *testing.T) {
 	targets, _ := Targets("21", "")
 	for _, read := range []bool{false, true} {
-		results, _, err := Explore(context.Background(), targets, func(ctx context.Context) (string, error) {
+		results, _, err := Explore(context.Background(), targets, inventory.MavenExplorationLimits{}, func(ctx context.Context) (string, error) {
 			s := ScenarioFrom(ctx)
 			var value *ConditionalProperty[string]
 			for i := 0; i < 100; i++ {
@@ -35,7 +36,7 @@ func TestConditionalPropertyRead(t *testing.T) {
 
 func TestConditionalPropertyDefaultSuppression(t *testing.T) {
 	targets, _ := Targets("21", "")
-	results, _, err := Explore(context.Background(), targets, func(ctx context.Context) (string, error) {
+	results, _, err := Explore(context.Background(), targets, inventory.MavenExplorationLimits{}, func(ctx context.Context) (string, error) {
 		scenario := ScenarioFrom(ctx)
 		a := []ActivationCondition{PropertyActivation("env.A", "")}
 		b := []ActivationCondition{PropertyActivation("env.B", "")}
@@ -54,7 +55,7 @@ func TestConditionalPropertyDefaultSuppression(t *testing.T) {
 
 func TestConditionalPropertyKnownSuppressionDoesNotFork(t *testing.T) {
 	targets, _ := Targets("21", "")
-	results, _, err := Explore(context.Background(), targets, func(ctx context.Context) (string, error) {
+	results, _, err := Explore(context.Background(), targets, inventory.MavenExplorationLimits{}, func(ctx context.Context) (string, error) {
 		scenario := ScenarioFrom(ctx)
 		value := &ConditionalProperty[string]{
 			Scenario: scenario,
@@ -70,7 +71,7 @@ func TestConditionalPropertyKnownSuppressionDoesNotFork(t *testing.T) {
 
 func TestConditionalPropertyInactiveOverrideDoesNotReadSuppression(t *testing.T) {
 	targets, _ := Targets("21", "")
-	results, _, err := Explore(context.Background(), targets, func(ctx context.Context) (string, error) {
+	results, _, err := Explore(context.Background(), targets, inventory.MavenExplorationLimits{}, func(ctx context.Context) (string, error) {
 		value := &ConditionalProperty[string]{
 			Scenario:   ScenarioFrom(ctx),
 			Conditions: []ActivationCondition{JDKActivation("[8,9)")},

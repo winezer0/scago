@@ -139,7 +139,7 @@ class ReplayTests(unittest.TestCase):
 
     def test_wire_schema_is_bound_to_each_engine(self):
         for name, expected in replay.INVENTORY_SCHEMAS.items():
-            for schema in ["1.0", "1.1", "1.2", "1.3", "99"]:
+            for schema in ["1.0", "1.1", "1.2", "1.3", "1.4", "99"]:
                 with self.subTest(name=name, schema=schema), tempfile.TemporaryDirectory() as temporary:
                     root = Path(temporary)
                     source = root / "original"

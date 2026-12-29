@@ -28,8 +28,9 @@ const (
 // Scan projects one POM into the shared inventory. It performs no network or
 // filesystem access, interpolation, build, metadata lookup or version mediation.
 // Dependencies are versionless components with original declarations; even exact
-// syntax never becomes an actual Version. Such results always have partial
-// coverage. Invalid XML, cancellation or invalid evidence paths return no result.
+// syntax never becomes an actual Version. Dependency declarations have partial
+// coverage; a simple empty POM can be complete within the declaration scope.
+// Invalid XML, cancellation or invalid evidence paths return no result.
 func Scan(ctx context.Context, data []byte, options Options) (inventory.Result, error) {
 	pom, err := Parse(ctx, data, options)
 	if err != nil {
@@ -80,7 +81,7 @@ func Scan(ctx context.Context, data []byte, options Options) (inventory.Result, 
 	if len(pom.Dependencies) > 0 {
 		document.Diagnostics = append(document.Diagnostics, diagnostic(diagnosticDeclarationsOnly, declarationsOnlyMessage, options.Path))
 	}
-	return (inventory.Result{Origin: options.Origin, Document: document}).Normalize()
+	return inventory.NewResult(document, inventory.Execution{Status: inventory.StatusComplete})
 }
 
 func sourceOptions(data []byte, options Options) (Options, error) {

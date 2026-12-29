@@ -2,6 +2,7 @@ package mavenversion
 
 import (
 	"context"
+	"github.com/winezer0/scago/inventory"
 	"testing"
 )
 
@@ -30,7 +31,7 @@ func TestActivationTargetFacts(t *testing.T) {
 			if err != nil {
 				t.Fatal(err)
 			}
-			results, _, err := Explore(context.Background(), targets, func(ctx context.Context) ([]bool, error) {
+			results, _, err := Explore(context.Background(), targets, inventory.MavenExplorationLimits{}, func(ctx context.Context) ([]bool, error) {
 				s := ScenarioFrom(ctx)
 				var result []bool
 				for _, c := range tt.conditions {
@@ -62,7 +63,7 @@ func TestActivationTargetFacts(t *testing.T) {
 func TestActivationKnownFalseVetoAndReadonly(t *testing.T) {
 	targets, _ := Targets("21", "")
 	runs := 0
-	results, _, err := Explore(context.Background(), targets, func(ctx context.Context) (bool, error) {
+	results, _, err := Explore(context.Background(), targets, inventory.MavenExplorationLimits{}, func(ctx context.Context) (bool, error) {
 		runs++
 		s := ScenarioFrom(ctx)
 		if s.Activate(FileActivation("pom.xml", "flag", false), FileActivation("pom.xml", "flag", true)) {

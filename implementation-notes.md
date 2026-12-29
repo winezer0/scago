@@ -745,3 +745,252 @@ Netty 回归验证 profile=all 的 6 个源码模块、源码 classes 消费、�
 
 - User approved scago v0.1.8 and OpenSCA v3.1.29 from main, including the already-reviewed pnpm local/HTTP archive identity work. Export DiagnosticDependencyVersionUnresolved as the shared wire-code authority; consumers no longer need undeclared local workspace symbols. Added unresolved-version JSON/coverage readback coverage. No registry candidate or remote archive download is used as installed-version evidence.
 - GOWORK=off targeted inventory and npmsource tests passed, selected statement coverage 76.4% / 90.4%; package vet passed. This does not claim full-suite/race acceptance. The release must precede the OpenSCA module update so downstream builds can use published dependencies.
+
+## 2026-12-29：共享 SDK 契约与原生适配联验（候选）
+
+- 本轮按用户确认，让 scago 既产出自有结果，也作为已有引擎的基础 SDK 接受原生结果。统一数据契约归 inventory，标准交换归 sbom；原生类型遍历归各引擎适配层。没有引入引擎注册框架、比较器、核心到引擎的生产依赖，也没有启动 TanSpec 平台替换。
+- 基线为 feat/core-convergence 的 514c712 与此前 Maven/schema 1.3 工作。先保存检查点 1be988e，再将主线已有 npm 来源身份及诊断提交 d5cd388/a2f010c/d0ce707 合入本开发分支，合并提交 05dd1af。两引擎已使用这些共享能力，缺失它们会使联验错误地反映基础版本差异。唯一冲突是实施记录，完整保留两侧内容；未合回主线或发布。
+- 方案取舍：不让核心导入 MurphySec/OpenSCA 原生类型；不从标准 SBOM 反推其完整原生图。两个引擎自己的 Inventory 映射继续为唯一转换源，新 InventoryResult 仅承担执行信封发布，复用 inventory.NewResult。Execution.Status 未提供为未知覆盖/partial；producer error 有事实为 partial、无事实为 failed。状态、引用、归属和 JSON 校验复用既有 Result，不复制规则；NewResult 返回的 error 只表示契约无效，执行错误保存在信封，原引擎 API 仍返回原 error。
+- 原 ResolutionContext 平铺了 Maven 配置，通用 SDK 会暴露不适用的默认假值。现改为公共 policy/fingerprint/source_path/limits 与可选 MavenResolutionContext；Maven 位于 resolution.maven.environment，属性明文和凭据仍不发布。未知原生元数据保持 nil，不伪造 discovery、OS、用途或条件。
+- 当前 1.3 尚未发布，本轮统一其草稿布局。读取 ResolutionContext 使用严格字段校验，拒绝此前平铺 1.3 草稿，避免相同版本号下静默丢失环境；历史原始产物保留，不做猜测转换。ContextEntry/Scenario 改为生态无关 entry/scenario；Graph.OriginalRef 区分目标假设未知但确为独立的原生图，不编造 OS/profile 条件。
+- 原生适配缺口实测：OpenSCA 的依赖路径被当作模块归属，原有诊断回归出现跨图边失败；全局指针去重也会合并不同根的共享 DAG。修正为逐根局部去重、Graph 原始引用隔离、文件路径保留在 Evidence，并保留框架/条件上下文。独立未传播声明绑定已知 owner 节点，不能仅凭同路径合并。
+- MurphySec 原先把所有非 transitive 顶层项都当作直接依赖。改为保留 native unknown 后，完整 SDK 回归发现 pnpm 的 5/6/9 importer 直接性未发布，旧兜底掩盖此缺口，17 个已有复杂用例报告根边减少。没有放宽关系断言或恢复未知即直接的兜底；在 pnpm normalizeTrees 的 importer 声明边界标记明确直接性，保留原根边与本地包后代。模块/节点独立观察按 owner 绑定，模块图按原始引用保留。
+- 验收脚本 scripts/test_sdk_consumers.py 属开发侧：临时 workspace 组合显式检出的三个模块，核对 module 身份、最高 Go 指令和核心生产依赖方向，运行各消费方自己的预期断言；没有引擎间自动等价比较。workspace 使用相对路径并安全引用，不改生产模块版本，不提交 replace 或生成虚构 tag。正式 scago 发布后才协调更新引擎依赖。
+- 首次联验保留在仓库外 sdk-contract-20261229，早期绝对路径 workspace 选择失败和 PowerShell 未引用正则管道未产生有效测试；改用相对模块路径和参数数组调用。正常测试曾发现 Maven 测试局部 configuration 别名未随字段迁移，补齐调用方后通过，未改变验收语义。
+- TanSpec 当前仍使用自己的原生/SPDX 标准归一化链路，本轮未改平台源码。独立引擎保存/展示、结果持久化和实际漏洞命中仍须平台单独验收；共享候选回归不等于最终漏洞结果一致性证明。冻结旧 CLI 和历史采集完全保留。工作区与分支等待用户审阅，不自动合并、发布或清理。
+
+### 本轮最终验证与边界
+
+- 从 scago worktree 运行 `python -B scripts/test_sdk_consumers.py --opensca-root C:/ISEC/Deving/worktrees/opensca-sdk-contract --murphysec-root C:/ISEC/Deving/worktrees/murphysec-sdk-contract`：通过。脚本的核心 go list -deps 方向检查通过；三个模块的相关包 test -mod=readonly -count=1 -cover -timeout=120s 和 vet 全部通过。
+- scago 范围为 inventory/sbom/npmsource/maven/cmd/scago，覆盖率依次 89.4%/90.0%/90.4%/93.1%/86.0%。最终增加“非法 producer 状态即使伴随执行失败也拒绝”的发布边界后，单独重跑 inventory test -cover 与 vet 通过，89.4%。
+- OpenSCA 范围为 opensca/inventory、opensca、cmd/format、opensca/settings，覆盖率依次 85.3%/69.8%/34.2%/91.8%。MurphySec 范围为 inspector、sca、cmd/murphy/internal/scan、module/pnpm，依次 72.2%/89.9%/66.5%/25.3%。以上是相关包整体语句覆盖，包含既有低覆盖路径，不宣称统一 80% 达标。
+- 联验脚本的模块身份/Go 指令/路径引用两个 Python 用例通过；三个候选 worktree git diff --check 通过。核心 inventory 28、maven 34 个生产文件仍分别负责共享清单契约和 Maven 解析，超过数量预警后复核未引入混合业务职责；最大文件为 319/404 行。OpenSCA 适配包 3 文件最大 226 行，MurphySec inspector 8 文件最大 438 行，不机械拆包。
+- 最终日志位于仓库外 C:/ISEC/Deving/scago-acceptance-20261228/sdk-contract-20261229/sdk-verification-owned-evidence.log；此前失败及改进过程日志保留，inventory 最终边界为 core-status-contract.log/core-status-vet.log。没有运行全仓/race、重新采集真实公共项目或重写历史基线；本轮验证是共享 SDK/受控原生解析链路，不是新的公共项目或平台漏洞验收。
+- 最后确认 scago/main、MurphySec/main、TanSpec/stable/v0.9 无本轮改动；OpenSCA/main 仅保留先前已有的 PHP 测试改动。三个候选工作区无 go.mod/go.sum/go.work 改动，尚未合并、发布或清理。
+
+## 2026-12-29：缺省覆盖统一与公共 Maven 复验（P0/P1）
+
+### 根因、取舍与影响
+
+此前 NewResult 把缺省 Status 解释为覆盖未知，但 Result.Normalize 将其补成 complete；直接构造、JSON 发布和范围投影可能绕过生产者覆盖声明。规则现集中在 Normalize：空状态为 partial，附 analysis_coverage_unknown；NewResult 仅转换执行结果并复用它。重复 Normalize、序列化/回读、ForScope 和 Result CycloneDX 导出均保留未知覆盖与事实，范围过滤不能把它升级成 complete。存储 JSON 的状态缺失仍由 Validate 拒绝，不以写入侧默认补齐规则猜测历史生产者声明。
+
+没有保留“构造入口不同就采用不同默认状态”的双轨方案，也没有让公共层推断 Maven 是否完整。Scan、Resolve 和 ResolveWorkspace 在各自负责的分析范围内显式声明 complete；既有诊断/发现状态负责降为 partial，目录内全失败继续 failed。Scan 的简单空 POM 仅表示声明范围完整，不承诺传递解析。当前 1.3 尚未发布，延续版本并说明草稿行为变化；各引擎原生 SDK 默认仍未知覆盖，冻结旧 CLI 的历史状态依据其退出码独立保存，二者不能混同。
+
+首次 P0 回归发现目录解析还以空字符串初始化状态，且已知完整的测试 fixture 依赖旧默认值。根因是调用方没有显式表达生产者声明；已迁移目录入口及专门验证完整图的 fixture，保留原覆盖/路径断言，没有放宽测试。新增无事实/有事实×Normalize/NewResult/Marshal/ForScope 矩阵、三次幂等归一化、非法存储状态不改接收器，以及标准导出 partial 原因和候选往返断言。P0 首次失败与修复后日志分别为 p0-first.log / p0-regression.log。
+
+### 真实项目与可复核证据
+
+产物根目录为 C:/ISEC/Deving/scago-acceptance-20261228/status-contract-20261229，历史文件保留。新候选 scago-status-unified.exe 由 GOWORK=off 的 go build -o <该路径> ./cmd/scago 构建，SHA256 为 1517235efd428cbd22f53522002025e1a3a462beb43bfa8faf38aaf532e4fcc3。candidate.json 保存 Go1.26.4/windows-amd64、工作树 HEAD 05dd1afae0728596d4be034f6b626b0c74671d74、未提交状态、构建参数和 214 个 Go/模块文件摘要；二进制包含本轮及此前未提交候选实现，不能只按 HEAD 重建。
+
+测试新增可选 SCAGO_PUBLIC_MAVEN_EVIDENCE，保留每个项目/目标的环境、CLI 参数/退出码/日志/源码提交、完整 Result 及 CycloneDX。默认仍用临时目录；源码内输出和已存在的运行目录拒绝。首轮误把九个 checkout 的共同容器当作单个源码根，阻止了合法的兄弟产物目录，目标矩阵尚未执行；修正为逐 checkout 检查并回归“不碰源码/不覆盖旧目录”。失败日志 public-validation.log 保留，其中原四项目单入口/目录及五个扩展项目均 PASS，Ant 当时未启用。随后单独启用 SCAGO_PUBLIC_MAVEN_TEST=1，重跑目标矩阵、目录保护和公开 Ant，49.969 秒通过，日志 public-target-validation.log，无需重跑已通过且未受修改影响的其他用例。
+
+命令环境：
+- SCAGO_PUBLIC_MAVEN_SOURCES=C:/ISEC/Deving/scago-acceptance-20261228
+- SCAGO_PUBLIC_MAVEN_REPO=https://maven.aliyun.com/repository/central
+- SCAGO_PUBLIC_MAVEN_EVIDENCE=<产物根>/public
+- GOWORK 为仓库外 sdk-contract-20261229/go.work，未写入模块文件。
+- 首轮：go test ./cmd/scago -run '^TestPublic(SourceProjects|WorkspaceProjects|Relocation|AdditionalProjects|TargetEnvironmentProjects)$' -v -count=1 -timeout=25m。
+- 修正后：go test ./cmd/scago -run '^TestPublic(TargetEnvironmentProjects|EvidencePreservesEarlierRunsAndSource|Relocation)$' -v -count=1 -timeout=25m，额外启用上述 SCAGO_PUBLIC_MAVEN_TEST。
+
+九项目继续使用既有固定提交，前后校验干净。明确目标为 JDK17、Linux/amd64、JVM64、Ubuntu22.04/debian；全未知为 {}，不注入宿主事实。18 组完整 JSON 均通过保存/回读、图/入口/场景归属、明确候选保留和标准候选集合往返。明确目标候选依项目顺序 junit4、commons-lang、httpcore、guava、gson、jackson-databind、commons-collections、netty-tcnative、spring-cloud-openfeign 为 3/20/22/103/58/30/5/24/182，全部 complete。全未知的观察候选数量相同，Gson/OpenFeign 仍 partial：本次分别记录 24 次解析/16 完成场景/1 待决假设，26/16/6；其余 complete。不能用相同数量证明未探索目标没有其他依赖。探索策略与上限未改；探索前沿计数的可复现性和图增长仍由后续 P2 核查。
+
+### 冻结三引擎原始采集与人工解释
+
+初始 bundle initial-20261228 未变，OpenSCA 9700b232afe41ad22131ae6df6fc81069d66d0b6、MurphySec beabd55cf62d2e55bbcd67b021bc7ce775e7dbd1。通过 scripts/run_scans.py 的既有 replay 对 Gson、OpenFeign、Netty 分别采集 JDK17+Linux/amd64（explicit）、仅 JDK17（os-unknown）。六次各用独立源码副本、空本地仓库、构建关闭及同次公共响应记录；18 个独立进程均有效，原始及副本源码未改。共有环境不携带旧引擎不支持的新字段，不能把此处 os-unknown 和候选矩阵的全未知混称。
+
+| 项目/共有目标 | OpenSCA | MurphySec | scago |
+|---|---|---|---|
+| Gson / explicit | 58 complete | 58 complete | 58 complete |
+| Gson / os-unknown | 58 complete | 58 complete | 58 complete |
+| OpenFeign / explicit | 182 partial | 181 partial | 182 complete |
+| OpenFeign / os-unknown | 182 partial | 181 partial | 182 partial |
+| Netty / explicit | 24 partial | 23 partial | 24 complete |
+| Netty / os-unknown | 24 partial | 23 partial | 24 complete |
+
+人工阅读各自原始 PURL/版本/qualifier 清单，Gson 58 项一致；Netty 23 项 POM 依赖和 OpenFeign 181 项 POM 依赖一致，包括 native classifier、多版本、测试依赖。scago/OpenSCA 额外识别 Wrapper 3.2.0，MurphySec 没有该工具。两项目同一源码 JAR 的 SHA256=e63a53cfb9c4d291ebe3c2b0edacb7622bbc480326beaa5a0456e412f52f066a，内部 pom.properties 明确 groupId/artifactId/version；scago 保留其条目和字节摘要并按各条件挂 build_tool，OpenSCA 的实际证据为相同 JAR 内 pom.xml。不是从文件名、仓库最新版本或用途猜测的组件。
+
+节点/边是表示差异，不能当作遗漏判据：明确目标 Gson 的 scago/OpenSCA 为 1760/2768，MurphySec 为 2871/2864；原始关系中前两者各有 544 个多父节点，MurphySec 为树展开（多父节点 0）。scago 去重源项目身份为 7 项、保留 112 个条件项目节点，冻结 OpenSCA 将 112 个项目实例放入 project_components，MurphySec 为 7 个项目根。Netty 的 scago 596/716 比 OpenSCA 593/712 多三个工具条件实例及四条工具关系；OpenFeign 的 512/1070 对 511/1068 多一个工具实例及两条工具关系。未知 OS OpenFeign 的 scago 4096/8560 保留 80 图，旧 OpenSCA 2296/4806、MurphySec 5549/5544；分支完成边界和 DAG/树表达不同，不宣称所有路径等价。
+
+旧引擎 partial 的代表原因重新检查了本次冻结响应：commons-parent 的 animal-sniffer 仅含 activation/properties/build；Netty graal、qdox solaris 只有属性，jboss include-jdk-misc 为属性/build。旧引擎保守记录未知 file/JDK/OS/environment 激活，scago 按实际图字段读取、默认 profile 抑制和既有扩展证明处理，图无影响的不降低组件覆盖。未知 OS 的 OpenFeign 仍有真正未穷尽分支：25 次解析、16 场景、1 待决，保持 partial。Gson 给定 JDK17 已 complete；完全未知则触及前沿上限，不能说“未知 OS 必然 partial”，也不能忽略其他未知目标。
+
+每次完整命令、二进制摘要、原始 JSON 摘要、源码快照和仓库响应摘要在各 engines-<项目>-<目标>/report.json、execution.json 和 metadata 中保存。六次 manifest SHA256：
+- Gson explicit：21638f930cdd85ba9f016b5ae306d1f1137ab2ca939a58975a2a38d44440427a
+- Gson os-unknown：9323492ba63d76602caff265738855ef9acd8ce24fc28c58ef9931b3adc4e659
+- OpenFeign explicit：1daf6ac5af5cae952839e10c852cac40f2e0def4cc4e404971a8c43956890eef
+- OpenFeign os-unknown：d808190e064c6115ef3ab60c3558f80c16ea2eddb79fd2cd3b519ad911b9a0b8
+- Netty explicit/os-unknown：e1846f7b670439e7afbb46ec962ca63062b9910d607f154779baa954ef31f738
+
+### 验收范围与未完成项
+
+go test ./inventory ./sbom ./maven ./cmd/scago -count=1 通过。scripts/test_sdk_consumers.py 的三模块联验及 vet 通过，生产依赖方向检查通过。相关包覆盖率：scago inventory 88.7%、sbom 90.0%、npmsource 90.4%、maven 93.1%、CLI 86.0%；OpenSCA 85.3%/69.8%/34.2%/91.8%，MurphySec 72.2%/89.9%/66.5%/25.3%，包顺序同上一节；日志 sdk-validation.log。未扩展全仓或 race。
+
+inventory 28、maven 34 个生产文件仍超预警值，复核职责分别为共享清单与 Maven 解析，没有新增生产包或反向依赖；最大生产文件 319/404 行，CLI225、sbom365。没有新增比较器、读取本地 Maven 仓库、修改 TanSpec、执行真实项目构建或验证漏洞数据库命中。当前候选尚未正式发布，最终平台漏洞结果、条件增长优化、依赖版本固定、合并发布继续为独立未完成任务；本轮不自动提交、合并或清理工作区。
+
+## 2026-12-29：Maven 条件影响、可复现性与按需版本求值（Goal 本轮）
+
+### 复现结论与测量口径
+
+在既有独立 worktree scago-core-convergence / feat/core-convergence、HEAD 05dd1af 上继续实施，保留此前候选改动。先用上一轮不可变二进制 scago-status-unified.exe 核查，不先假设存在随机错误。Gson/OpenFeign 的固定源码、环境 {}、显式仓库配置和冻结响应各重复六次独立 CLI 进程；新候选也各重复六次。每个阶段使用同一记录服务地址，种入此前采集的已接受响应并验证资源正文摘要；所有运行新增资源为零。两阶段服务端口与解析策略不同，不能直接用跨阶段的结果摘要判定语义差异。
+
+只去掉 document.created_at、对 JSON 对象键规范化，数组、组件、声明、条件、决策、路径、诊断、状态及待决前沿均保留。旧、新各十二次在各自同输入组中完全稳定，没有复现随机结果；没有为假定的 map 问题增加排序或改写条件标识。摘要分别为：
+- 旧 OpenFeign a1a9c3f9b045a278112f8cf5fd781d28ef332c7a41578b6f7c123a01814d9129；旧 Gson 63e8279ac48b5610e674ed3139a1e39ddb31ca68be3d79968918102c1916036a。
+- 新 OpenFeign 1d87aecac2dd741e9ce240d685a650894db0249474a3e8a2ff70315b9794f619；新 Gson d1cbbd917a6e21e0a3f3ebe3c3dc77c8ca54c0b2c034430de356768d98905971。
+
+| 全未知项目 | 旧尝试 / 完成 / 待决 | 新尝试 / 完成 / 待决 | 新候选 / 模块图 | 状态 |
+|---|---|---|---|---|
+| OpenFeign | 26 / 16 / 6 | 25 / 16 / 5 | 182 / 80 | partial |
+| Gson | 24 / 16 / 1 | 24 / 16 / 1 | 58 / 112 | partial |
+
+同一个完成目标场景可以有多个模块图，16 是场景限制，不是全部图数量。以上是解析次数测量，不宣称已经测得稳定的耗时提升。当前已观察候选没有减少，不能据此证明未完成分支无新组件。
+
+### 根因、统一方案与保留边界
+
+过度探索有三个入口：管理表构造提前读取未使用版本；属性型默认 profile 提前迫使无关激活条件分叉；远程 parent/BOM/依赖描述文件的 modules 被当成本地源码选择影响。冻结 OpenFeign 响应中，metrics-parent 4.2.25 的 jdk17 仅包含远程 modules 和构建配置，xmlunit-parent 2.9.1 的 java8+ 包含远程 modules 及构建属性；这些模块不是本次源码入口。netty-parent 4.1.110.Final 的 java11 还修改 jboss.marshalling.version，只有依赖确实采用它才应触发条件读取。这些原始 POM 保存在 baseline-spring-cloud-openfeign/metadata，未硬编码项目名来过滤。
+
+选择沿既有属性读取链路减少探索，不新增独立影响分析器、全局有效模型缓存、子图去重器或比较器。管理匹配键仍按原语义求值；非 import 的版本绑定定义模型，实际被管理注入、传递覆盖、relocation 目标或物理别名合并采用时才读取。BOM 导入版本加载前仍求值；导入版本引用 BOM 自己的属性，继承管理项在消费子模型求值。显式依赖版本不会读取被其覆盖的管理版本。默认属性实际使用时继续保留其他 profile 对默认项的抑制，含依赖/源码模块等直接效果的默认 profile 仍须探索相关条件。
+
+managed_version.go 是 Maven 内部能力，不扩展 inventory DTO 或导出接口；绑定只属于一次目标假设。管理版本延迟读取仍复用 expandWithEvidence 和 OS 会话字段转换，顺序为定义模型插值、再应用已有的 afterProjectsRead 字典；不会用导入者属性重写 BOM、反向激活源码 profile 或跨阶段借用有效模型。原始 POM/版本目录沿用任务内已接受来源缓存，模型与会话状态不跨场景或任务复用。跨凭据、路由、独立入口及模型阶段的既有边界不变。
+
+condition_influence_test.go 在旧代码上复现：20 个未使用的条件属性/管理版本触及上限，partial 且 16 组图；修复后 complete 且 1 组图。另覆盖显式版本不读管理值、实际管理条件版本、属性默认抑制、BOM 定义属性及源码/远程 modules 的区别。condition_management_test.go 覆盖条件传递管理、条件 BOM 导入版本、relocation 目标、物理别名首个非空版本、延迟 OS 管理值、BOM 作用域及缺失事实保留未知组件。condition_isolation_test.go 八次调用交替未知与显式环境，核查继承与子模块覆盖、JSON 原样稳定、返回值修改不污染后续调用、调用方配置不变，并断言同任务每个实际读取的 POM 只读一次。
+
+完整条件、非传播声明、模块与路径不按候选集合相同而合并。原有未知扩展、生成输入、未解组件身份和探索未完成仍有具体原因并保持 partial；未提高或删除既有 128 次尝试 / 16 个完成场景限制。解析策略从 scago-maven/v7 升至 v8，指纹相应变化；公共 JSON 保持未发布的 1.3，没有静默转换历史原始产物。
+
+### 失败尝试与回归
+
+influence-before.log 保存新用例在旧实现上的失败。第一次抽取公共 OS 字段转换时，传值的 modelDependency 与指向外层字段的指针混用，返回旧副本覆盖了更新；已有 OS 原位转换回归立即发现，influence-first.log 保留。修正为接收依赖指针、统一原位更新，实际声明和延迟版本调用同一转换源；influence-second.log 的 Maven/版本包均通过，未通过恢复旧兜底处理。
+
+后补的复杂测试第一次缺少 relocation 中间 current:1 描述文件，导致真实 metadata_not_found，补齐必要原始 fixture。缺失 OS 管理版本的组件按既有合同保留 Version 为空，而不是删除组件；最初测试期望空版本列表，日志显示 [] 实际含一个空字符串，后来明确断言单个空版本候选。management-first.log 与 sdk-validation.log 保留这些测试错误，management-final.log 与 sdk-final.log 保存修正后的验证。没有改生产语义迎合错误预期。
+
+### 真实项目与冻结旧引擎人工核查
+
+产物根为 C:/ISEC/Deving/scago-acceptance-20261228/maven-conditions-20261229，历史目录和二进制均未覆盖。新二进制 scago-condition-v8.exe SHA256 为 5eb951ce3d00cdc5b99b50737c0b67bbb1e2cdbe37f4620ac74110e254aec5fa。candidate.json 保存 Go1.26.4/windows-amd64、HEAD、分支、未提交状态及 218 个 Go/模块文件摘要；二进制以 GOWORK=off 构建，构建后仅新增/调整测试，生产 Go 源码未再改变，不能只凭 HEAD 重建候选。
+
+公共验收命令：go test ./cmd/scago -run '^TestPublic(SourceProjects|WorkspaceProjects|Relocation|AdditionalProjects|TargetEnvironmentProjects|EvidencePreservesEarlierRunsAndSource)$' -v -count=1 -timeout=25m。环境为既有九项目固定源码根、显式 Aliyun Central 镜像、SCAGO_PUBLIC_MAVEN_TEST=1、SCAGO_PUBLIC_MAVEN_EVIDENCE=<本产物根>/public，GOWORK 指向外部 sdk-contract-20261229/go.work。74.498 秒通过，日志 public-validation.log；包含九项目 18 组环境、既有单入口/目录及 Ant relocation。
+
+明确环境 JDK17/Linux-amd64/JVM64/Ubuntu22.04-debian 下九项目均 complete，候选依次为 3/20/22/103/58/30/5/24/182。全未知 {} 的 Gson/OpenFeign 为 partial，其余 complete，所有组通过完整 Result 保存读回、图/场景边界、明确环境候选保留及 CycloneDX 匹配候选往返。源码前后干净且固定提交不变；每组原始环境、参数、日志、结果和标准投影保存在 public。通过测试不等于 18 组分析都 complete。
+
+冻结 bundle initial-20261228 不变：OpenSCA 9700b232afe41ad22131ae6df6fc81069d66d0b6、MurphySec beabd55cf62d2e55bbcd67b021bc7ce775e7dbd1。对 Gson、Netty、OpenFeign 使用 scripts/run_scans.py，显式 --baseline-bundle、--source、--output、--candidate、--repository、--maven-environment 和 --timeout 600，分别独立采集 JDK17+Linux/amd64 及仅 JDK17/未知 OS，共六份采集、18 次有效执行。每份保留独立源码副本、空本地仓库、构建关闭、冻结公共响应与 manifest、原始 schema 1.0 旧清单及 schema 1.3 新清单。原源码和副本均未改变，不把旧原始结果按新合同重读或重标版本。
+
+| 项目 / 两种共有环境 | OpenSCA 候选 / 状态 | MurphySec 候选 / 状态 | scago 候选 / 状态 |
+|---|---|---|---|
+| Gson / 明确 OS、未知 OS | 58 / complete | 58 / complete | 58 / complete |
+| Netty / 明确 OS、未知 OS | 24 / partial | 23 / partial | 24 / complete |
+| OpenFeign / 明确 OS | 182 / partial | 181 / partial | 182 / complete |
+| OpenFeign / 未知 OS | 182 / partial | 181 / partial | 182 / partial |
+
+人工阅读原始身份/版本和 classifier：Gson 58 个 POM 身份一致，Netty 共有的 23 个及 OpenFeign 共有的 181 个 POM 身份未见差异；Netty 的 netty-jni-util sources、OpenFeign 的 Netty linux-x86_64/osx-x86_64 变体均保留。scago/OpenSCA 多出的 Apache Maven Wrapper 3.2.0 来自源码同一 JAR，SHA 为 e63a53cfb9c4d291ebe3c2b0edacb7622bbc480326beaa5a0456e412f52f066a；OpenSCA 读取 JAR 内 pom.xml，scago 保存 pom.properties 条目与 JAR 字节证据，MurphySec 未提供此工具。未运行或执行 Wrapper。
+
+图数量差异保留原因：Gson OpenSCA/scago 为 1760 节点/2768 关系，MurphySec 2871/2864，后者按树展开共享后代；Netty OpenSCA 593/712、scago 596/716，增加的是四场景各自 Wrapper 根关系；明确 OpenFeign OpenSCA 511/1068、scago 512/1070，同样是逐场景工具归属。未知 OS 的 OpenFeign OpenSCA 2296/4806、MurphySec 5549/5544、scago 4096/8560，旧图表示与条件策略不同，不能声称全部路径等价。完整未知 {} 的 scago 为 4096/8544，与已知 JDK17 的 8560 关系不同，属于不同输入。
+
+旧 Netty partial 来自 commons-parent 39/47 的 animal-sniffer 未知文件；未知 OS 另包含 native 构建 profile。旧 OpenFeign partial 包括 graal、asciidoc、animal-sniffer、JBoss multi-release、CI 等构建相关未知激活。scago 对无组件影响的配置保留 coverage=none 信息，对实际依赖/声明条件保留独立图，未只删除诊断来升 complete。未知 OS 的新 OpenFeign 同样实际未完成：25 次尝试、16 个完成场景、1 个待决假设，partial。没有引擎间自动等价判定或新增比较器，也不将候选一致当作 TanSpec 漏洞结果已经验收。
+
+### 联验、架构及交付边界
+
+scripts/test_sdk_consumers.py 最终通过：三个模块自己的相关包测试、vet、生产依赖方向均通过，日志 sdk-final.log。scago inventory/sbom/npmsource/maven/cmd/scago 覆盖为 88.7%/90.0%/90.4%/93.2%/86.0%；OpenSCA opensca/inventory、opensca、cmd/format、opensca/settings 为 85.3%/69.8%/34.2%/91.8%；MurphySec inspector、sca、cmd/murphy/internal/scan、module/pnpm 为 72.2%/89.9%/66.5%/25.3%。未宣称低覆盖的既有包达到统一阈值。另 go test ./maven ./versionaudit/mavenversion -count=1 -cover 通过，版本包 88.8%，并单独完成其 vet。
+
+gofmt 无剩余文件，三个候选 worktree 的 git diff --check 通过，模块文件未改变。Maven 35 个生产文件、inventory 28 个超过数量预警，复核仍各自围绕 Maven 解析和共享清单；最大文件分别 406/319 行，新内部版本绑定没有引入混合业务、引擎反向依赖或额外框架。没有运行全仓或 race，没有修改旧引擎生产实现、发布版本、接入 TanSpec、合并或清理候选工作区。
+
+本 Goal 的本轮范围已完成：同输入稳定性核查、条件影响追踪、测量后减少无关探索及约定回归通过。进一步未知域穷尽、通用有效模型/子图缓存、更广 Maven 行为仍需独立测量与任务安排；当前保留的 partial 是已知边界，不包装成完整结果。
+
+## 2026-12-29：探索与累计资源 Goal，第一阶段记录
+
+用户明确选择 schema 1.4、拒绝旧版、保留历史产物，以及累计实际读取量/保留元数据逻辑字节双上限；后续强调必要覆盖优先。完整目标还包括累计资源生命周期、按测量优化复用、固定输入稳定性、九项目 18 组与冻结旧引擎独立采集，不能用本阶段测试代替最终验收，不发布或接入 TanSpec。
+
+### 已实施的探索契约
+
+inventory.MavenExplorationLimits 定义唯一默认值、有效正数校验与 JSON DTO；maven.ResolveOptions.Exploration、CLI 两项参数、ResolutionContext.Maven.Exploration、配置指纹复用同一配置。Explore 原接口直接增加配置参数，没有 WithOptions/V2 并行接口；所有核心及两个候选 SDK 的调用方同步迁移，原生 SDK 暂传零值保留原默认策略。每次入口依赖探索及每次结构归属探测分别应用上限，累计模型/图预算仍归整个 Resolve。完成场景可包含多模块图，未改为图数量上限。
+
+原有 128 次尝试/16 个完成场景作为默认值保留，显式正数可调整，没有额外隐藏场景上限。非法输入在探索前拒绝；达到任一边界时只有仍有待决前沿才报告 ScenarioLimitError，未穷尽保留完成结果、条件及 partial，取消/原生失败仍沿原契约返回。存储的 Maven 上下文必须携带实际有效限制。schema 从 1.3 升至 1.4，策略 v8 升至 v9；读取和重新发布旧版均拒绝，采集脚本只把当前候选绑定到 1.4，冻结引擎仍为 1.0。历史产物没有覆盖、重标或删除。
+
+### 已完成验证与测量
+
+配置表驱动测试覆盖默认/显式/独立限制/负数；版本包覆盖完成数与尝试数边界、穷尽恰好达到完成上限、非法配置不执行回调。Maven 构造 5 个真正改变组件的独立条件，受限 1/默认16 均 partial，32 场景时 complete、共6个组件，确定依赖和每个分支条件保留；CLI 1/2 场景验证实际退出状态、组件及 Result 保存读回的有效参数。配置指纹分别核查两个参数改变；旧版本拒绝回归补充 1.3。
+
+实际命令 go test ./inventory ./sbom ./maven ./versionaudit/mavenversion ./cmd/scago -count=1 -timeout=10m 通过；两个候选引擎分别在 opensca/sca/java、module/maven 运行 Target/Deferred/MetadataSession/ProfileDiagnostic 相关回归通过，Murphy inspector 命中相关结果回归，OpenSCA inventory 在该限定正则下没有匹配测试，不用其空运行冒充覆盖。随后 scripts/test_sdk_consumers.py 完成三个模块各自相关包测试、vet 与核心生产依赖方向检查；核心 inventory/sbom/npmsource/maven/cmd/scago 覆盖88.6/90.0/90.4/93.1/86.2%，其他包范围同既有脚本。采集脚本8项 Python 回归通过。没有运行全仓或 race，模块文件未修改。
+
+资源与探索测量根 C:/ISEC/Deving/scago-acceptance-20261228/maven-resources-20261229，原 baseline.cpu/mem 为未修改 v8 的四组 Gson/OpenFeign CLI 测试，全部通过，复用390份冻结响应、无新增。四次测试累计 alloc_space 约12.48GiB，不是峰值或保留内存；主要分配为 appendReferences 1.96GB、management 累计3.45GB以及 JSON/证据复制。Gson/OpenFeign 单环境接受响应体合计约0.74MB/3.29MB，不能把原始数据尺寸当作有效模型或输出实际内存。
+
+exploration-v9/summary.json 保存全未知两项目各1/16/32/64完成上限、尝试上限512的8次新 CLI 测量、完整参数和结果；各次仍无新增响应。Gson 32/64均 complete、58候选/224图/3520节点/5536关系；16为partial、24次尝试/16完成/1待决。OpenFeign 16/32/64分别25/53/104次尝试，16/32/64完成，5/9/7待决；182候选均保留，图80/160/320，关系8544/17102/34222，均partial。增加覆盖需要保留更完整的条件路径，不能据相同候选集合合并。测量二进制 scago-exploration-v9.exe SHA256=7062393a0432bca20d36abc9b85f2d07af4a667d0f3d7a60795db5a9507aadfa；此后只新增文档和 GoDoc，尚未实现资源计量或复用优化。
+
+### 尚未完成
+
+累计读取/保留逻辑字节控制仍待实现：必须覆盖源码 POM、版本目录、SNAPSHOT、Local/Versions 回调、核心扩展及验证 JAR/Wrapper，不能只计 repository.read 而遗漏 Catalog 路径。失败读取/重试计入实际读取量，成功缓存复用不重复计入保留量，保留逻辑字节不冒充进程内存。需要验证资源耗尽保留已确认结果、清理及任务/场景隔离，再按上述分配热点测量后选择复用方案；最终18组及冻结采集待最终候选重做。必要覆盖优先，不能用过小上限或静默忽略缺口获得低开销或 complete。
+
+## 2026-12-29：探索与累计资源 Goal 完成及最终验收
+
+本节是上述第一阶段的后续最终状态。在 scago-core-convergence / feat/core-convergence、HEAD 05dd1af 的既有独立 worktree 继续，保留此前工作；候选消费者仍为 opensca-sdk-contract / murphysec-sdk-contract。用户强调必要覆盖优先，本轮不通过忽略真实条件、版本或路径省资源。资源限制仅作异常保护，达到限制须保留事实并公开未知范围。本节完成已确认 Goal 的配置、资源、实测复用与约定验收，不代表所有 Maven 未知条件已穷尽；未发布、合并或接入 TanSpec。
+
+### 统一资源契约与计量边界
+
+- inventory.MavenMetadataLimits 是累计元数据参数的唯一 DTO/默认值/校验入口；ResolveOptions.MetadataLimits、CLI -max-read-bytes / -max-retained-metadata-bytes、resolution.maven.metadata_limits 和配置指纹使用同一有效配置。零值默认累计读取 1073741824 字节（1 GiB）、保留逻辑元数据 536870912 字节（512 MiB），负数拒绝。选择高于本批固定公共样本原始输入量的保护值，不用小额度制造省资源效果；不声称这些值对所有项目最优。
+- 保持 schema 1.4、策略 scago-maven/v9。1.0/1.1/1.2/1.3 读取和重发布拒绝；此前未发布、缺少 metadata_limits 的阶段 1.4 草稿也拒绝完整 Maven 上下文读取，避免缺少限制字段被静默补齐。原生外部引擎可以不提供 Maven 上下文。历史二进制、源码、日志和原始结果全部保留，不重标或自动转换。
+- 计量范围包括源码 POM、远程 POM、版本目录原始 XML、SNAPSHOT 元数据、Local/Versions 回调、核心扩展及验证 JAR、Wrapper 配置和源码 JAR。SDK 实际消费正文/返回输入的字节，包括失败读取、重试及错误回调返回的数据；不是 TCP 流量。Local 回调按返回正文，Versions 回调按字符串 UTF-8 字节合计，内部隐藏 I/O/分配由调用方负责约束。
+- 流式读取保留一个实际计入读取量的探测字节，以区分精确 EOF 和截断；超过阈值后不接受截断数据，后续新的 Fetch 不再执行，但已接受缓存仍可继续使用。返回型回调数据已经存在时如实累计其全部长度，不能只计额度余量假装实际读取较少。
+- 保留量是已接受输入在任务存储中代表的原始大小，不是实际 Go 堆、驻留内存或累计分配量；来源身份去重。原生目录按 XML 原始字节，回调目录按返回列表字节；未进入缓存的目录不计为保留。归档派生内容不重复收取已经计量的原始归档。失败的保留准入不提交缓存，也不占用额度，后续更小输入仍可准入。
+- 每次 Resolve 持有自己的资源账本和元数据存储，各入口/场景共享已接受原始资源，有效模型仍各自独立；所有返回路径 defer release，reader 在读取点关闭。结果归一化后独立拥有证据。没有全局缓存或本地 Maven 仓库。
+- 资源超限使用 mvn_metadata_read_limit / mvn_metadata_retention_limit，带 observed/limit/资源和未知范围；不误标 invalid XML、404 或 inactive。确认过的组件、版本、声明、条件和路径继续返回，缺少后代保持 partial。入口未接受事实时 SDK 返回显式 partial，不偷换到 Scan；CLI 无有效依赖部分结果和工作区全部入口失败仍使用原有退出/生命周期语义。正常无资源诊断时不额外执行一次全结果 Normalize。
+
+### 准入失败提交临时模型的根因与修复
+
+TestUnadmittedDescriptorCannotCommitProvisionalModel 先复现失败：root 声明 library:1，保留额度只容纳 root，而 library POM 内有 uncommitted:9。Repository 的 validate 回调先构造 accepted 临时有效模型，随后 remember 准入失败，Repository 返回 POM=nil 和诊断；loadModel 原先只检查回调捕获的 accepted，仍把未准入模型作为成功模型提交，甚至使用空响应摘要。
+
+统一在有效模型提交边界同时要求 result.POM 与 accepted 非空，准入失败后不信任临时模型；继续保留已确认的 library:1 声明，但不发布未接受描述文件的 uncommitted:9 闭包。没有增加坐标特判或第二条解析路径。原始失败及修复后相关资源/条件回归分别保存在外部 resource-admission-before.log / resource-admission-after.log；该回归先失败后通过。资源控制的早期公共性能采样没有触发额度，不能替代此失败回归。
+
+### 根据测量选择复用方式
+
+1. 已接受原始 POM/目录继续任务内复用，管理值、默认抑制、属性求值、OS 会话和模块选择仍属于场景。直接跨场景共享有效模型或仅按组件集合合并图会混淆实际字段影响，本轮不引入这种缓存。
+2. 四组公共场景采样中，资源控制版本累计分配 pprof 为 12679.44 MB，appendReferences 为 1905.44 MB；management 累计约 3402.77 MB。热点之一是 dependencyEvidence 为固定九字段反复克隆完整证据切片，以及 reflect.DeepEqual 对完整 Reference 的反复装箱。
+3. appendReferences 保留独立拥有切片的契约；dependencyEvidence 改为一次计算容量、在本次调用独占缓冲中按原字段顺序追加，仍按完整值去重。标量字段先比较，Location 保留值比较；不改写输入或指向的位置。没有跨调用/场景共享缓冲，没有共享可变模型。property_evidence_test.go 验证顺序、去重、不同地址等值位置、nil 与返回值修改不回写输入。
+4. evidence-benchmark-before.log / after.log 的三个固定用例、每次200ms重复三轮：literal 1440 B/10 alloc →144 B/1 alloc；version 2880 B/13→288 B/1；repeated 5472 B/29→896 B/1。这只证明局部构造，不外推整机吞吐。
+5. 同390份冻结响应的四组最终采样为11041.71 MB，较资源控制版本累计分配降低约12.9%；management累计降至1735.28 MB。对应 metadata-control-v9/control.mem 与 evidence-reuse-profile-v9/reuse.mem、各自CPU、测试二进制和日志。采样 alloc_space 是四次执行累计分配，不是峰值或同时驻留内存；未做峰值内存验收，也不以一次运行耗时承诺吞吐提升。
+
+### 可复现性与探索覆盖
+
+外部证据根 C:/ISEC/Deving/scago-acceptance-20261228/maven-resources-20261229。最终 CLI 为 reuse-validation-v9/scago-maven-v9.exe，SHA256=f614206dc0d1b77c9141cc477f371951fdb6377047287a7ae1c7d32d4d16a97a；优化前资源版本 scago-resources-before-reuse.exe SHA256=5646c5629ffa3cf16cfbd6ef3fc8aacb5eb94be2c2c283e4a3d1b9acc9efd315。两者均已包含临时模型准入修复，差异是证据构造优化。candidate.json 固定源码文件摘要、HEAD、分支、Go1.26.4及二进制摘要；最终源码与该清单逐项一致。
+
+Gson/OpenFeign 各测明确环境、全未知默认配置及全未知扩大配置，优化前后各两个独立 CLI，共24次。每组使用同一记录地址、同一源码/环境和390份固定响应，新增资源零；仅删除 document.created_at 后对完整 Result 计算摘要，六组各四次摘要完全一致，包括组件、版本、证据、条件、路径、诊断及覆盖前沿。Gson扩大配置为512/32，complete、58候选/224图；OpenFeign为512/64，partial、182候选/320图。没有将本引擎结果摘要核查包装成跨引擎比较器。
+
+此前 exploration-v9/summary.json 的8次1/16/32/64测量仍保留。默认128次尝试/16完成场景不改变；Gson全未知32可穷尽，OpenFeign64仍有7个待决假设。相同候选数量不能证明所有条件路径已覆盖，不把 partial 提升为 complete。
+
+### 最终回归与接受边界
+
+- final-targeted.log：go test ./inventory ./sbom ./npmsource ./maven ./mavenrepo ./versionaudit/mavenversion ./cmd/scago -count=1 -timeout=15m 及同七包 go vet 均通过。新增业务回归包括精确边界、失败读取/重试、缓存复用、目录原始XML/回调、SNAPSHOT、核心扩展/Wrapper/JAR证明、工作区早期结果保留、活跃但未读取子模块、条件版本/条件保留及新任务恢复。
+- final-sdk-and-scripts.log：scripts/test_sdk_consumers.py 使用两候选消费者独立断言，三个模块相关包测试、vet、核心无反向依赖检查通过；另分别执行原生 opensca/sca/java、module/maven 的 Target|Deferred|Metadata|Profile|Scenario 相关回归和vet，均通过。核心 inventory/sbom/npmsource/maven/cmd/scago 覆盖88.9/90.0/90.4/93.2/86.8%；OpenSCA inventory85.3%、opensca69.8%、cmd/format34.2%、settings91.8%；Murphy inspector72.2%、sca89.9%、scan66.5%、pnpm25.3%，不声称所有旧包满足额外覆盖率阈值。mavenrepo/mavenversion 本轮执行测试和vet，未重新测量包覆盖率。
+- 第一次从根目录以 unittest scripts/... 启动两脚本回归，因脚本目录未在导入路径而失败；日志保留，不修改业务代码迁就启动错误。改到 scripts 目录执行 python -B -m unittest test_run_scans test_sdk_consumers_test，10项通过。最终脚本验证成功见 final-sdk-and-scripts.log，不能把原错误命令声明为成功。
+- public-final-v9/public-validation.log：设置固定公共源码目录、记录仓库和外部证据目录，执行 go test ./cmd/scago -run '^TestPublic(SourceProjects|WorkspaceProjects|Relocation|AdditionalProjects|TargetEnvironmentProjects|EvidencePreservesEarlierRunsAndSource)$' -v -count=1 -timeout=25m，通过（Go63.478s）。原有单入口/目录/五扩展项目和公开Ant全部通过；九个固定项目每个明确/全未知环境共18组均完成CLI保存读回、图归属、覆盖诊断和CycloneDX候选往返，源码提交/清洁状态前后验证。390份种入响应加195份新接受响应，均保留在该次metadata manifest。
+- 最终九项目候选数依次JUnit3、Lang20、HttpCore22、Guava103、Gson58、Jackson30、Collections5、Netty24、OpenFeign182；明确环境全部complete。全未知Gson/OpenFeign仍为partial，原因只有未穷尽探索；其余complete。默认字节限制没有触发，未知结果保留本次明确环境的全部候选；这一对照不证明未知域所有组件都已发现。
+- 源文件均不超过500行；inventory29、maven36个非测试文件触发职责复核。前者仍是统一事实/图/发布与校验契约，后者仍是Maven有效模型、会话、解析及任务资源生命周期。新metadata_budget.go只拥有任务计量和资源诊断，仓库/来源沿既有session装配，inventory参数不依赖具体解析器；未为计数另建领域包或复制Catalog规则。三个模块依赖方向、gofmt、diff --check通过，模块文件未变；没有运行全仓或race测试。
+
+### 冻结旧引擎独立采集及人工差异
+
+frozen-engines-final-v9 下为 Gson、Netty、OpenFeign ×明确JDK17/Linux/amd64及仅JDK17/未知OS六份采集、18次有效执行。仍使用不可变 initial-20261228 bundle（OpenSCA9700b232afe41ad22131ae6df6fc81069d66d0b6、MurphySec beabd55cf62d2e55bbcd67b021bc7ce775e7dbd1）与上述最终候选，逐项验证二进制摘要；不把新scago编入冻结旧引擎。脚本保存独立源码副本、空本地仓库、关闭构建、共同冻结响应和每进程命令/退出码；failure_reason均为空，原源码/副本未变化。旧结果schema1.0与候选1.4各自校验，不用新读取器重解释旧结果。
+
+按 namespace/name/version/classifier 人工阅读独立原始清单及诊断，本次明确环境的结论：
+
+| 项目 | OpenSCA / Murphy / scago候选 | 组件与图差异原因 |
+|---|---|---|
+| Gson | 58 / 58 / 58 | 58项POM身份/版本相同，Guava的多个版本及ASM7.2/9.6均保留。OpenSCA与scago1760节点/2768边，Murphy2871/2864是逐路径树展开；OpenSCA项目根实例112，scago唯一项目7配112个显式场景图，不能按project_components长度认定多报。三方在本次JDK17下均complete。 |
+| Netty | 24 / 23 / 24 | 共同23项POM身份/版本，包括netty-jni-util的sources classifier；差一项是org.apache.maven.wrapper:maven-wrapper:3.2.0，Murphy没有收录。OpenSCA593节点/712边、scago596/716，后者有4条build_tool根路径；Murphy718/712为树展开。旧引擎animal-sniffer文件激活不确定导致partial，scago保留图无影响的诊断并complete。 |
+| OpenFeign | 182 / 181 / 182 | 共同181项POM身份/版本，含netty-native的linux-x86_64与osx-x86_64，不按目标Linux丢弃声明明确的classifier；Wrapper造成相对Murphy多1项。明确环境OpenSCA511/1068、scago512/1070为两条工具根路径差异，Murphy1237/1232为树展开。旧引擎的graal、asciidoc、JBoss构建profile及旧OS family/JDK判定仍产生partial；scago按实际组件图影响处理，明确环境complete。 |
+
+Wrapper证据来自源码.mvn/wrapper/maven-wrapper.jar，SHA256=e63a53cfb9c4d291ebe3c2b0edacb7622bbc480326beaa5a0456e412f52f066a。OpenSCA记录内嵌pom.xml，scago记录归档摘要及pom.properties坐标；没有执行或下载Wrapper。工具用途与普通依赖身份分开，不能因工具路径多就声称多出POM依赖。
+
+未知OS情况下，Netty旧引擎另外记录Windows构建profile不确定，scago仍complete；Gson仅JDK17已complete，不能与完全未知{}下的partial混淆。OpenFeign旧OpenSCA2296节点/4806边、Murphy5549/5544，scago4096/8560、80图且partial，明确记录25次解析/16完成/1待决；完全未知{}是4096/8544、5待决，输入不同不相互替代。条件枚举及树/DAG表达都影响图数量，不能据候选数量相同宣称所有路径或条件等价。
+
+本轮没有自动跨引擎比较器、漏洞数据库匹配或TanSpec持久化/漏洞结果验收。真实未知前沿、进一步有效模型/子图复用、更广Maven语义与正式发布/平台接入仍留待独立任务；已完成的配置、资源保护、局部安全复用与约定回归均有当前候选证据。
+
+最终闭环索引为外部 maven-resources-20261229/final-audit.json：重新核查24份完整结果摘要、18组目标用例及其实际缺口、6份三引擎报告/18进程状态、2641条元数据正文摘要、最终候选源码与二进制摘要。相关测试/静态检查均已取得退出码，三个模块go.mod/go.sum未变；首次Python启动错误单独保留并由正确目录下10项通过记录闭环。所有命令会话已收集结束，最终仅同步既有文档，没有再修改已验收的生产源码。
+
+## 2026-12-29：合并复核与下一阶段规划
+
+用户要求规划下一步，当前结果无问题即合并更新。本次范围为scago本地main；两个原生引擎候选适配仍在各自隔离工作区，远程推送、依赖发布固定及TanSpec接入不属于本次操作。
+
+合并前main为d0ce707，功能分支feat/core-convergence为05dd1af并含本轮未提交实现。确认main工作区干净、main是功能分支祖先，采用快进合并保留已有历史；本轮224个Go/模块源码摘要与已验收最终候选清单完全一致。原始18组回归、24次稳定性和6次冻结三引擎采集的证据保留，完整索引仍是maven-resources-20261229/final-audit.json。
+
+另外关闭临时Go workspace，在scago自身模块以GOWORK=off运行七个受影响包的go test -mod=readonly（-count=1 -timeout=15m）及go vet，均通过，确认独立模块构建不依赖两个候选引擎或临时替换。命令与退出码见外部maven-resources-20261229/merge-review/independent-module.log及review.json，没有扩大到全仓或race。之后只补充既有TODO与本记录，不更改已验收生产源码。
+
+下一阶段计划见共享依赖解析工具包方案第19节：先追踪OpenFeign待决条件的实际影响，再改进目标内部深度优先带来的覆盖顺序；按测量决定进一步安全复用，并执行固定输入/九项目18组/受影响项目冻结采集。Gson32穷尽、OpenFeign64仍partial是当前边界，不因此宣称Maven未知环境全部完成；本次只记录规划，不提前实现新策略或变更外部契约。
+
+快进合并后复核主工作区源码与已验收摘要一致，再清理scago本次临时worktree和已合并功能分支；两个SDK worktree及仓库外历史原始产物保留。历史Go workspace保存当时路径，后续SDK联验使用主工作区的scripts/test_sdk_consumers.py重新按当前路径装配临时workspace，不改写历史验收配置。
+
+提交前的文件归属保护曾因验收清单使用Windows反斜杠、Git路径使用正斜杠而中止，尚未暂存或提交；统一为仓库相对路径后70个改动文件均属于已验收源码或本轮文档/脚本。只规范化校验路径，不改写源码或原验收摘要。

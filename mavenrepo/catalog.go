@@ -30,6 +30,11 @@ type Catalog struct {
 	Settings Settings
 	Fallback []Repository
 	Fetch    Fetch
+	// AcceptMetadata optionally admits validated metadata into a caller-owned
+	// task store. size is the complete raw input length, not parsed list size.
+	// An admission error makes this route unavailable; the callback owns any
+	// task-wide diagnostics. It must not retain or publish Route credentials.
+	AcceptMetadata func(context.Context, Route, string, int64) error
 }
 
 // Versions returns the union of reachable native catalogs with route policies applied.
@@ -95,14 +100,37 @@ func uniqueVersions(versions []string) []string {
 func (catalog Catalog) read(ctx context.Context, route Route, resource string, options MetadataOptions) ([]string, error) {
 	reader, err := catalog.Fetch(ctx, route, resource)
 	if err != nil {
+		if reader != nil {
+			err = errors.Join(err, reader.Close())
+		}
 		return nil, err
 	}
-	values, readErr := ReadMetadata(reader, options)
-	closeErr := reader.Close()
-	if readErr != nil {
-		return nil, readErr
+	if reader == nil {
+		return nil, fmt.Errorf(unavailableCatalog)
 	}
-	return values, closeErr
+	counted := &metadataCounter{Reader: reader}
+	values, readErr := ReadMetadata(counted, options)
+	closeErr := reader.Close()
+	if err := errors.Join(readErr, closeErr, ctx.Err()); err != nil {
+		return nil, err
+	}
+	if catalog.AcceptMetadata != nil {
+		if err := catalog.AcceptMetadata(ctx, route, resource, counted.bytes); err != nil {
+			return nil, err
+		}
+	}
+	return values, nil
+}
+
+type metadataCounter struct {
+	io.Reader
+	bytes int64
+}
+
+func (reader *metadataCounter) Read(buffer []byte) (int, error) {
+	n, err := reader.Reader.Read(buffer)
+	reader.bytes += int64(n)
+	return n, err
 }
 
 func validCoordinate(value string) bool {

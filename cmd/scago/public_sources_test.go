@@ -168,7 +168,7 @@ func assertSourceGraphContexts(t *testing.T, doc inventory.Document) {
 	}
 	for _, relation := range doc.Relations {
 		from, to := nodes[relation.From], nodes[relation.To]
-		if from.Context["module"] == "" || from.Context["module"] != to.Context["module"] || from.Context["maven_scenario"] != to.Context["maven_scenario"] || from.Context["maven_entry"] != to.Context["maven_entry"] {
+		if from.Context["module"] == "" || from.Context["module"] != to.Context["module"] || from.Context["scenario"] != to.Context["scenario"] || from.Context["entry"] != to.Context["entry"] {
 			t.Fatalf("graph crossed module/target boundaries: %+v", relation)
 		}
 	}

@@ -112,11 +112,11 @@ func TestTargetFactsFingerprintAndSavedContext(t *testing.T) {
 		t.Fatal(err)
 	}
 	var read inventory.ResolutionContext
-	if err := json.Unmarshal(data, &read); err != nil || !reflect.DeepEqual(read.Environment, first.resolutionContext.Environment) {
+	if err := json.Unmarshal(data, &read); err != nil || !reflect.DeepEqual(read.Maven.Environment, first.resolutionContext.Maven.Environment) {
 		t.Fatalf("saved target lost: %s %v", data, err)
 	}
 	first.Environment.LinuxRelease.IDLike = append(first.Environment.LinuxRelease.IDLike, "other")
-	if len(read.Environment.Maven.LinuxRelease.IDLike) != 0 {
+	if len(read.Maven.Environment.LinuxRelease.IDLike) != 0 {
 		t.Fatal("stored facts share state")
 	}
 }

@@ -50,6 +50,7 @@ type Repository struct {
 // failures stay silent.
 // A nonnil POM establishes descriptor identity, not a resolved dependency graph.
 type ModelResult struct {
+	inputBytes   int64
 	POM          *POM
 	RepositoryID string
 	Resource     string
@@ -178,7 +179,9 @@ func (repository Repository) readPOM(ctx context.Context, route mavenrepo.Route,
 		if cleanupFailed {
 			result.Diagnostics = append(result.Diagnostics, cleanupDiagnostic(artifact))
 		}
-		repository.remember(ctx, key, result)
+		if err := repository.remember(ctx, key, result); err != nil {
+			return ModelResult{}, err
+		}
 	}
 	return result, err
 }
@@ -196,7 +199,7 @@ func (repository Repository) accept(ctx context.Context, data []byte, artifact A
 	if err := validate(pom, artifact, snapshot); err != nil {
 		return ModelResult{}, err
 	}
-	return ModelResult{POM: &pom, SHA256: snapshot}, nil
+	return ModelResult{POM: &pom, SHA256: snapshot, inputBytes: int64(len(data))}, nil
 }
 
 func (repository Repository) read(ctx context.Context, route mavenrepo.Route, resource string) ([]byte, bool, error) {
@@ -260,7 +263,7 @@ func cleanupDiagnostic(artifact Artifact) inventory.Diagnostic {
 }
 
 func retryableMetadata(err error) bool {
-	if errors.Is(err, dependencycache.ErrCooldown) || errors.Is(err, context.Canceled) || errors.Is(err, context.DeadlineExceeded) {
+	if metadataFailure(err) || errors.Is(err, dependencycache.ErrCooldown) || errors.Is(err, context.Canceled) || errors.Is(err, context.DeadlineExceeded) {
 		return false
 	}
 	var status inventory.MetadataHTTPError
@@ -281,6 +284,10 @@ func retryableMetadata(err error) bool {
 }
 
 func descriptorFailureCode(err error) string {
+	var limit *metadataLimitError
+	if errors.As(err, &limit) {
+		return limit.code
+	}
 	if errors.Is(err, errResolutionBudget) {
 		return diagnosticResolutionLimit
 	}
