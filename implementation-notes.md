@@ -725,3 +725,23 @@ Netty 回归验证 profile=all 的 6 个源码模块、源码 classes 消费、�
 相关包依赖仍为 CLI → Maven/inventory/sbom，Maven → inventory/mavenrepo/版本能力/properties，sbom → inventory，无 TanSpec 或旧引擎反向依赖。inventory 27、maven 34 个生产文件超过预警值，复核后仍分别围绕清单合同和 Maven 解析，新增 purpose、release、wrapper/archive 具有明确子能力职责，不为文件数机械拆包；最大生产文件分别为 319/404 行，sbom 为 365、CLI 225 行。
 
 工具身份不完整、未知扩展、未穷尽条件及生成输入继续如实报告 partial。没有新增本地仓库功能、通用 settings、任意插件/脚本执行，也没有完成 TanSpec 数据库漏洞命中及持久化验收。当前验证证明列出目标下的组件候选与交换链路，不能替代最终平台漏洞结论验收。未运行全仓或 race；未提交、合并或清理工作区。
+## 2026-12-28 Project-local npm archive identity (candidate)
+
+- Added localpackage as the common metadata/identity boundary used by the two SDKs. It depends on the standard library and the existing semver module; SDK lockfile parsing and inventory projection remain SDK responsibilities. Read never extracts an archive, executes package code, or performs network requests. Resolver owns one lockfile's identity cache; it is deliberately not a cross-task cache.
+- Concrete lockfile identity takes precedence. Otherwise read only the canonical regular package/package.json entry from a project-local .tgz/.tar.gz/.tar. Filename text is never a version source. Keep the original file: declaration separately; absent/invalid metadata and name conflicts produce explicit unresolved identities through the SDK.
+- os.Root confines file and symlink resolution to the supplied real project root. Compressed bytes and expanded tar bytes are independently limited to 32 MiB, metadata to 1 MiB, entries to 4096, archive attempts to 128 per resolver, and each read to two seconds plus the caller's cancellation. The cache drops dependency maps and limits identity lengths. These are bounded local-file reads, not a guarantee that filesystem calls themselves are interruptible.
+- Reject duplicate metadata entries, duplicate top-level JSON keys, metadata links, truncated/corrupt archives, invalid identities, directories and out-of-project sources. Declarations inside archive metadata do not establish resolved transitive dependency edges.
+- Passed go test ./localpackage -cover (89.8%); ./inventory also passes (76.4%, unchanged legacy coverage). Cases include valid/renamed archives, metadata precedence, conflicts, per-scan cache lifetime, compressed/expanded/entry/attempt budgets, relative paths, cancellation and external-symlink confinement when host privileges allow creating that fixture. No full-suite/race acceptance is claimed.
+- Candidate implementation is isolated on fix/local-package-inventory from 514c712. SDK integration uses explicit temporary Go workspaces. No release version or downstream checksum has been fabricated; merge/publication awaits coordinated acceptance.
+
+## 2026-12-28 HTTP(S) source scope confirmed
+
+- User explicitly confirmed extending the candidate to HTTPS archive dependencies without downloading them. Renamed the new, unpublished shared package to npmsource and its local reader to ReadLocalArchive. Resolver handles file:/HTTP(S) source classification and identity precedence; only local files can invoke the bounded reader.
+- Remote archives require concrete lockfile metadata, with remote_lockfile provenance; missing/range/conflicting metadata returns a typed unresolved source. Never guess from URL filenames and never substitute registry versions. The common source context is npm_package_source; typed codes are package_source_unresolved and package_source_identity_conflict. Local provenance remains local_lockfile/local_archive.
+- New online HTTP test counts requests and proves zero downloads for known, missing, ranged and conflicting identities. Local safety and cache regressions remain green. Final measured npmsource coverage is 90.4%; inventory coverage remains 76.4%. The earlier localpackage candidate name in the preceding entry is superseded, not a supported compatibility API.
+
+
+## 2026-12-29: Coordinated inventory diagnostic patch release
+
+- User approved scago v0.1.8 and OpenSCA v3.1.29 from main, including the already-reviewed pnpm local/HTTP archive identity work. Export DiagnosticDependencyVersionUnresolved as the shared wire-code authority; consumers no longer need undeclared local workspace symbols. Added unresolved-version JSON/coverage readback coverage. No registry candidate or remote archive download is used as installed-version evidence.
+- GOWORK=off targeted inventory and npmsource tests passed, selected statement coverage 76.4% / 90.4%; package vet passed. This does not claim full-suite/race acceptance. The release must precede the OpenSCA module update so downstream builds can use published dependencies.
