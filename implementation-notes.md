@@ -1429,3 +1429,9 @@ CI 与验收工具：
 按用户确认的方案1，将公共项目依赖样本统一迁至testdata/maven_projects，与已有maven_direct／maven_empty测试数据归类一致。测试定位入口、Git原始字节属性、README及TODO链接同步更新；清单内容与所有项目内部相对路径保持不变，旧空目录已移除。
 
 移动前后96份文件的SHA256完全相同，其中93份上游输入继续通过来源清单校验。实际Go1.25.5下，go test -mod=readonly ./cmd/scago -count=1 -timeout=120s及同包go vet通过，包含11项目摘要、篡改／缺失校验和无Git换路径CLI回归；工作区检索无旧目录引用。本次为路径归类调整，不改解析逻辑、公共契约或已有测试预期，未重跑公网矩阵、原生命令、全仓或race测试。
+
+## 2026-12-30 — P0–P3 远端验收与独立引擎核查
+
+用户授权合并、推送并完成P0–P3。ea19395已快进合入main并推送。首次push运行52695872369失败于工作流语义校验，尚未启动任何作业；手动dispatch亦被HTTP422拒绝。根因是public_maven作业级env引用runner.temp，该位置不支持runner上下文；此前普通YAML结构检查未覆盖Actions表达式语义。
+
+将证据目录配置移至实际测试step的env，保留同一runner临时目录、always上传与14天保留策略。未改测试断言、产品解析器或公开契约。Go1.25.5运行actionlint v1.7.7（关闭外部shellcheck／pyflakes）检查完整工作流通过；远端实跑和三引擎人工核查另据实际结果续记，不能以语法通过代替验收。

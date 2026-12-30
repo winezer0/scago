@@ -111,7 +111,6 @@ jobs:
       GOWORK: 'off'
       GOTOOLCHAIN: local
       SCAGO_PUBLIC_MAVEN_REPO: ${{ inputs.public_maven_repository }}
-      SCAGO_PUBLIC_MAVEN_EVIDENCE: ${{ runner.temp }}/scago-public-evidence
     defaults:
       run:
         shell: bash
@@ -122,6 +121,8 @@ jobs:
           go-version: '1.25.5'
           cache: false
       - name: Test pinned public dependency inputs
+        env:
+          SCAGO_PUBLIC_MAVEN_EVIDENCE: ${{ runner.temp }}/scago-public-evidence
         run: |
           test -n "$SCAGO_PUBLIC_MAVEN_REPO"
           go test -p=2 -mod=readonly ./cmd/scago -run '^(TestPublicSourceProjects|TestPublicWorkspaceProjects|TestPublicAdditionalProjects|TestPublicTargetEnvironmentProjects|TestPublicCompletionProjects)$' -v -count=1 -timeout=45m 2>&1 | tee "$RUNNER_TEMP/scago-public.log"
