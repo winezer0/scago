@@ -167,8 +167,13 @@ type Edge struct {
 // ForMatching keeps matchable versioned components without applying an audit
 // scope. Call Result.ForScope first when the task explicitly excludes development
 // dependencies or transitive occurrences. The original inventory is preserved.
+// With an occurrence graph, consumed project identities remain eligible; only
+// pure project roles are excluded. Resolution origin does not imply audit scope.
 func ForMatching(document Document) Document {
 	document = NormalizeProjectRoots(ownDocument(document))
+	if len(document.Nodes) > 0 {
+		return matchingOccurrences(document)
+	}
 	projectIDs := make(map[string]bool, len(document.ProjectComponents))
 	for _, root := range document.ProjectComponents {
 		projectIDs[ComponentID(root, document.Origin)] = true
@@ -178,13 +183,7 @@ func ForMatching(document Document) Document {
 		root := &document.ProjectComponents[index]
 		oldRef := ProjectComponentReference(*root)
 		oldBOMRef := root.BOMRef
-		if root.PURL != "" {
-			if parsed, err := packageurl.FromString(root.PURL); err == nil && parsed.Version != "" {
-				parsed.Version = ""
-				root.PURL = parsed.ToString()
-			}
-		}
-		root.Version, root.DeclaredVersion, root.VersionSource = "", "", ""
+		stripMatchingRootVersion(root)
 		newRef := ProjectComponentReference(*root)
 		if oldRef != "" && newRef != "" {
 			rootRefChanges[oldRef] = newRef
@@ -230,9 +229,6 @@ func ForMatching(document Document) Document {
 		}
 	}
 	document.Components, document.Edges = components, edges
-	if len(document.Nodes) > 0 {
-		return RetainGraph(document)
-	}
 	return document
 }
 

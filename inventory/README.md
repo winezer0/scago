@@ -92,6 +92,10 @@ OpenSCA 的 `TaskResult.InventoryResult(limits)` 与 MurphySec 的 `Result.Inven
 
 标准 CycloneDX 输出只承诺标准事实与可表达的依赖图往返。使用标准 tools、evidence identity 与 occurrences 表达可表达的来源；声明范围、仲裁过程、候选审计和完整坐标通过内部 JSON、平台 API/报告提供。不会写入或解释旧的 `tanspec:*` 属性。
 
+有实例图时，`ForMatching` 按实例角色选择候选：纯项目根不参与匹配；同身份存在依赖实例时，从统一事实中恢复其版本化候选，包括 reactor 消费实例以及来源未知的依赖实例。不根据模型来自源码还是仓库推断审计资格，也不声称组件实际部署。先调用 `Result.ForScope` 后再生成候选，已排除的消费实例不会被同身份项目根恢复。根的去版本展示使用独立组件引用，保留消费实例原有版本、ID、声明、条件和路径；不同源版本可共享去版本的根展示事实，其图实例仍各自独立。无实例图时维持原有包级根排除兼容行为，不凭 PURL 构造消费证据。
+
+此项修复改变匹配候选范围，不改变完整 Document 的事实归类和 schema 1.5，不新增来源字段或查询入口。消费方应使用 `ForMatching` 的结果，不应以 `Document.Components` 直接代替审计候选；组件事实可能存于 `ProjectComponents`。标准导出分别保留根及消费实例的 `bom-ref`，普通第三方 SBOM 无需增加扩展。
+
 `sbom.MarshalCycloneDX(document)` 继续只投影文档，不推断执行状态。`sbom.MarshalCycloneDXResult(result)` 校验 Result 后复用同一投影，增加小型生产者摘要：`scago:analysis-status`、`scago:audit-scope`（Scope JSON）、`scago:projection`（inventory / conditional-candidates）、`scago:full-result-format`，以及存在缺口时的 `scago:incomplete-reasons`（诊断码 JSON 数组）。不把全部 Result 嵌入 properties，不宣称标准格式可恢复条件或执行上下文。完整审计依据仍为 Result JSON；complete 候选汇总也不证明所有组件同时部署。
 
 第三方 CycloneDX JSON/XML 不需要这些扩展。导入时已知摘要及 `opensca:diagnostic/error` 只转换为明确标注的生产者声明诊断，不改变组件、版本、过滤范围或执行来源；partial/failed 声明保留覆盖告警，complete 声明不能证明上游完整。未知扩展不导致组件被拒绝。没有完整性声明只表示无法判断上游覆盖，不能由缺少声明推断原项目无遗漏；平台需分开记录输入解析、上游覆盖和数据库查询覆盖。

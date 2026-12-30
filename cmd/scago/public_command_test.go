@@ -24,7 +24,7 @@ func TestPublicCommandProjects(t *testing.T) {
 		}
 		root = publicFixtureRoot(t)
 	}
-	for _, project := range publicSourceProjects()[:3] {
+	for _, project := range publicCommandProjects() {
 		t.Run(project.name, func(t *testing.T) {
 			ctx, cancel := context.WithTimeout(context.Background(), 8*time.Minute)
 			defer cancel()
@@ -72,9 +72,23 @@ func TestPublicCommandProjects(t *testing.T) {
 			assertPublicNativeIdentities(t, view.Document, project.name)
 			assertPublicNativeModules(t, result.Document, project)
 			assertSourceGraphContexts(t, result.Document)
-			t.Logf("commit=%s native=%s/JDK%s candidates=%d dependencies=%d evidence=%s", project.commit, result.Document.Resolution.Maven.Command.MavenVersion, result.Document.Resolution.Maven.Command.JavaVersion, len(result.Document.Components), len(view.Document.Components), directory)
+			assertPublicAuditViews(t, result, directory)
+			t.Logf("commit=%s native=%s/JDK%s stored_components=%d candidates=%d dependencies=%d evidence=%s", project.commit, result.Document.Resolution.Maven.Command.MavenVersion, result.Document.Resolution.Maven.Command.JavaVersion, len(result.Document.Components), len(inventory.ForMatching(result.Document).Components), len(view.Document.Components), directory)
 		})
 	}
+}
+
+func publicCommandProjects() []publicSourceProject {
+	projects := slices.Clone(publicSourceProjects()[:3])
+	for _, project := range additionalPublicProjects() {
+		switch project.name {
+		case "jackson-databind":
+			projects = append(projects, publicSourceProject{name: project.name, commit: project.commit, version: "2.17.2", modules: []string{"jackson-databind"}, components: project.components})
+		case "commons-collections":
+			projects = append(projects, publicSourceProject{name: project.name, commit: project.commit, version: "4.4", modules: []string{"commons-collections4"}, components: project.components})
+		}
+	}
+	return projects
 }
 
 func assertPublicNativeIdentities(t *testing.T, document inventory.Document, project string) {
@@ -85,6 +99,12 @@ func assertPublicNativeIdentities(t *testing.T, document inventory.Document, pro
 	}
 	if project == "httpcore" {
 		expected = []string{"pkg:maven/org.conscrypt/conscrypt-openjdk-uber@2.5.2", "pkg:maven/org.reactivestreams/reactive-streams@1.0.4", "pkg:maven/commons-cli/commons-cli@1.5.0", "pkg:maven/io.reactivex.rxjava2/rxjava@2.2.21", "pkg:maven/io.reactivex.rxjava3/rxjava@3.1.6"}
+	}
+	if project == "jackson-databind" {
+		expected = []string{"pkg:maven/com.fasterxml.jackson.core/jackson-core@2.17.2", "pkg:maven/com.fasterxml.jackson.core/jackson-annotations@2.17.2", "pkg:maven/net.bytebuddy/byte-buddy@1.14.13", "pkg:maven/net.bytebuddy/byte-buddy-agent@1.12.19"}
+	}
+	if project == "commons-collections" {
+		expected = []string{"pkg:maven/junit/junit@4.12", "pkg:maven/org.easymock/easymock@4.0.2"}
 	}
 	for _, purl := range expected {
 		if !slices.ContainsFunc(document.Components, func(component inventory.Component) bool { return component.PURL == purl }) {

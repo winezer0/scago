@@ -27,13 +27,26 @@ func TestCycloneDXKeepsSourceAndConsumedModuleDirectness(t *testing.T) {
 			}
 		}
 		matching := ForMatching(parsed.Document)
-		if len(matching.Components) != 2 {
+		if len(matching.Components) != 3 {
 			t.Fatalf("unexpected matching inventory: %+v", matching.Components)
 		}
 		for _, component := range matching.Components {
 			if component.Direct != (component.Version == "1") {
 				t.Fatalf("roundTrip=%v consumed module changed directness: %+v", roundTrip, component)
 			}
+		}
+		// The matching projection itself must also be a valid export: stripping
+		// a root version must not strip the consumed occurrence's version.
+		data, err := MarshalCycloneDX(matching)
+		if err != nil {
+			t.Fatal(err)
+		}
+		projected, err := Parse(data, FormatCycloneDXJSON, "", 0, 0)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if len(ForMatching(projected.Document).Components) != 3 {
+			t.Fatal("matching export lost consumed identity")
 		}
 	}
 }

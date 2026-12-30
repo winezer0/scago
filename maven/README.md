@@ -363,6 +363,18 @@ $env:SCAGO_MAVEN_COMMAND_ORACLE_OUTPUT="C:\tasks\new-evidence"
 go test ./cmd/scago -run '^TestPublicCommandProjects$' -v -count=1 -timeout=20m
 ```
 
-当前默认读取项目内JUnit、Commons Lang、HttpCore依赖输入；可选覆盖目录须包含对应的完整固定提交。settings显式提供测试仓库路由。2026-12-30在Maven3.9.9／JDK21.0.3和显式公共镜像下，三项目均complete，分别保留3（含Wrapper）、20、22项候选，关键身份、版本及模块断言通过。普通测试不会运行Maven。
+当前默认读取项目内JUnit、Commons Lang、HttpCore、Jackson Databind和Commons Collections依赖输入；可选覆盖目录须包含对应的完整固定提交。settings显式提供测试仓库路由。首次三个项目的历史命令验收见实施记录；本轮扩展到五项目，核查选中版本、模块归属及八种审计视图，普通测试不会运行Maven。`Document.Components`是事实存储分类，不等于`inventory.ForMatching`生成的候选数；例如HttpCore已消费的三个同身份源码模块也参与匹配。
 
 此前两个项目的64份响应冻结回放属于历史验收，原始产物保留在外部maven-completion-command-public*；当前测试集不依赖该快照。原生与静态的目标上下文和声明证据分别表达；失败原因及验证边界见[实施记录](../implementation-notes.md)。
+
+### 能力与验收边界
+
+| 能力 | 实现与验收 | 保留边界 |
+|---|---|---|
+| 静态有效模型、继承/BOM、profile、多入口/模块、传递图及仲裁 | 独立Go入口和CLI；项目内11项目22组环境及受控复杂图回归 | 未知扩展、动态模块、未定版本和未穷尽输入仍允许partial |
+| 同身份项目/依赖双角色 | inventory按范围内实例生成候选，保存读回和标准导出回归 | 不以源码来源默认排除消费实例；不证明实际部署 |
+| settings、镜像/凭据、代理、本地仓库及SNAPSHOT | 显式配置装配；新增离线/在线、认证镜像经代理及缺失传递元数据组合回归 | 静态只支持default布局；自动发现默认关闭；未知凭据模式不静默绕过 |
+| 原生命令 | 显式调用标准Maven；选中树校验详细树，保留路径及失败证据；五项目主动验收 | 实际JVM/OS，与静态目标分开；缺少原生证据保持未知，插件执行不构成沙箱 |
+| 标准SBOM | 普通第三方输入兼容；根/消费实例分开bom-ref，候选往返 | 不承诺恢复全部条件、声明和解析上下文；完整依据为scago-json |
+
+本表只描述Maven及公共清单能力，不代表整个多生态组件分析SDK已经可以替代旧引擎。实际命令、平台、版本和覆盖率以implementation-notes对应验收记录为准。

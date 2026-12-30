@@ -102,9 +102,12 @@ func testPublicTargetEnvironments(t *testing.T, root string, projects map[string
 
 func assertUnknownTargetRetainsCandidates(t *testing.T, known, unknown inventory.Document) {
 	t.Helper()
+	// Package facts can be stored with a project root while retaining consumed
+	// occurrences. Search both fact stores, not only the external package slice.
+	facts := append(append([]inventory.Component(nil), unknown.Components...), unknown.ProjectComponents...)
 	for _, candidate := range known.Components {
 		found := false
-		for _, possible := range unknown.Components {
+		for _, possible := range facts {
 			if possible.PURL == candidate.PURL || !inventory.IdentityComplete(possible) && possible.Name == candidate.Name && possible.Namespace == candidate.Namespace && (possible.Version == "" || possible.Version == candidate.Version) {
 				found = true
 				break

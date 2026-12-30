@@ -1477,3 +1477,50 @@ CI 与验收工具：
 证据根目录为C:/ISEC/Deving/scago-acceptance-20261230/maven-p0-p3-fmjsvzeg：项目同名目录保留首轮33次采集，final-engines保留a47bf9d下33次最终原始清单、执行记录、输入摘要、候选及provenance；ci-logs保留已启动的失败作业原日志（首轮工作流语义失败无作业日志），ci-public-initial保留首轮两平台各22份通过的结果及范围导出。最终Actions的两平台public-maven产物另保存；上游操作记录与原始失败均不覆盖。项目内只保留持续测试输入及测试代码，不提交这些验收产物。
 
 P0–P3按用户授权完成后合并、推送当前分支；不发布版本、不改变两个旧解析器，也不接入TanSpec分析SDK。Go1.25.5和schema1.5的已确认兼容边界、默认静态／显式原生及未知保持partial的原则不变。未执行全仓或race，未验收多生态整体替代或漏洞数据库匹配结果。
+
+## 2026-12-30 — 实例角色匹配修复与P0–P3扩大验收
+
+基线main为8f8649c，使用独立worktree scago-maven-audit-completeness／分支feat/maven-audit-completeness，开始时无未提交修改。用户确认修订方案：保留范围内非项目根依赖实例，不以模型来自源码或仓库决定审计资格。本批不新增来源字段，不升级schema1.5，不改两个旧解析器或TanSpec。此前建议来源三态并升级1.6的方案不实施：现有Node.Project足以表达本次角色选择；解析来源不能证明实际部署，也不能成为默认排除源码依赖的依据。
+
+### 根因、方案及修复边界
+
+Normalize的separateProjectFacts将同身份组件事实集中存入ProjectComponents，同时保留Project=false的消费实例；ForMatching却按项目身份全局排除，导致事实存在而候选缺失。最初新增的全量／生产／仅直接三项用例均失败，分别只剩2、2、0个候选。没有改解析版本或删除项目角色来规避。
+
+ForMatching有实例图时进入inventory内部matchingOccurrences：按实例选择依赖身份，从两处事实存储恢复候选，直接性来自消费实例；源根保持展示位置并仅在视图中去版本，引用改为独立展示身份。仅Project=true节点引用新根身份，消费节点、边、声明、仲裁和条件沿用原始ID。声明按NodeID归属分开，诊断的根节点组件引用同步转换；重复处理和序列化回读仍可保持匹配资格。原始Result不变；先ForScope后ForMatching，已排除的消费实例不由同身份根复活。无实例图仍使用原包级兼容逻辑，不凭PURL创造消费证据。根去版本规则由同一私有函数负责，删除旧不可达图分支，未新增公开接口。
+
+多版本源根补测再次失败，错误为duplicate component：版本1和2根展示去版本后具有相同ComponentID，但不同BOMRef导致根列表仍保留两条。最终对根展示事实使用既有组件合并规则，只合并去版本事实，两个源图和两组消费版本／路径继续独立；该回归在保存读回前校验全部引用。未采用任意版本、随机ID、删除根实例或放宽验证。
+
+matching_occurrences.go为91行，model.go约250行。inventory原有生产文件已超过20，复核本次仍只涉及公共清单的角色投影，归一化、范围和标准投影复用既有模块；无需为文件计数再拆业务包。新增依赖仍只有原有packageurl，未反向依赖Maven、两个旧引擎或TanSpec。查询身份及完整结果事实存储不变；匹配视图的根展示引用改变是本次有意修复，消费方不能将Document.Components长度视为候选总数。
+
+### 公共项目人工核查
+
+公共响应实时读取显式Aliyun Central，无新冻结服务／比较器。最终11项目22组环境全部complete，检查每个匹配视图引用有效、JSON保存读回候选稳定及八种范围／工具组合的标准导出往返，共176份范围视图。恢复的身份来自原图中已有消费实例，不是新推测的版本：
+
+| 项目 | 外部Components事实数 | 全量匹配候选数 | 恢复的项目身份 |
+|---|---:|---:|---|
+| Guava | 103 | 109 | jre／android的guava及guava-testlib共4项，failureaccess与listenablefuture共2项 |
+| Gson | 58 | 59 | gson:2.11.0 |
+| HttpCore | 22 | 25 | httpcore5、httpcore5-h2、httpcore5-reactive:5.2.4 |
+| Netty tcnative | 24 | 25 | netty-tcnative-classes:2.0.65.Final |
+| OpenFeign | 182 | 184 | core与starter:4.1.2 |
+| Maven Resolver | 66 | 76 | api、spi、util、named-locks、impl、test-util、connector-basic、transport-file、transport-http、supplier:1.9.22 |
+
+其余项目候选不因该根策略变化而新增。表中含原有Wrapper，属于候选数而非漏洞数；旧引擎上一轮原始结果和人工表保留，不把新的候选政策与旧版全局排除政策混称为完全一致。原有源码/reactor证据继续保留，本次没有宣称这些组件全部是外部二进制或同时部署。
+
+### 原生命令及配置组合
+
+TestPublicCommandProjects扩展复用项目内固定输入及既有版本/模块断言，新增Jackson Databind和Commons Collections，五项目均验证八种审计视图。原生Maven3.9.9由既有prepare_maven.py校验发行摘要后准备，使用显式JDK21.0.3／Windows11 amd64与公共镜像，每次任务独立临时仓库，不执行构建生命周期。最终五项目全部complete：JUnit4候选3，Commons Lang20，HttpCore25，Jackson30，Collections5；原生树未报告的声明表达式及源码坐标不补造。初轮新增Collections断言把EasyMock错误写为3.2，实际POM行453明确为4.0.2且原生结果相同；修正断言后重跑五项目通过，保留初轮失败。未更改解析器或上游输入来迁就断言。
+
+新增两项目用原生命令实际报告的JDK21.0.3及OS(name=windows 11,arch=amd64,version=10.0)另行运行静态CLI，均complete。人工查看两方原始身份／版本及路径：Jackson的两个生产依赖core／annotations均2.17.2，Byte Buddy选中1.14.13、agent1.12.19，29项依赖加Wrapper；Collections为JUnit4.12、EasyMock4.0.2、Objenesis3.0.1、Commons Lang3.9和Hamcrest1.3五项，均为测试范围。静态保留条件图及声明证据，原生按实际环境返回单图；未将原生空源码位置伪造为静态证据。
+
+TestSnapshotLocalMirrorProxyAudit新增四种端到端组合：离线本地完整；本地时间戳SNAPSHOT加认证镜像经HTTP代理获取传递POM；离线缺失传递描述；在线镜像缺失传递描述。检查真实目标路径与凭据、离线零网络请求、结果不泄露测试密码、JSON保存读回和生产投影后library:1-SNAPSHOT及leaf:2均保留；后两项如实partial。复用原有settings优先级／凭据来源／代理隔离测试，未新增配置字段。
+
+公共SDK外部测试通过NewResult和WithOrigin发布Murphy/OpenSCA形态的双角色实例，验证保存读回后候选存在、未知覆盖保持partial、未提供的Maven上下文继续为空。它验证共享契约，不代表已切换消费仓依赖或完成实际TanSpec漏洞查询。
+
+### 实际验证及交付
+
+Windows和WSL Ubuntu均显式使用Go1.25.5，执行go test -p=2 -mod=readonly ./inventory ./sbom ./mavenconfig ./mavenrepo ./maven ./mavenexec ./cmd/scago -count=1 -cover -timeout=120s，同范围go vet通过。Windows最终覆盖率：inventory88.0%、sbom90.0%、mavenconfig85.6%、mavenrepo87.4%、maven93.8%、mavenexec87.8%、CLI85.9%。原项目brand及输入摘要规则沿用，未修改依赖输入／许可证。未执行全仓或race，本轮新命令样本只声明Windows实跑，未将Linux单元回归冒充新增样本的Linux原生执行。
+
+Maven README记录能力／验收边界；下一生态沿既有方案优先npm锁文件图，再扩展pnpm／Yarn。npmsource目前只有来源身份与归档读取，不代表锁图已实现。具体版本范围在下一轮实施前确认，解析逻辑归生态包，公共事实继续复用inventory，不预建额外框架。发布、整体多生态SDK接入和漏洞数据库匹配仍未执行。
+
+证据根目录C:/ISEC/Deving/scago-acceptance-20261230/maven-audit-o7d4m17g，保留public与public-final两轮22份结果和审计视图、native-tests.log初轮失败及native-final-tests.log五项目通过记录、各次public-command-*结果、same-target-static两项目原始结果以及Windows／Linux定向测试日志。测试输入及代码入库，日志和实时仓库产物留在外部。本批留在独立分支等待用户确认合并，不自动发布、推送或删除工作树。

@@ -89,6 +89,18 @@ func assertPublicAuditView(t *testing.T, result inventory.Result, scope inventor
 
 func assertPublicAuditExport(t *testing.T, result inventory.Result, prefix string) {
 	t.Helper()
+	matching := inventory.ForMatching(result.Document)
+	if err := inventory.ValidateReferences(matching); err != nil {
+		t.Fatal("invalid matching graph", err)
+	}
+	matchingJSON, err := inventory.Marshal(matching)
+	if err != nil {
+		t.Fatal(err)
+	}
+	matchingBack, err := inventory.Unmarshal(matchingJSON)
+	if err != nil || !reflect.DeepEqual(auditIdentities(matching), auditIdentities(inventory.ForMatching(matchingBack))) {
+		t.Fatal("matching projection readback changed candidates", err)
+	}
 	encoded, err := sbom.MarshalCycloneDXResult(result)
 	if err != nil {
 		t.Fatal(err)
@@ -102,7 +114,7 @@ func assertPublicAuditExport(t *testing.T, result inventory.Result, prefix strin
 			t.Fatal(err)
 		}
 	}
-	before := auditIdentities(inventory.ForMatching(result.Document))
+	before := auditIdentities(matching)
 	parsed, err := sbom.Parse(encoded, sbom.FormatCycloneDXJSON, "", 0, 0)
 	// An empty audit scope is valid even though the SBOM import contract reports
 	// that it has no matching work. The parsed graph and coverage still survive.
