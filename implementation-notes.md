@@ -1628,3 +1628,11 @@ Linux备用代理联验最终成功，八个scago包、两引擎各四包测试�
 普通全仓运行不配置外部环境开关：公共在线矩阵、标准Maven实际启动、原生SDK捕获和历史树／effective-pom读取用例因此跳过；它们不是失败，也不能算作本次全量执行通过。Windows链接创建不可用的用例跳过，Linux对应测试已执行。前述章节保留真实项目和SDK的独立验收；合并推送后以新CI手动作业补跑公共静态、公共原生及合成启动，再据实际远端结果发布tag。
 
 证据C:/ISEC/Deving/scago-acceptance-20261230/scago-release-full-k6k8tt11：windows-full.jsonl／linux-full.jsonl保留全部测试事件、覆盖率及跳过记录。此次只更新发布边界文档，不修改生产解析器或消费者模块配置；不重写旧原始产物。实际合并、远端作业及tag归属以Git／Actions记录为准，不能以准备记录代替已发布证明。
+
+### 合并及远端验收结果
+
+按本轮明确授权，将独立分支快进合入main并推送fe12e3c；常规推送CI 52716540614成功。随后实际执行[手动CI 52716553941](https://github.com/winezer0/scago/actions/runs/52716553941)，十个作业全部成功：Windows／Linux ×最低Go1.25.5／stable四组契约检查、两组合成Maven启动、两组公共静态矩阵、两组公共原生矩阵。使用显式匿名Aliyun Central路由，未扩大默认自动执行范围，也没有通过跳过公共作业作为发布验收。
+
+下载并核对两平台产物：公共静态每平台22份完整结果与176份范围结果；公共原生及同目标静态每平台18份完整结果与144份范围结果。共80份完整结果、640份范围结果，全部为schema1.6和complete，既有版本／关键路径及CycloneDX往返断言通过。remote-acceptance.json保存远端作业及受测提交；remote-static-*／remote-native-*保存下载产物。不据此宣称未配置的历史oracle读取或SDK捕获在本次全仓命令中执行，也不宣称任意Maven输入必定complete。
+
+发布目标v0.1.10使用附注tag，包含schema／Go兼容边界。远端验收后补充的本段与TODO仅为文档，生产解析及测试输入与受测fe12e3c一致；最终tag对象和main归属以Git远端查询为准。整体多生态分析SDK接入、消费仓正式版本更新及漏洞查询均未实施。
