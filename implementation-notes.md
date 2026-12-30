@@ -1618,3 +1618,13 @@ P2更新当前README、Maven启动验收说明及TODO首页；将早期“不实
 Linux备用代理联验最终成功，八个scago包、两引擎各四包测试及vet全部通过，日志consumers-linux-mirror.log。scago覆盖率除CLI86.4%外与Windows相同；旧引擎各包覆盖率也与Windows相同。最后将两消费仓HEAD、Git状态和全部跟踪文件原始SHA256与Windows联验前比较，完全相同（consumers-final.json）。Go获取旧版本.mod仅用于工作区模块图装载，不代表测试采用旧scago代码；生产依赖核查及当前schema1.6契约断言通过。一次摘要检查命令因PowerShell内嵌引号失败，未运行检查；改为UTF-8编码脚本参数后成功，不将启动错误算作验收。后续重复多行检查使用该方式，避免再次混用嵌套引号。
 
 交付检查已完成：本轮只修改CI及已有文档，功能与共享契约均保持既定边界。合并前需用户确认，推送及新作业远端执行未获本轮授权，因此尚未执行；不将本地验证写成远端通过。
+
+## 2026-12-30 — 全仓验收与v0.1.10发布准备
+
+用户明确授权全量测试、验收后合并推送及发布tag，并选择v0.1.10（未采用v0.2.0建议）。README明确该补丁号不表示旧JSON契约兼容：schema1.6、最低Go1.25.5及命令策略v4保持不变。消费仓正式依赖固定和整体多生态分析SDK接入未包含在此次发布中。
+
+在33856e9上分别使用Windows及WSL Ubuntu、实际Go1.25.5、GOWORK=off运行go test -p=2 -mod=readonly ./... -count=1 -cover -json -timeout=10m，13个包全部通过，失败数0，包含子测试的通过数分别1980／1977。全仓go vet -mod=readonly ./...和27项Python脚本回归通过。覆盖率范围为Windows83.0%至100%、Linux82.2%至100%，具体逐包数值在原始JSONL中，不将包覆盖率平均值冒充总覆盖率。未运行race，用户本轮要求的是全量测试。
+
+普通全仓运行不配置外部环境开关：公共在线矩阵、标准Maven实际启动、原生SDK捕获和历史树／effective-pom读取用例因此跳过；它们不是失败，也不能算作本次全量执行通过。Windows链接创建不可用的用例跳过，Linux对应测试已执行。前述章节保留真实项目和SDK的独立验收；合并推送后以新CI手动作业补跑公共静态、公共原生及合成启动，再据实际远端结果发布tag。
+
+证据C:/ISEC/Deving/scago-acceptance-20261230/scago-release-full-k6k8tt11：windows-full.jsonl／linux-full.jsonl保留全部测试事件、覆盖率及跳过记录。此次只更新发布边界文档，不修改生产解析器或消费者模块配置；不重写旧原始产物。实际合并、远端作业及tag归属以Git／Actions记录为准，不能以准备记录代替已发布证明。

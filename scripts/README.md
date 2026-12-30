@@ -56,7 +56,7 @@ OS 会话转换阶段的历史采集为 `engines-<项目>-os-session-final`，�
 
 schema 1.3/v7 最新采集使用 scago-maven-schema13-v7.exe，目录 engines-{netty-tcnative,spring-cloud-openfeign}-schema13-v7-{known,os-unknown}。known 为三方共有的 JDK17/Linux/amd64；os-unknown 只提供 JDK17。采集契约要求显式 JDK，且只允许冻结引擎已支持的共有字段，不能把新增 JVM/Linux 字段传给旧读取器冒充对齐。全未知 {} 被采集前校验拒绝，未生成有效三方产物；九项目全未知及新增类型事实另由候选 CLI 验收，不放宽既有采集合同。四次采集共十二个独立执行均有效，原始结果与身份/诊断差异见 implementation-notes。
 
-## 未发布 SDK 契约联验
+## 源码工作区 SDK 契约联验
 
 `test_sdk_consumers.py` 使用临时 Go workspace 组合三个显式检出的源码模块，校验 module 身份并选择最高 Go 指令。仅运行共享契约及两个 SDK/输出调用链的相关包测试与 vet，使用 readonly 模块模式；不写入仓库 go.work、不改 go.mod/go.sum、不发布版本、不计算引擎等价性。源分支需要包含本轮 InventoryResult 及图适配，不能传入冻结旧 CLI 的源码冒充新契约。此联验与历史冻结基线采集分开。
 
@@ -65,7 +65,7 @@ python -B scripts/test_sdk_consumers.py --opensca-root C:/ISEC/Deving/worktrees/
 python -B -m unittest discover -s scripts -p test_sdk_consumers_test.py -v
 ```
 
-新接口尚未发布，仓库外的临时 workspace 用于联验；正式合并/发布 scago 后才更新两个引擎的正式版本依赖，不能把本地 replace 或不存在的版本提交到模块文件。TanSpec 平台持久化、漏洞查询和并列引擎接入仍属后续任务。
+临时workspace用于源码契约联验，与正式依赖固定分开；v0.1.10对应schema1.6及Go1.25.5要求，消费者更新版本须独立验收，不能把本地replace或不存在的版本提交到模块文件。TanSpec平台持久化、漏洞查询和整体分析SDK接入仍属后续任务。
 
 ## 公共项目的可保留验收证据
 

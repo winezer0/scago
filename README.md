@@ -18,7 +18,7 @@
 
 `scago` 是独立 Go 库，不依赖 TanSpec 的业务代码、数据库或运行中的服务。`inventory/` 定义清单契约，`sbom/` 负责标准格式转换；两包使用 packageurl-go 归一化身份。`dependencycache/` 仍只依赖 Go 标准库。扫描器将库编译进自己的 CLI 或 SDK，可以独立运行。
 
-公共清单同时承接 scago 与外部原生引擎的 SDK 结果：Document 保存事实，Result 保存状态和诊断；未声明的覆盖保持未知，Maven 上下文可选。外部 SDK 通过 NewResult 发布，各引擎负责原生映射，共享核心不导入引擎。公共清单的接口、证据边界和示例见 [inventory 契约](inventory/README.md)。当前分支新增的清单接口尚未发布；消费仓通过隔离 Go workspace 联验，正式发布后再固定依赖，不能用此前缓存版本构建新接口。
+公共清单同时承接 scago 与外部原生引擎的 SDK 结果：Document 保存事实，Result 保存状态和诊断；未声明的覆盖保持未知，Maven 上下文可选。外部 SDK 通过 NewResult 发布，各引擎负责原生映射，共享核心不导入引擎。公共清单的接口、证据边界和示例见 [inventory 契约](inventory/README.md)。v0.1.10提供当前schema1.6及Maven能力；消费仓已通过隔离Go workspace联验，正式依赖固定仍是独立任务。该版本要求Go1.25.5，拒绝旧内部JSON，不因补丁版本号而承诺旧契约兼容；整体多生态分析SDK接入继续暂缓。
 
 当前结果契约新增统一归一化、状态与引用归属校验、显式审计范围投影及 JSON 保存读回。独立 CLI 的 `-format scago-json` 输出包含状态和诊断的完整 `inventory.Result`；默认 `scago-inventory-json` 继续输出 Document。Maven 的声明解析、单入口解析与目录解析使用同一结果发布逻辑；该契约交付不代表完整 Maven 替代验收已经完成。
 
@@ -107,7 +107,7 @@ TanSpec、MurphySec 和 OpenSCA 继续按既有边界复用公共数据结构及
 
 命令模式使用实际 Java/JDK/OS，而非模拟静态目标；环境输入只接受显式 profiles/properties，静态目标事实和模型探索限制不能直接传给命令模式。`mavenconfig` 的 Go HTTP 客户端、Fetch/Versions/Local 元数据回调不参与 Maven 的原生网络；命令侧代理、认证、镜像与离线设置来自同一 SettingsDocument，定制元数据应提供 Maven 仓库或 LocalRepository FS。仓库次序遵循原生模型，`-repo` 不隐式屏蔽其 super POM 仓库；需要全量路由时使用显式 mirror。标准 Maven 启动器读取私有源码副本中的 `.mvn/maven.config`、`.mvn/jvm.config`，文件进入源码摘要，不再因文件存在而报告覆盖缺口；源码中的 Wrapper 工具沿用同一观察器保留为审计候选。
 
-命令进程继承实际主机环境并接受 `mavenexec.Options.Environment` 显式覆盖；接受时冻结环境值、清空继承的 Maven/JVM 启动注入变量，仅将其摘要纳入配置指纹，不在公开结果保存环境值。启动时固定私有项目根目录、HOME／USERPROFILE 及 JVM 默认 user.home，禁用主机 Maven RC，并显式指定任务 settings／可写仓库。`resolution.maven.command.executable` 记录选中的 Maven 启动器；命令策略为 `scago-maven-command/v4`，完整结果为开发中的 schema 1.6。Windows 使用系统 cmd 调用 mvn.cmd，Unix 直接调用 mvn，生命周期均由 processkit 管理。Windows 命令受标准 cmd 长度与换行限制，不能表达的参数不会被静默截断。调用方应在分析期间保持进程环境稳定。私有源码副本是写入隔离措施，不是项目插件的安全沙箱。
+命令进程继承实际主机环境并接受 `mavenexec.Options.Environment` 显式覆盖；接受时冻结环境值、清空继承的 Maven/JVM 启动注入变量，仅将其摘要纳入配置指纹，不在公开结果保存环境值。启动时固定私有项目根目录、HOME／USERPROFILE 及 JVM 默认 user.home，禁用主机 Maven RC，并显式指定任务 settings／可写仓库。`resolution.maven.command.executable` 记录选中的 Maven 启动器；命令策略为 `scago-maven-command/v4`，完整结果为 schema 1.6。Windows 使用系统 cmd 调用 mvn.cmd，Unix 直接调用 mvn，生命周期均由 processkit 管理。Windows 命令受标准 cmd 长度与换行限制，不能表达的参数不会被静默截断。调用方应在分析期间保持进程环境稳定。私有源码副本是写入隔离措施，不是项目插件的安全沙箱。
 
 每个命令入口分两次执行检查：先采集有效 POM 与实际选中树，再采集详细路径树。选中树确定组件版本；详细树中的重复实例按模块、版本、有效 scope 和 optional 状态合成依赖图。同一制品变体的冲突入边指向已确认的选中版本，淘汰版本及其子树不成为候选，并保留原生仲裁证据。两次执行共用任务超时及每入口累计树字节限制；不增加默认上限。详细树缺失、失败、超限或无法校验时，保留已确认候选、scope 和直接性，仅保留已证明的直接路径并报告 `partial`，避免范围过滤因不完整路径漏掉运行时组件。
 
