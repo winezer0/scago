@@ -16,7 +16,7 @@ import (
 // These are additional immutable public-source cases, including honest partial
 // controls. Daily tests remain independent of network access and old engines.
 func TestPublicAdditionalProjects(t *testing.T) {
-	root := publicMavenSources(t)
+	root := publicMavenSources(t, "SCAGO_PUBLIC_MAVEN_SOURCES")
 	repository := os.Getenv("SCAGO_PUBLIC_MAVEN_REPO")
 	if repository == "" {
 		repository = centralURL

@@ -316,10 +316,10 @@ SDK ResolveOptions.MetadataLimits（inventory.MavenMetadataLimits）和 CLI 的 
 - Commons Text 的 JDK profile 将 `${graalvm.version}` 从 `22.0.0.2` 改为 `22.3.5`。未知环境保留两个独立条件图和原始表达式；JDK 17 只保留后一分支。排除开发依赖和工具后的生产视图只含 `commons-lang3@3.14.0`。
 - Maven Resolver 保留主 reactor 的 18 个 POM，以及集成测试目录中一个独立 `pom.xml`。内置演示仓库的 `.pom` 描述文件不会自动成为入口。验证源码 named-locks 证据、runtime 的 codec 版本、provided 的 javax.inject 以及 Guice → Guava 传递关系，不只断言数量。
 
-新增源码单独配置，原九项目测试不增加 checkout 前提：
+两个补充项目的依赖输入现已并入项目内样本，原九项目18组与本节4组合计22组；两种目标均要求complete，网络或解析缺口造成partial时测试如实失败，不修改生产状态。完整检出只作为可选覆盖：
 
 ```powershell
-$env:SCAGO_PUBLIC_MAVEN_COMPLETION_SOURCES="C:\ISEC\Deving\scago-acceptance-20261228\maven-completion-new-projects"
+$env:SCAGO_PUBLIC_MAVEN_COMPLETION_SOURCES=""
 $env:SCAGO_PUBLIC_MAVEN_REPO="https://repo.maven.apache.org/maven2/"
 go test ./cmd/scago -run '^TestPublicCompletionProjects$' -v -count=1 -timeout=20m
 ```

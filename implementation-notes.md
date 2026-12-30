@@ -1400,3 +1400,26 @@ CI 与验收工具：
 证据根目录为C:/ISEC/Deving/scago-acceptance-20261230/maven-input-fixtures-mirror-knh1fxyv，online.log／online-execution.json记录公网验收，evidence/online保留18组结果，windows-relocated*和linux-relocated*记录迁移验收，native-online*及public-command-*保存三项目命令结果，native-inspect保留同一缺失缓存下的裁剪输入／完整检出诊断。首次Central失败目录maven-input-fixtures-shz2vfko及native*离线失败记录另保留。
 
 边界：公网响应可变化或限流，不承诺历史字节复现；需要稳定语义的日常测试继续使用受控仓库。依赖真实源码文件、动态生成模块或构建步骤的项目需另行提供输入和验收，不把这些裁剪样本当成可构建源码。其他两个额外公共项目的历史显式检出测试不在本次九项目迁移范围。未知扩展及真正未穷尽输入仍可partial；schema、默认限制、旧引擎独立性及多生态分析SDK接入边界均未改变。当前分支交付不含合并、推送、发布或TanSpec分析SDK接入。
+
+## 2026-12-30 — 十一项目完整性与空仓库验收
+
+在独立worktree scago-maven-completion、feat/maven-analysis-completion、21c5ffc上实施。范围为固定样本完整性回归、补充项目依赖输入迁移、默认关闭的公共CI、两平台空仓库命令验收及共享结构消费检查；没有改动生产解析器、公开API、schema1.5、默认仓库、限制或SDK接入边界。
+
+问题与实现：
+- 原public_target_test.go对明确目标要求complete，对未知目标允许complete或partial，因此已有完整解析可以退化而不触发验收失败。现对本批固定输入的两种目标均要求exitComplete和StatusComplete，失败时保留诊断、状态及输出；生产仍如实返回partial。缺失元数据／主动限制的部分覆盖继续由独立受控用例验证，不能修改状态以通过测试。
+- Commons Text／Maven Resolver原测试只接受机器外部完整检出。按原固定提交从上游归档读取必要文件，不保存完整源码或归档；新增20份pom.xml和5份内嵌.pom及Commons Text许可证／NOTICE，共27份上游文件。项目资产累计11项目、61份pom.xml、5份.pom、93份上游文件（约0.9MB），逐文件SHA256和来源提交进入现有manifest，格式版本不变。五份内嵌仓库POM保留，确保入口排除断言不是因删除输入而通过。
+- publicMavenSources共用显式仓库选择和覆盖目录逻辑；SCAGO_PUBLIC_MAVEN_COMPLETION_SOURCES仍可单独提供原固定完整检出，默认读取项目内样本。提交信息在publicCompletionProjects统一维护，日常摘要核验涵盖全部11项目；不在库中增加测试资产定位或公共格式转换。
+- 首次获取脚本错误地假定上游根目录一定包含独立LICENSE。回查固定归档确认Maven Resolver没有该文件、POM头声明Apache2.0；修正获取前提，提供共用LICENSE-APACHE-2.0.txt，复制既有原文并明确是补充许可副本，不冒充上游文件。未改写POM字节或原始来源。新样本和三个Wrapper JAR检查未发现用户指出的私有域名／品牌标记。
+- CI新增workflow_dispatch.public_maven，默认false；public_maven_repository默认Central，可显式提供匿名公共镜像。Go1.25.5、Windows／Linux执行22组及既有语义／workspace测试，空仓库参数直接失败，bash保留管道退出码，always上传结果和失败日志14天。此作业只做静态解析，原生CI仍单独选择且只运行审查过的合成项目。未触发远端CI。
+
+实际验证：
+- 实际Go1.25.5，显式Aliyun Central公共镜像、实时响应，无冻结服务：go test -p=2 -mod=readonly ./cmd/scago -run '^(TestPublicSourceProjects|TestPublicWorkspaceProjects|TestPublicAdditionalProjects|TestPublicTargetEnvironmentProjects|TestPublicCompletionProjects)$' -v -count=1 -timeout=45m，全部通过。22份保存结果均complete；每份八种审计视图、JSON读回及标准候选往返通过，另保留九个原语义和四个workspace用例。用例输入摘要前后不变。
+- Commons Text明确／未知分别29／34项候选、1／2图，保留两个GraalVM条件版本、原始表达式及生产commons-lang3。Maven Resolver两组均66候选、19图，主入口18个POM及独立集成测试入口保留，Guice→Guava路径、runtime codec、provided及源码消费证据通过；内嵌.pom未成为项目入口。
+- 日常11项目摘要、破坏输入、迁移CLI、条件版本及主动截断回归通过。Windows／Linux实际Go1.25.5的CLI包回归与vet通过，覆盖率85.9%／86.4%；Linux使用新路径且无.git。27项Python验收脚本测试通过；CI YAML解析与默认关闭、双平台、显式仓库、两矩阵入口、日志管道和always上传结构核查通过，不冒称已执行Actions。
+- Windows及WSL Linux均以Maven3.9.9／JDK21.0.3、显式公共镜像、全新空任务仓库执行TestPublicCommandProjects。三项目六次均complete，JUnit／Commons Lang／HttpCore候选分别3／20／22；模块和关键版本断言通过。每项目由SDK复制空源仓库进入私有可写仓库，检查插件在线获取，不使用历史种子、冻结服务或主机默认Maven仓库；任务源仓库运行前后仍为空。Linux同时验证无Git路径后的日常CLI。
+- 临时Go workspace运行scripts/test_sdk_consumers.py：scago八个相关包、OpenSCA四包、MurphySec四包测试及vet全部通过，依赖方向无反向引擎导入。两消费仓HEAD、Git状态和所有已有跟踪文件原始摘要前后完全相同，不写go.mod/go.sum、replace或仓库内go.work。旧包覆盖率仍有低值（如OpenSCA格式34.2%、Murphy pnpm25.3%），本轮不宣称全包覆盖充分，也没有让旧解析器调用新分析SDK。
+- 共享八包覆盖率依次为inventory89.2%、sbom90.0%、npmsource90.4%、mavenrepo87.4%、mavenconfig85.6%、mavenexec87.3%、maven93.8%、CLI85.9%。全仓／race、重新采集旧引擎及远端CI均未执行。
+
+原始证据：C:/ISEC/Deving/scago-acceptance-20261230/maven-corpus-completion-24ae75i3。provenance.json记录两提交，online.log／online-execution.json和evidence/online保存22组，native-cold-windows*／native-cold-linux*及public-command-*保存空仓库六次原生命令，consumers.log／consumers.json记录共享契约与消费仓只读核验。原失败前提和修正原因如上，不删除既有历史冻结记录。
+
+交付边界：输入只保证依赖检查，不保证业务构建；网络限流及动态元数据变化仍会导致显式验收失败。真正未知扩展、无法确定版本或未穷尽路径仍允许partial；本轮只加强固定样本的回归保证，不宣称整体生态替代成熟。开发分支保留Go1.25.5最低要求和schema1.5拒绝旧版的已确认约定。合并、推送、发布、TanSpec分析SDK接入仍由用户后续决定。

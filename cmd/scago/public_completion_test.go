@@ -1,24 +1,24 @@
 package main
 
 import (
-	"os"
 	"testing"
 
 	"github.com/winezer0/scago/inventory"
 )
 
-// TestPublicCompletionProjects extends the public corpus without changing the
-// original nine-checkout prerequisite. Both suites share execution, provenance,
-// read-back, target isolation and standard-export assertions.
+// TestPublicCompletionProjects shares project-contained inputs, provenance,
+// read-back, target isolation and standard-export assertions with the original
+// nine projects. An explicit clean-checkout override remains optional.
 func TestPublicCompletionProjects(t *testing.T) {
-	root := os.Getenv("SCAGO_PUBLIC_MAVEN_COMPLETION_SOURCES")
-	if root == "" {
-		t.Skip("set SCAGO_PUBLIC_MAVEN_COMPLETION_SOURCES to the pinned additional checkouts")
-	}
-	testPublicTargetEnvironments(t, root, map[string]string{
+	root := publicMavenSources(t, "SCAGO_PUBLIC_MAVEN_COMPLETION_SOURCES")
+	testPublicTargetEnvironments(t, root, publicCompletionProjects(), []string{"commons-text", "maven-resolver"})
+}
+
+func publicCompletionProjects() map[string]string {
+	return map[string]string{
 		"commons-text":   "2c2d0818b0540c59f055f5174db51d0574af46da",
 		"maven-resolver": "5550317b3b035bed4101caf7615ed1f9926263a9",
-	}, []string{"commons-text", "maven-resolver"})
+	}
 }
 
 func assertPublicCompletionGraph(t *testing.T, name string, result inventory.Result) {

@@ -15,7 +15,7 @@ import (
 )
 
 func TestPublicTargetEnvironmentProjects(t *testing.T) {
-	root := publicMavenSources(t)
+	root := publicMavenSources(t, "SCAGO_PUBLIC_MAVEN_SOURCES")
 	projects := map[string]string{}
 	for _, p := range publicSourceProjects() {
 		projects[p.name] = p.commit
@@ -67,11 +67,11 @@ func testPublicTargetEnvironments(t *testing.T, root string, projects map[string
 					if err := json.Unmarshal(data, &result); err != nil {
 						t.Fatal(err)
 					}
-					if code != exitComplete && code != exitPartial || stdout.Len() != 0 {
-						t.Fatalf("exit=%d stderr=%s", code, &stderr)
-					}
-					if target.name == "explicit" && result.Status != inventory.StatusComplete {
-						t.Fatalf("explicit target incomplete: %+v", result.AllDiagnostics())
+					// Both targets of this pinned corpus are known to be complete.
+					// Partial-result controls are exercised separately with explicit limits
+					// and missing metadata; they must not hide a regression here.
+					if code != exitComplete || result.Status != inventory.StatusComplete || stdout.Len() != 0 {
+						t.Fatalf("%s target regressed: exit=%d status=%s diagnostics=%+v stderr=%s", target.name, code, result.Status, result.AllDiagnostics(), &stderr)
 					}
 					gap := false
 					for _, issue := range result.AllDiagnostics() {

@@ -130,6 +130,47 @@
         "spring-cloud-openfeign-dependencies/pom.xml": "ce4c8fa3b76554d933555701d27b0a4aa88c1cf0f7da43a0049c01f28bf52faa",
         "spring-cloud-starter-openfeign/pom.xml": "77c155d6c5c8ab4f0cac8e1822a10a041b1b4885981de553aff02cfcfde14e61"
       }
+    },
+    {
+      "name": "commons-text",
+      "origin": "https://github.com/apache/commons-text.git",
+      "commit": "2c2d0818b0540c59f055f5174db51d0574af46da",
+      "files": {
+        "LICENSE.txt": "cfc7749b96f63bd31c3c42b5c471bf756814053e847c10f3eb003417bc523d30",
+        "NOTICE.txt": "fd51c935f770c3298580cd241639cb3650d14b6645e9e352d1e61578a811aa7e",
+        "pom.xml": "b2d4341c921981cb35d5570f4fc9732a08a34b1528dee84c0507c7f2719a334f"
+      }
+    },
+    {
+      "name": "maven-resolver",
+      "origin": "https://github.com/apache/maven-resolver.git",
+      "commit": "5550317b3b035bed4101caf7615ed1f9926263a9",
+      "files": {
+        "maven-resolver-api/pom.xml": "df75d06bfae02394214c2db08dae6615c53f84b456487a28ea722de3f708860c",
+        "maven-resolver-connector-basic/pom.xml": "d1b71c60a3436663c11bc229b990fbaa152d869da414a0a7b9dbf43e2b5fe49a",
+        "maven-resolver-demos/maven-resolver-demo-maven-plugin/pom.xml": "df59a263d1c0720d546173d5cf99f2b4f9b8702d9b338e661bff6ca8fae57c5e",
+        "maven-resolver-demos/maven-resolver-demo-maven-plugin/src/it/resolve-artifact/pom.xml": "9b96e5d7f4513f560cbe9a6e7716e8c961d701668a83ab24ac3b494958cb5de9",
+        "maven-resolver-demos/maven-resolver-demo-snippets/pom.xml": "9a2fbbcf9fe9289a698f99ca4da7d02da8d89734b87c3eef0993913e22b99aa4",
+        "maven-resolver-demos/maven-resolver-demo-snippets/src/main/remote-repository/org/apache/maven/resolver/demo/mresolver345/a/1.0/a-1.0.pom": "2caf6d7cc1e5564b325ec23171d1608371348e2f147a91b40850b2480fce97fd",
+        "maven-resolver-demos/maven-resolver-demo-snippets/src/main/remote-repository/org/apache/maven/resolver/demo/mresolver345/b/1.0/b-1.0.pom": "e90dfbd7da2888264912d974bb61665590e03b9832e512faa44b1f90d4218903",
+        "maven-resolver-demos/maven-resolver-demo-snippets/src/main/remote-repository/org/apache/maven/resolver/demo/mresolver345/c/1.0/c-1.0.pom": "81a6b067e4f7f0d1d0d238dba8342ad950eefd93ccc22f9b12faf645803ebb0e",
+        "maven-resolver-demos/maven-resolver-demo-snippets/src/main/remote-repository/org/apache/maven/resolver/demo/mresolver345/c/2.0/c-2.0.pom": "538fb05aa735af4d222d3fd7f49fc3bffda523ee92fa7f108bb0cb29e9e9e317",
+        "maven-resolver-demos/maven-resolver-demo-snippets/src/main/remote-repository/org/apache/maven/resolver/demo/mresolver345/c/3.0/c-3.0.pom": "2a9cd8547887bdaaaab6f2e7aa178d1e0c5090c1d1c2e78d3aedce7fca95224c",
+        "maven-resolver-demos/pom.xml": "1b7c78c0e889a9b8e74586c54d3df25181b2cf35b144fd9a2ad250531a8e8fc3",
+        "maven-resolver-impl/pom.xml": "d0c50192ef6ac99fe44e02c59b700816c45017b37adb7c6e7cf42ddc61c28264",
+        "maven-resolver-named-locks-hazelcast/pom.xml": "d0072e2c83110b791d2f6176a4694264c3cf4880b6e57227aaf6cbb04b1fe8f1",
+        "maven-resolver-named-locks-redisson/pom.xml": "64abee5e34d1ccae0e939c6f4aa62a9b8f6af7240225c54a94941f94a0ba2391",
+        "maven-resolver-named-locks/pom.xml": "00730f0fd33d55c28d00b417decee720b00cae4d27530819b0713a5c5d9d9f37",
+        "maven-resolver-spi/pom.xml": "84196413a153692543dc65bd19f0a75dc50a0dcb42a2d416f4d0a973fd6e0ed5",
+        "maven-resolver-supplier/pom.xml": "27f8fcf421f657f22cf56d8be87885f5e1a3c81ee3157103a5c048aaf61f160d",
+        "maven-resolver-test-util/pom.xml": "974295bd5f61827b38da74056685c27d2e7e0432904397d4e168cb5751a75819",
+        "maven-resolver-transport-classpath/pom.xml": "d94cbe2877193a4a6086b81d58295135919c465fdd74c6310510eaf94563ee2f",
+        "maven-resolver-transport-file/pom.xml": "385b69bac93f476b644fe6746dd2602f899818a29616065a0f85ef8ba8251fa8",
+        "maven-resolver-transport-http/pom.xml": "17d2f04da59201dc927c263465db56bd3269ef8ab5ad999df2a3bb01f2b21bf5",
+        "maven-resolver-transport-wagon/pom.xml": "cbb598a61cfecf360274a98dbf6e25f09dd88a54b92baa3f8d1d1c75aa3634b5",
+        "maven-resolver-util/pom.xml": "aa610507a50f3547b0810c18f3718ac41c636c6e0ba8445f1611a3c6e883fed3",
+        "pom.xml": "32c74899ae919b52bdc07cac28aba2c6651b73172ab9f4111f7c527b60760adb"
+      }
     }
   ]
 }

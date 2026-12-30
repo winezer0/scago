@@ -15,7 +15,7 @@ import (
 )
 
 func TestPublicWorkspaceProjects(t *testing.T) {
-	checkouts := publicMavenSources(t)
+	checkouts := publicMavenSources(t, "SCAGO_PUBLIC_MAVEN_SOURCES")
 	repository := os.Getenv("SCAGO_PUBLIC_MAVEN_REPO")
 	if repository == "" {
 		repository = centralURL

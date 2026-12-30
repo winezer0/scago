@@ -28,9 +28,9 @@ type publicFixtureProject struct {
 
 // The public repository is the explicit opt-in. Dependency inputs live in the
 // module; an optional source override still accepts existing clean checkouts.
-func publicMavenSources(t *testing.T) string {
+func publicMavenSources(t *testing.T, override string) string {
 	t.Helper()
-	if root := os.Getenv("SCAGO_PUBLIC_MAVEN_SOURCES"); root != "" {
+	if root := os.Getenv(override); root != "" {
 		return root
 	}
 	if os.Getenv("SCAGO_PUBLIC_MAVEN_REPO") == "" {
@@ -166,6 +166,9 @@ func TestPublicDependencyFixtures(t *testing.T) {
 	}
 	for _, project := range additionalPublicProjects() {
 		projects[project.name] = project.commit
+	}
+	for name, commit := range publicCompletionProjects() {
+		projects[name] = commit
 	}
 	for name, commit := range projects {
 		t.Run(name, func(t *testing.T) {

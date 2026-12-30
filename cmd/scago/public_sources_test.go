@@ -38,7 +38,7 @@ func publicSourceProjects() []publicSourceProject {
 // are observed regression baselines; explicit graph assertions below validate
 // selected reactor, management, optional and scope semantics against source POMs.
 func TestPublicSourceProjects(t *testing.T) {
-	checkoutRoot := publicMavenSources(t)
+	checkoutRoot := publicMavenSources(t, "SCAGO_PUBLIC_MAVEN_SOURCES")
 	repository := os.Getenv("SCAGO_PUBLIC_MAVEN_REPO")
 	if repository == "" {
 		repository = centralURL

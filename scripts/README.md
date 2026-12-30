@@ -69,7 +69,7 @@ python -B -m unittest discover -s scripts -p test_sdk_consumers_test.py -v
 
 ## 公共项目的可保留验收证据
 
-九项目目标矩阵由 cmd/scago/TestPublicTargetEnvironmentProjects 执行。当前默认读取仓库内[vulndemo/maven依赖输入](../vulndemo/maven/README.md)，显式设置SCAGO_PUBLIC_MAVEN_REPO才开启公网测试；无需原机器路径或完整上游源码。SCAGO_PUBLIC_MAVEN_SOURCES仅用于可选完整干净检出覆盖。每日回归核验样本摘要，并使用真实JUnit输入和受控仓库验证迁移后的CLI。样本不携带公共响应快照。
+原九项目18组由cmd/scago/TestPublicTargetEnvironmentProjects执行，Commons Text／Maven Resolver的4组由TestPublicCompletionProjects执行，合计11项目22组。当前默认读取仓库内[vulndemo/maven依赖输入](../vulndemo/maven/README.md)，显式设置SCAGO_PUBLIC_MAVEN_REPO才开启公网测试；无需原机器路径或完整上游源码。SCAGO_PUBLIC_MAVEN_SOURCES仅用于原九项目可选完整干净检出覆盖，SCAGO_PUBLIC_MAVEN_COMPLETION_SOURCES单独覆盖两补充项目。每日回归核验样本摘要，并使用真实JUnit输入和受控仓库验证迁移后的CLI。样本不携带公共响应快照。
 
 可选 SCAGO_PUBLIC_MAVEN_EVIDENCE 指定证据根目录；必须位于各项目输入之外。每个项目/目标创建独立且尚不存在的目录，保存 environment.json、execution.json（命令、退出码、日志、来源提交）、result.json及八种审计视图／标准导出。没有该变量时沿用测试临时目录，不增加产品 CLI 配置或默认额外输出。不覆盖旧目录；复跑使用新的证据根目录。
 
@@ -83,7 +83,9 @@ public-final-v9 保存九项目 18 组、既有公共单入口/目录/扩展项�
 
 ## 跨平台 Maven 启动验收
 
-CI 的 contracts 作业覆盖 Go1.25.5／stable × Windows／Linux，使用实际选中工具链，不自动升级。仅运行 Maven 与共享契约的十个相关包以及验收脚本测试，包并发2；没有全仓／race。真实 Maven 作业需手动开启 workflow_dispatch.native_maven，只运行已审查的合成项目。
+CI的contracts作业覆盖Go1.25.5／stable × Windows／Linux，使用实际选中工具链，不自动升级。仅运行Maven与共享契约的十个相关包以及验收脚本测试，包并发2；没有全仓／race。真实Maven作业需手动开启workflow_dispatch.native_maven，只运行已审查的合成项目。
+
+新增默认关闭的workflow_dispatch.public_maven：Windows／Linux、Go1.25.5，运行项目内11项目22组环境及原语义／workspace用例，只做静态解析。public_maven_repository显式选择匿名公共仓库，默认Central；需要镜像时可填写https://maven.aliyun.com/repository/central/。作业以实际退出码判定成败，保留结果与失败日志14天，不将限流或partial当作通过，也不冻结响应。此作业不启动Maven；本地验收通过不代表远端作业已执行。
 
 prepare_maven.py --output <新目录> 下载并核验固定 Maven3.9.9，拒绝已有目录；发行包地址、SHA512 和下载／解压边界统一归该脚本所有。它只用于开发与 CI，不给 SDK 增加运行时依赖，也不会自动安装系统 Maven 或执行 Wrapper。验收使用：
 

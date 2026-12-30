@@ -4,7 +4,7 @@
 
 ## 项目定位
 
-当前开发分支提供独立 Maven 解析入口：[`maven`](maven/README.md) 的 `Resolve` 和 `cmd/scago` 已接通远程 parent/BOM、有效模型、多模块、传递依赖图及版本仲裁。CLI 默认使用 Maven Central，可通过重复 `-repo` 指定有序仓库。SDK/CLI 通过 `mavenconfig.Prepare` 共用 settings、镜像、凭据、代理和只读本地仓库装配；默认不发现主机配置，不执行 Maven。JUnit、Commons Lang、HttpCore 5 模块及 Guava 6 模块的固定完整源码验收均为 complete。Guava 使用经过精确 POM/JAR 摘要验证的 bundle→JAR 语义适配，保留原始声明和验证证据；未知版本、自定义插件依赖及其他未知扩展仍报告部分覆盖。纯声明入口 `Scan` 仍保留。`versionaudit` 的审计候选不等同于实际解析版本。
+当前开发分支提供独立 Maven 解析入口：[`maven`](maven/README.md) 的 `Resolve` 和 `cmd/scago` 已接通远程 parent/BOM、有效模型、多模块、传递依赖图及版本仲裁。CLI 默认使用 Maven Central，可通过重复 `-repo` 指定有序仓库。SDK/CLI 通过 `mavenconfig.Prepare` 共用 settings、镜像、凭据、代理和只读本地仓库装配；默认不发现主机配置，不执行 Maven。JUnit、Commons Lang、HttpCore 5模块及Guava 6模块的固定项目依赖输入验收均为complete。Guava 使用经过精确 POM/JAR 摘要验证的 bundle→JAR 语义适配，保留原始声明和验证证据；未知版本、自定义插件依赖及其他未知扩展仍报告部分覆盖。纯声明入口 `Scan` 仍保留。`versionaudit` 的审计候选不等同于实际解析版本。
 
 当前支持任务显式传入 JVM 位数和 Linux 发行版事实；未提供保持未知，不读取扫描主机。Maven Wrapper 作为 build_tool 实例纳入统一依赖图及默认漏洞候选，只有显式 -exclude-tools 才排除。可从随源码提供的 JAR 自述坐标或明确下载声明取得版本，证据不足时保留未知工具及 partial；不下载或执行 Wrapper，也不声称解析其全部传递闭包。详见 [Maven 规则](maven/README.md)。
 
@@ -162,4 +162,4 @@ python -B -m unittest discover -s scripts -p 'test_*.py'
 
 测试覆盖持久化复读、有效期边界、404、强制刷新、条件请求、并发锁、认证隔离、重定向、取消、损坏条目和容量淘汰。扫描引擎的 CLI、SDK 及平台集成回归在各消费项目中执行。
 
-CI 在 Windows／Linux 上以 Go1.25.5 和 stable 执行上述定向回归。九项目的POM、必要配置及Wrapper保存在[vulndemo/maven](vulndemo/maven/README.md)，每日校验摘要并验证移动路径后的CLI，不依赖原验收机器。公共仓库回归和原生Maven执行分别显式开启；工具准备及环境参数见[验收脚本](scripts/README.md#跨平台-maven-启动验收)。本地通过不代表远端 Actions 已运行。
+CI 在 Windows／Linux 上以 Go1.25.5 和 stable 执行上述定向回归。11项目的POM、必要配置及Wrapper保存在[vulndemo/maven](vulndemo/maven/README.md)，每日校验摘要并验证移动路径后的CLI，不依赖原验收机器。公共仓库22组回归可由workflow_dispatch.public_maven显式开启；原生Maven执行单独选择。工具准备及环境参数见[验收脚本](scripts/README.md#跨平台-maven-启动验收)。本地通过不代表远端 Actions 已运行。
