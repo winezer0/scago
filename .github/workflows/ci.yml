@@ -15,8 +15,12 @@ on:
         description: Run the eleven pinned public dependency-input projects
         type: boolean
         default: false
+      public_native_maven:
+        description: Run reviewed public Maven command and same-target static cases
+        type: boolean
+        default: false
       public_maven_repository:
-        description: Anonymous public Maven repository for the optional static regression
+        description: Anonymous public Maven repository for optional public regressions
         type: string
         default: https://repo.maven.apache.org/maven2/
 
@@ -137,4 +141,71 @@ jobs:
           path: |
             ${{ runner.temp }}/scago-public.log
             ${{ runner.temp }}/scago-public-evidence
+          retention-days: 14
+
+  public_native_maven:
+    name: Public native Maven / ${{ matrix.os }}
+    if: github.event_name == 'workflow_dispatch' && inputs.public_native_maven
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 55
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, windows-latest]
+    env:
+      GOWORK: 'off'
+      GOTOOLCHAIN: local
+      SCAGO_PUBLIC_MAVEN_COMMAND: '1'
+      SCAGO_PUBLIC_MAVEN_REPO: ${{ inputs.public_maven_repository }}
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with:
+          go-version: '1.25.5'
+          cache: false
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.x'
+      - name: Prepare verified Maven distribution
+        run: python -B scripts/prepare_maven.py --output "$RUNNER_TEMP/scago-public-native-tools"
+      - name: Test reviewed public inputs and same-target static results
+        env:
+          SCAGO_MAVEN_COMMAND_ORACLE_HOME: ${{ runner.temp }}/scago-public-native-tools/apache-maven-3.9.9
+          SCAGO_MAVEN_COMMAND_ORACLE_OUTPUT: ${{ runner.temp }}/scago-public-native-evidence
+          SCAGO_PUBLIC_MAVEN_COMMAND_SETTINGS: ${{ runner.temp }}/scago-public-native-settings.xml
+        run: |
+          set -o pipefail
+          test -n "$SCAGO_PUBLIC_MAVEN_REPO"
+          python - <<'PY'
+          import os
+          from pathlib import Path
+          import xml.etree.ElementTree as ET
+          root = ET.Element('settings')
+          mirror = ET.SubElement(ET.SubElement(root, 'mirrors'), 'mirror')
+          for name, value in [('id', 'public-acceptance'), ('mirrorOf', '*'), ('url', os.environ['SCAGO_PUBLIC_MAVEN_REPO'])]:
+              ET.SubElement(mirror, name).text = value
+          ET.ElementTree(root).write(os.environ['SCAGO_PUBLIC_MAVEN_COMMAND_SETTINGS'], encoding='utf-8', xml_declaration=True)
+          Path(os.environ['SCAGO_MAVEN_COMMAND_ORACLE_OUTPUT']).mkdir(parents=True, exist_ok=False)
+          PY
+          if [[ "$RUNNER_OS" == Windows ]]; then
+            export SCAGO_MAVEN_COMMAND_ORACLE_JAVA="$JAVA_HOME/bin/java.exe"
+          else
+            export SCAGO_MAVEN_COMMAND_ORACLE_JAVA="$JAVA_HOME/bin/java"
+          fi
+          go test -p=1 -mod=readonly ./cmd/scago -run '^TestPublicCommandProjects$' -v -count=1 -timeout=45m 2>&1 | tee "$RUNNER_TEMP/scago-public-native.log"
+      - name: Retain native and static results and failure diagnostics
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: public-native-maven-${{ runner.os }}
+          path: |
+            ${{ runner.temp }}/scago-public-native.log
+            ${{ runner.temp }}/scago-public-native-evidence
           retention-days: 14

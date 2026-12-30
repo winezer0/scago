@@ -1600,3 +1600,21 @@ python -B -m unittest discover -s scripts -p test_*.py共27项通过；gofmt与g
 证据根目录C:/ISEC/Deving/scago-acceptance-20261230/maven-native-matrix-sdwmsf5l：windows-native-initial.log／linux-native-initial.log记录最初真实失败；linux/openfeign-sdk-2978164666保存根因双树；windows-native-final.log／linux-native-final.log及windows-final／linux-final保存矩阵结果。windows-openfeign-current.log／linux-openfeign-current.log保存最终代码复验；linux-final/openfeign-sdk-1656089883保存成功SDK双树；unit-windows-final.log／unit-linux-final.log保存最终包测试。历史原始产物和固定输入均不覆盖。
 
 本轮完成P1补充范围并更新已有能力说明／TODO。合理的未知扩展、未定版本、动态模块及未穷尽分支仍允许partial；不能据本批验收宣称任意Maven项目均完整。没有修改TanSpec、MurphySec、OpenSCA或其模块引用，没有发布、远端CI、全生态SDK接入及漏洞数据库查询。本分支继续保留，合并／推送及工作树清理由用户后续决定。
+
+## 2026-12-30 — P0–P2持续验收与交付检查
+
+按用户确认范围，在原独立分支、基线7f09ae5上实施；整体分析SDK接入继续等待多生态成熟度。本轮不改解析器、公共字段、schema1.6、命令策略v4、Go最低版本或正式消费依赖。
+
+P0根因是公共九场景只有本地主动入口，已有CI公共作业仅运行静态矩阵、原生作业仅运行合成项目。新增独立workflow_dispatch.public_native_maven，默认false，不扩大自动执行项目插件的范围；复用现有TestPublicCommandProjects及经过摘要验证的Maven准备脚本，不另建采集器或解析器。Go1.25.5、Temurin21、Windows／Linux；显式公共仓库通过ElementTree生成mirrorOf=*任务settings，避免将输入直接拼接为XML或shell代码。任务仓库保持私有，不读取主机默认配置。管道开启pipefail；always保留两模式完整结果、八范围及CycloneDX和日志14天，不上传仓库缓存。新作业未纳入SDK全工作区捕获，以免复制不必要的仓库元数据。
+
+本地验证：actionlint v1.7.7对完整工作流语义检查通过；YAML检查确认手动开关、默认false、双平台、pipefail及always上传。提取工作流实际Python正文，在Windows／WSL Linux分别生成settings及新结果目录，检查URL的XML转义；使用这些settings及上一轮已验证的Maven3.9.9／JDK21.0.3，分别运行TestPublicCommandProjects/spring-cloud-openfeign，117秒／79秒通过。四份新完整结果及32份审计视图通过独立保存读回及标准候选往返。七项目九场景的完整两平台结果沿用上一节证据，本轮没有重新运行全部九组，也没有将局部复验冒充远端CI成功。远端Actions实跑须在后续授权推送后进行。
+
+P1复用scripts/test_sdk_consumers.py，临时Go workspace显式组合当前scago、OpenSCA 51c6672、MurphySec 79bfc85，只运行共享契约及原SDK输出相关包；不修改go.mod／go.sum或解析器，不在仓库写go.work。Windows实际Go1.25.5下，scago八包、OpenSCA四包、MurphySec四包测试及vet全部通过，生产依赖无反向引擎导入。scago覆盖率：inventory88.1%、sbom90.1%、npmsource90.4%、mavenrepo87.4%、mavenconfig85.6%、mavenexec87.7%、maven93.8%、CLI85.9%。旧引擎低覆盖率如OpenSCA格式34.2%、Murphy pnpm25.3%如实保留，不据此次联验声称旧包覆盖充分。
+
+P2更新当前README、Maven启动验收说明及TODO首页；将早期“不实现本地仓库／settings”与当前已完成能力区分，保留历史记录而不批量重写。公共数据结构与Maven能力独立于整体多生态分析SDK成熟度；正式依赖固定、发布、TanSpec接入继续暂缓。27项验收脚本回归及git diff --check通过，未执行全仓或race；依赖输入、许可证、旧引擎源码和历史原始产物保持不变。
+
+证据位于C:/ISEC/Deving/scago-acceptance-20261230/maven-ci-closeout-gdycabm1，consumers.log和前后快照记录Windows联验，native-windows.log／native-linux.log及对应目录记录新settings实际启动。Linux首次联验在go list阶段因proxy.golang.org连接超时失败，尚未进入测试；只对后续进程指定GOPROXY=https://goproxy.cn,direct，不改Go全局配置、模块依赖或正式脚本，保留原失败日志consumers-linux.log。
+
+Linux备用代理联验最终成功，八个scago包、两引擎各四包测试及vet全部通过，日志consumers-linux-mirror.log。scago覆盖率除CLI86.4%外与Windows相同；旧引擎各包覆盖率也与Windows相同。最后将两消费仓HEAD、Git状态和全部跟踪文件原始SHA256与Windows联验前比较，完全相同（consumers-final.json）。Go获取旧版本.mod仅用于工作区模块图装载，不代表测试采用旧scago代码；生产依赖核查及当前schema1.6契约断言通过。一次摘要检查命令因PowerShell内嵌引号失败，未运行检查；改为UTF-8编码脚本参数后成功，不将启动错误算作验收。后续重复多行检查使用该方式，避免再次混用嵌套引号。
+
+交付检查已完成：本轮只修改CI及已有文档，功能与共享契约均保持既定边界。合并前需用户确认，推送及新作业远端执行未获本轮授权，因此尚未执行；不将本地验证写成远端通过。

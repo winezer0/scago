@@ -103,3 +103,5 @@ Windows 使用对应绝对路径及 java.exe。测试包含项目配置、工具
 TestPublicCommandProjects 通过SCAGO_PUBLIC_MAVEN_COMMAND=1显式选择后，读取项目内固定JUnit、Commons Lang、HttpCore、Jackson Databind、Commons Collections、OpenFeign和Commons Text依赖输入，共七项目九组。Commons Text包含JDK自动激活／显式激活／关闭profile，OpenFeign包含BOM及原生classifier。每组以实际Maven报告的JDK／OS和相同任务settings／profile独立执行静态CLI，断言选中版本、关键路径及审计往返，不新增比较器。SCAGO_PUBLIC_MAVEN_COMMAND_SOURCES可覆盖为原固定完整干净检出，SCAGO_MAVEN_COMMAND_ORACLE_*工具／仓库配置继续有效；建议测试timeout=45m。共有环境 JSON 只接受目标 name／arch／version，不接受独立 family 字段，避免候选读取失败后仍将采集视为对齐。
 
 本轮复杂原生验收证据位于 C:/ISEC/Deving/scago-acceptance-20261230/maven-native-matrix-sdwmsf5l；既有maven-closeout-gj2d8atr等历史产物继续保留。实际命令、失败原因与验收范围见 implementation-notes.md 最新记录。主机工具版本及显式命令环境不能等同于静态未知目标假设。
+
+`workflow_dispatch.public_native_maven`默认关闭，独立于既有合成原生命令及公共静态作业。主动开启后使用Go1.25.5、Maven3.9.9、Temurin21，在Windows／Linux执行上述七项目九场景及各自同目标静态解析。`public_maven_repository`同时供公共静态／原生作业选择匿名路由；原生作业通过XML编码生成显式mirrorOf=*的任务settings，使用私有任务仓库，不发现本机配置。检查失败保留真实退出码，始终上传两模式完整结果、范围视图、标准导出及日志14天；不上传仓库缓存，不运行SDK全工作区捕获。作业配置的本地验证不能代替远端Actions实跑，实际交付边界见实施记录。
