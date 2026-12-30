@@ -38,6 +38,8 @@ const (
 // derived. Otherwise standard Maven chooses Java using JAVA_HOME/PATH. Invalid
 // explicit tools fail without fallback. Runner defaults to processkit and owns
 // cancellation/process cleanup; it receives platform-ready invocations.
+// Custom runners must honor Invocation.Stdout/Stderr and finish their writes
+// before returning, as required by processrunner's output ownership contract.
 // Environment overrides the execution host environment; inherited launcher injection variables
 // are cleared. Command plugins/extensions execute trusted project code in a private
 // source copy. Caller files, local repository and Runner remain caller-owned.

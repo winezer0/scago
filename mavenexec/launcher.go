@@ -103,7 +103,7 @@ type commandInspection struct {
 	paths         bool
 }
 
-func (workspace *commandWorkspace) command(ctx context.Context, options Options, inspection commandInspection) (processrunner.Result, error) {
+func (workspace *commandWorkspace) command(ctx context.Context, options Options, inspection commandInspection) (nativeCommandResult, error) {
 	entry, suffix := inspection.entry, inspection.suffix
 	invocation := workspace.invocation(options, entry)
 	invocation.Args = append(invocation.Args, "-f", filepath.Join(workspace.project, filepath.FromSlash(entry)))
@@ -123,12 +123,4 @@ func (workspace *commandWorkspace) command(ctx context.Context, options Options,
 		propertyArgument+"outputFile=${project.file}"+suffix, propertyArgument+"appendOutput=false", propertyArgument+"verbose="+strconv.FormatBool(inspection.paths), propertyArgument+"skip=false",
 		propertyArgument+"artifact=")
 	return runMaven(ctx, options.Runner, invocation)
-}
-
-func runMaven(ctx context.Context, runner processrunner.Runner, invocation processrunner.Invocation) (processrunner.Result, error) {
-	prepared, err := mavenlaunch.Invocation(invocation)
-	if err != nil {
-		return processrunner.Result{}, err
-	}
-	return runner.Run(ctx, prepared, processrunner.RunOptions{})
 }

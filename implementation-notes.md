@@ -1435,3 +1435,13 @@ CI 与验收工具：
 用户授权合并、推送并完成P0–P3。ea19395已快进合入main并推送。首次push运行52695872369失败于工作流语义校验，尚未启动任何作业；手动dispatch亦被HTTP422拒绝。根因是public_maven作业级env引用runner.temp，该位置不支持runner上下文；此前普通YAML结构检查未覆盖Actions表达式语义。
 
 将证据目录配置移至实际测试step的env，保留同一runner临时目录、always上传与14天保留策略。未改测试断言、产品解析器或公开契约。Go1.25.5运行actionlint v1.7.7（关闭外部shellcheck／pyflakes）检查完整工作流通过；远端实跑和三引擎人工核查另据实际结果续记，不能以语法通过代替验收。
+
+远端运行52696242813确认两平台公共11项目22组及原语义／workspace验收全部通过；Linux合成原生命令、最低／stable Go定向回归亦通过。Windows实际暴露三个问题，未通过重试掩盖：
+
+- Go的EvalSymlinks将runner临时目录中的RUNNER~1还原为runneradmin。JavaHome和settings发现返回正确的真实路径，但两个测试用别名原字符串比较，属于断言前提错误。预期路径也显式解析符号链接／短路径，不改变产品工具选择或settings来源。
+- Windows进程清理测试以零等待查询内核退出信号；TerminateJobObject是异步终止，作业无活跃进程和进程句柄最终signaled存在时序差。检查仍由processkit拥有取消和清理，测试改为最多3秒等待真实退出信号，且要求Run无清理错误；没有另写taskkill或第二套生命周期。43481f1的远端四组合回归均通过，Linux原生也通过，Windows原生仍失败，证明上述测试整改没有解决后者。
+- 第二轮52697366187的合成项目保留原始probe，确认JDK stderr提示被合并为`Picked up _JAVA_OPTIONSApache Maven 3.9.9...`；真实Maven／Java正常、树和reactor齐全，但版本前缀被stderr或分流脱敏尾部打断，命令上下文缺失MavenVersion而误报partial。同一根因也可能打断缺失元数据警告，导致反向误报完整。未采用宽松匹配任意日志、忽略覆盖告警或增大超时的办法。
+
+整改统一位于mavenexec的命令协议边界：runMaven为stdout／stderr各设置受限接收器（每路沿用processkit的1MiB捕获上限，超限继续排空并保持partial），运行时版本只从stdout解析，元数据警告分别检查两路。processkit原合并脱敏日志原样保留，取消／进程清理仍由原库负责；协议原文不进入公开结果。自定义Runner遵守原Invocation.Stdout／Stderr写入及返回前结束写入约定，测试Runner同步实现。没有新增公开字段、包依赖或格式版本。
+
+六类日常业务回归覆盖启动提示交错、stderr不能提供运行时事实、版本前／版本后截断、两路缺失元数据警告；修复前五个初始场景全部失败，修复后通过。实际保存读回Result，确认已知library@2及partial状态不丢失。原混合间接依赖、双树仲裁、失败后范围投影／标准候选保留测试继续通过。新增actionlint固定版本检查到Linux最低Go作业，并记录提交前同一检查命令，补齐此前只有YAML检查的缺口。

@@ -27,13 +27,15 @@ const nativeJavaPrefix = "Java version: "
 const nativeOSPattern = `OS name: "([^"]*)", version: "([^"]*)", arch: "([^"]*)"`
 const nativeMetadataCode = "mvn_command_metadata_incomplete"
 const nativeMetadataText = "Maven reported missing or invalid dependency metadata, or its bounded log was truncated; dependency closure remains unverified."
+const nativeMissingPOMPrefix = "[WARNING] The POM for "
+const nativeMissingDescriptorPrefix = "[WARNING] Failed to read artifact descriptor for "
 
 func (workspace *commandWorkspace) resolve(ctx, commandCtx context.Context, options Options) (inventory.Result, error) {
 	probe := workspace.invocation(options, maven.DefaultPath)
 	probe.Directory = workspace.project
 	probe.Args = append(probe.Args, versionArgument)
 	version, versionErr := runMaven(commandCtx, options.Runner, probe)
-	command := commandContext(options, workspace.executable, version.Output)
+	command := commandContext(options, workspace.executable, version.stdout)
 	origin, resolution, err := workspace.context(options, command)
 	if err != nil {
 		return inventory.Result{}, err
@@ -44,7 +46,7 @@ func (workspace *commandWorkspace) resolve(ctx, commandCtx context.Context, opti
 	}
 	document := inventory.Document{Origin: origin, Source: inventory.SourceGenerated, Resolution: resolution, Analysis: analysis, Diagnostics: append(diagnostics, workspace.diagnostics...)}
 	var executionErr error
-	if versionErr != nil || version.State != processrunner.StateSuccess || command.MavenVersion == "" || command.JavaVersion == "" {
+	if versionErr != nil || version.Truncated || version.State != processrunner.StateSuccess || command.MavenVersion == "" || command.JavaVersion == "" {
 		document.Diagnostics = append(document.Diagnostics, treeDiagnostic(nativeCoverageCode, nativeCoverageText, ""))
 	}
 	for index, entry := range entries {
@@ -92,13 +94,15 @@ func (workspace *commandWorkspace) resolve(ctx, commandCtx context.Context, opti
 	return inventory.NewResult(document, inventory.Execution{Status: inventory.StatusComplete, Error: executionErr})
 }
 
-func incompleteNativeMetadata(outcome processrunner.Result) bool {
+func incompleteNativeMetadata(outcome nativeCommandResult) bool {
 	if outcome.Truncated {
 		return true
 	}
-	for _, line := range strings.Split(string(outcome.Output), "\n") {
-		if strings.Contains(line, "[WARNING] The POM for ") || strings.Contains(line, "[WARNING] Failed to read artifact descriptor for ") {
-			return true
+	for _, output := range [][]byte{outcome.stdout, outcome.stderr} {
+		for _, line := range strings.Split(string(output), "\n") {
+			if strings.Contains(line, nativeMissingPOMPrefix) || strings.Contains(line, nativeMissingDescriptorPrefix) {
+				return true
+			}
 		}
 	}
 	return false

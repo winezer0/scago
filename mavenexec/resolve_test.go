@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"io"
 	"math"
 	"os"
 	"path/filepath"
@@ -43,6 +44,11 @@ func (runner *fixtureCommandRunner) Run(ctx context.Context, invocation processr
 	runner.t.Helper()
 	invocation.Args = commandArguments(runner.t, invocation)
 	if invocation.Args[len(invocation.Args)-1] == versionArgument {
+		if invocation.Stdout != nil {
+			if _, err := io.WriteString(invocation.Stdout, commandVersionOutput); err != nil {
+				return processrunner.Result{}, err
+			}
+		}
 		return processrunner.Result{Snapshot: processrunner.Snapshot{State: processrunner.StateSuccess}, Output: []byte(commandVersionOutput)}, nil
 	}
 	if invocation.Binary == "" || !invocation.HideWindow || invocation.Environment["MAVEN_OPTS"] != "" || !strings.HasPrefix(invocation.Environment["JAVA_TOOL_OPTIONS"], "-Duser.home=") {

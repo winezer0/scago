@@ -80,11 +80,11 @@ func TestCommandUsesProcesskitForTimeoutAndCancellation(t *testing.T) {
 func TestNativeMissingMetadataAndTruncatedLogsStayPartial(t *testing.T) {
 	for _, output := range []string{"[WARNING] The POM for g:a:jar:1 is missing, no dependency information available", "[WARNING] Failed to read artifact descriptor for g:a:jar:1", "harmless warning"} {
 		want := strings.Contains(output, "POM for") || strings.Contains(output, "descriptor")
-		if incompleteNativeMetadata(processrunner.Result{Output: []byte(output)}) != want {
+		if incompleteNativeMetadata(nativeCommandResult{stdout: []byte(output)}) != want {
 			t.Fatalf("metadata warning=%s", output)
 		}
 	}
-	if !incompleteNativeMetadata(processrunner.Result{Snapshot: processrunner.Snapshot{Truncated: true}}) {
+	if !incompleteNativeMetadata(nativeCommandResult{Result: processrunner.Result{Snapshot: processrunner.Snapshot{Truncated: true}}}) {
 		t.Fatal("truncated native log claimed complete metadata")
 	}
 }

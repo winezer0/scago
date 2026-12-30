@@ -17,12 +17,12 @@ type inspectionResult struct {
 func (workspace *commandWorkspace) inspect(ctx context.Context, options Options, entry, suffix string) (inspectionResult, error) {
 	selected, selectedErr := workspace.command(ctx, options, commandInspection{entry: entry, suffix: suffix})
 	if ctx.Err() != nil {
-		return inspectionResult{selected, incompleteNativeMetadata(selected)}, errors.Join(selectedErr, ctx.Err())
+		return inspectionResult{selected.Result, incompleteNativeMetadata(selected)}, errors.Join(selectedErr, ctx.Err())
 	}
 	paths, pathsErr := workspace.command(ctx, options, commandInspection{entry: entry, suffix: suffix, paths: true})
 	incomplete := incompleteNativeMetadata(selected) || incompleteNativeMetadata(paths)
 	if selectedErr == nil && selected.State == processrunner.StateSuccess && selected.ExitCode == 0 {
-		return inspectionResult{paths, incomplete}, pathsErr
+		return inspectionResult{paths.Result, incomplete}, pathsErr
 	}
-	return inspectionResult{selected, incomplete}, errors.Join(selectedErr, pathsErr)
+	return inspectionResult{selected.Result, incomplete}, errors.Join(selectedErr, pathsErr)
 }

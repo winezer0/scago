@@ -85,6 +85,8 @@ public-final-v9 保存九项目 18 组、既有公共单入口/目录/扩展项�
 
 CI的contracts作业覆盖Go1.25.5／stable × Windows／Linux，使用实际选中工具链，不自动升级。仅运行Maven与共享契约的十个相关包以及验收脚本测试，包并发2；没有全仓／race。真实Maven作业需手动开启workflow_dispatch.native_maven，只运行已审查的合成项目。
 
+修改工作流后，提交前执行`go run github.com/rhysd/actionlint/cmd/actionlint@v1.7.7 -shellcheck= -pyflakes= .github/workflows/ci.yml`，校验Actions表达式上下文和作业语义；普通YAML解析不能代替此检查。CI的Linux最低Go作业复用同一命令。外部shellcheck／pyflakes不属于此语义检查范围。
+
 新增默认关闭的workflow_dispatch.public_maven：Windows／Linux、Go1.25.5，运行项目内11项目22组环境及原语义／workspace用例，只做静态解析。public_maven_repository显式选择匿名公共仓库，默认Central；需要镜像时可填写https://maven.aliyun.com/repository/central/。作业以实际退出码判定成败，保留结果与失败日志14天，不将限流或partial当作通过，也不冻结响应。此作业不启动Maven；本地验收通过不代表远端作业已执行。
 
 prepare_maven.py --output <新目录> 下载并核验固定 Maven3.9.9，拒绝已有目录；发行包地址、SHA512 和下载／解压边界统一归该脚本所有。它只用于开发与 CI，不给 SDK 增加运行时依赖，也不会自动安装系统 Maven 或执行 Wrapper。验收使用：

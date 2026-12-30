@@ -48,6 +48,9 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: '3.x'
+      - name: Validate workflow semantics
+        if: matrix.os == 'ubuntu-latest' && matrix.go == '1.25.5'
+        run: go run github.com/rhysd/actionlint/cmd/actionlint@v1.7.7 -shellcheck= -pyflakes= .github/workflows/ci.yml
       - name: Check formatting
         run: test -z "$(gofmt -l dependencycache internal/mavenlaunch inventory sbom npmsource maven mavenrepo mavenconfig mavenexec cmd/scago)"
       - name: Test Maven and shared contracts
