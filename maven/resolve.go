@@ -14,6 +14,7 @@ import (
 )
 
 const (
+	sourceRequired                 = "Maven source snapshot is required"
 	defaultModelLimit              = 10000
 	defaultGraphDepth              = 256
 	maxMediationPasses             = 32
@@ -96,7 +97,7 @@ type ResolveOptions struct {
 // revalidated in each hypothesis; effective models are never shared across them.
 func Resolve(ctx context.Context, sources fs.FS, options ResolveOptions) (inventory.Result, error) {
 	if sources == nil {
-		return inventory.Result{}, fmt.Errorf("Maven source snapshot is required")
+		return inventory.Result{}, fmt.Errorf(sourceRequired)
 	}
 	if err := ctx.Err(); err != nil {
 		return inventory.Result{}, err

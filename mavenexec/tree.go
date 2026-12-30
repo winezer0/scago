@@ -40,11 +40,14 @@ var errTreeSyntax = errors.New(treeMalformedText)
 var errTreeLimit = errors.New(treeLimitedText)
 
 type treeOptions struct {
-	Origin   inventory.Origin
-	Entry    string
-	Limits   inventory.Limits
-	MaxBytes int64
-	MaxDepth int
+	Origin         inventory.Origin
+	Entry          string
+	Module         string
+	Limits         inventory.Limits
+	MaxBytes       int64
+	MaxDepth       int
+	EvidencePath   string
+	EvidenceSHA256 string
 }
 
 type treeRecord struct {

@@ -1193,3 +1193,55 @@ TestNativePluginTreeOracle 通过显式环境变量读取上述保留输出，�
 - 集成后七包 go vet 通过；相对 7b8e629 的 35 份受影响生产 Go 文件通过 AST 大小/参数/控制嵌套检查，git diff --check 通过。go.mod/go.sum 与基线完全相同。未执行全仓或 race 测试。
 
 总目标继续保持实施中：公开命令执行入口、CLI 命令开关、实际执行上下文及模块来源闭环仍未完成。下一步仍等待已提出的最低 Go 版本/进程生命周期方案选择，推荐将最低版本升级至 1.25.5 后复用 processkit；确认前不修改模块版本或引入另一套执行器。没有合回主工作区、推送、发布、接入 TanSpec 或删除本工作区。
+
+
+### Go 1.25.5 与公开 Maven 命令模式实施完成
+
+用户明确选择升级最低 Go 至 1.25.5，复用 processkit v0.2.4。此前“等待版本选择/尚无公开命令入口”均为历史阶段状态；当前 go.mod/go.sum 已升级，新增公开 mavenexec.Resolve 与 CLI -maven-command。所有 SDK 使用方需要 Go 1.25.5 或更新版本。完整结果继续使用已批准的 schema 1.5，旧版拒绝读取、历史原始产物保留。
+
+包边界与入口：
+
+- mavenconfig.Prepare 继续是 SDK/CLI 的配置装配入口；显式配置优先，主机配置发现默认关闭。maven 静态解析不依赖命令包。
+- maven.DiscoverWorkspace 从原 resolveWorkspace 提取单一结构发现与归属实现。命令模式复用它寻找独立入口，已归属未激活 profile 的模块不重新成为独立入口；实际 profile/继承/reactor 选择由 Maven 完成，不复制另一套激活逻辑。
+- maven.ObserveTools 复用原 Wrapper 读取和组件用途逻辑，为原生结果添加原始源码中的工具证据，保留候选及显式排除能力，不混入静态依赖图。图限制按已存在结果计数，不重新分配整份上限。
+- mavenexec 负责私有工作副本、固定命令协议、原生观察和结果映射；依赖 maven/inventory/mavenrepo 与 processkit。进程取消、超时及子进程清理由 processkit.ProcessRunner 执行，未维护第二套终止实现。公开 Options.Runner 支持调用方注入，资源所有权不转移。
+- 原生上下文记录实际 Maven/JVM/OS、命令限制和配置摘要；拒绝静态目标环境及静态探索/模型上限。显式 properties/profiles 仍可传入。静态与原生结果独立，不自动回退、合并或伪造声明字段。
+
+命令协议及资源边界：
+
+显式 MavenHome/JavaExecutable 直接启动 Java Classworlds，避免 Windows .cmd 与 shell 转义差异。固定 help-plugin 3.5.1:effective-pom 与 dependency-plugin 3.9.0:tree，不执行生命周期构建目标，但项目扩展和插件仍会运行。环境在启动前按 processkit 平台规则归一化并快照，显式覆盖优先，清除 Maven/JVM 启动注入变量；完整被接受环境只参与摘要，不输出密钥。调用方应在运行期间保持进程环境稳定，不将私有目录视为代码沙箱。
+
+源码和显式本地仓库复制到任务私有目录，保留普通源码及 VCS 文件和可执行标志；settings/输出目录由任务拥有，结束前清理。源码只读，调用方仓库不写入。.mvn/maven.config、.mvn/jvm.config 不隐式作为启动参数执行，存在时记录 partial；不支持的 settings 段同样明确记录。符号链接、非普通文件或读取失败不能被当作已完整复制。源摘要基于已接受文件路径及原始字节，不声称完整文件系统元数据可复现。
+
+原生树采用每个真实 project.file 的新随机后缀绑定模块，effective POM 验证实际选中 reactor。缺失/重复/额外树、过滤、skip、模型无效、元数据缺失警告、日志截断、执行失败均不能标为 complete。独立入口失败不抹除成功入口，失败入口本身保留 failed。调用方取消返回 context 错误；命令自身超时保留已确认输出。文件读取失败与字节/图限制使用不同诊断，不把 I/O 故障解释为预算耗尽。
+
+默认命令总执行超时十分钟，每入口树正文累计 64 MiB，深度最多 256，effective POM 最多 64 MiB；组件/节点/关系上限跨模块和入口累计，入口图优先。达到限制保留已确认前缀并报告 partial。MaxInt64 字节配置被拒绝，避免额外探测字节计算溢出。这些命令限制属于 MavenCommandContext，不冒充静态累计读取量或真实进程内存。
+
+配置及凭据：
+
+NativeXML 复用现有 settings 合并/归属/凭据授权，不将所有 profile 仓库无条件激活。外部 profile 的原始激活、属性、工件/插件仓库、策略、代理及 offline 保留。Maven 原生 server 只按 ID 发送凭据，不能直接传入带 Origins 约束的公共 ID；此类凭据投影到每任务不可预测的私有端点 ID，仅重写已授权 settings 仓库/镜像，并保持 mirrorOf 精确/排除/组合规则。项目 POM 复用管理员公共 ID 不能获取该凭据。显式运行时 ID-scoped server 继续执行调用方授权的 Maven 语义。托管仓库 profile 同样使用随机私有 ID，避免碰撞项目 profile。含密钥 XML 仅保存在任务私有文件中。
+
+命令模式需要显式 AllowProjectRepositories；正常 Maven 会考虑 Super POM 仓库，-repo 在命令模式不是封锁所有其他仓库。需要统一路由时由任务显式提供 mirror。Go HTTP Fetch/Versions/Local 元数据回调不接管原生 Java 传输，本地输入通过仓库副本提供。
+
+实际失败与纠正：
+
+1. SDK 首次原生命令给 includes/excludes/scope 传空 -D 值，实际插件将依赖过滤为空，只留下项目根。删除这些空过滤参数，由 effective POM 检查是否存在项目级过滤；没有改成“零依赖也算成功”。原始失败产物保留。
+2. 采集器曾用 os.CopyFS 保存私有 Maven 缓存；Java 在 Windows 创建的 aux 路径令 Go 文件系统读取失败，采集提前终止并掩盖原生命令结果。改为逐路径复制、保留采集诊断且不中止其余路径；原生命令状态与证据采集错误分开。第一次冻结重试缺少 xmlpull JAR 的根因是此前采集未完成，补充公共响应后才重放成功。没有以提高上限或忽略实际缺失解决。
+3. 本地缓存路径不可读只表示缓存输入不完整，原生远端恢复成功时记录信息诊断；所需描述文件缺失警告仍造成 partial。没有宣称支持所有 Windows 保留名称缓存的纯离线读取。
+4. effective plugin 的嵌套过滤 XML 原先用 string 解码会忽略嵌套结构；改用现有 maven.Field 的严格标量规则，新增回归。原生元数据警告及截断日志也独立检查，退出零不等于完整。
+5. 原生 Wrapper 增补复用时，不能让静态 sourceOptions 为未知快照制造空摘要或改变原生 Origin；显式保留已有来源，错误归属拒绝处理，并用已有图资源计数约束新增工具。
+
+验收（外部原始产物根目录 scago-acceptance-20261228，均未覆盖历史记录）：
+
+- 七包定向 go test -mod=readonly ./mavenexec ./mavenconfig ./mavenrepo ./maven ./inventory ./sbom ./cmd/scago -count=1 -cover 全部通过，覆盖率依次 85.2%、79.4%、87.4%、93.8%、89.2%、90.0%、85.9%。包含私有副本清理、真实 processkit 辅助进程取消/超时、资源累计与截断前缀、条件模块归属、工具候选、环境摘要、凭据路由及 JSON 读回/范围投影断言。
+- 使用 GOTOOLCHAIN=go1.25.5 确认实际 go version，并通过 mavenexec/mavenconfig/CLI 测试及七包 go vet；不是仅靠较新工具链接受 go.mod。
+- 原九项目 18 组使用 585 份 SHA256 核验冻结响应，全部 complete，缺失请求零；OpenFeign 全未知仍为 182 候选、40 图、2048 节点、4276 关系。产物 maven-completion-command-static-public。
+- Commons Text/Resolver 新增四组使用 176 份冻结响应，全部 complete、缺失请求零；既有冻结旧引擎独立产物与人工解释继续有效。产物 maven-completion-new-projects/completion-command-static。
+- SDK 消费方 scago 八包、OpenSCA 四包、Murphy 四包定向测试及 vet 通过，两个消费工作区 HEAD/路径状态/已有修改原始 SHA256 前后相同。记录 maven-completion-command-sdk-consumers/execution.json。没有在旧引擎内替换实现或新建比较器。
+- 实际 Maven 3.9.9/JDK21.0.3 合成三模块通过 SDK 与 CLI，保留 3 图、6 依赖组件、10 节点、7 关系；同配置两次 SDK 完整 JSON 字节相同，源码和输入仓库前后未变。最终记录 maven-completion-command-sdk/frozen-final2-execution.json，保留早期失败。分类器、scope、optional、不同模块版本及共享组件不同实例均有断言。
+- 实际 CLI 执行固定 JUnit/Commons Lang 源码，均 complete；JUnit 候选3项（含 Wrapper）、常规依赖2项，Lang 候选20项。人工逐项核对完整 PURL/版本，与既有静态结果一致。原生结果保留实际 Windows/JDK21 上下文，静态对照环境不同，未声称所有路径、声明及上下文完全相同。
+- 以上真实命令再次使用 64 份 SHA256 核验冻结响应回放，两项目 complete、缺失请求零，源码字节未变。产物 maven-completion-command-public 与 maven-completion-command-public-frozen。JUnit 固定 05fe2a64f59127c02135be22f416e91260d6ede6，Lang 固定 c8774fa74adbbbcd4e5f915ab6bc3aa10d877419；候选版本断言及保存读回/图归属通过。
+
+验收边界：已实现两种独立解析入口及配置/结果闭环，不保证所有 Maven/JDK/插件版本或主机相关项目脚本等价。原生 JSON 未报告的原始版本表达式、排除及源码位置保持未知。未知扩展、受支持边界以外的输入或未穷尽静态条件仍按实际证据 partial。没有全仓/race、发布、TanSpec 接入、替换旧引擎或合回主工作区；后续合并需用户确认。
+
+最终整理后，七包定向测试/覆盖率与 go vet 再次通过，受影响生产 Go 源码 AST 大小/参数/控制嵌套零告警，git diff --check 通过。最后的原生边界回归亦在实际 Go 1.25.5 通过。一次嵌套 PowerShell 设置 GOTOOLCHAIN 被外层展开，未切换工具链；改用 Python subprocess 的显式 env 后同时确认版本与测试退出码，不将前次命令成功当作最低版本验证。

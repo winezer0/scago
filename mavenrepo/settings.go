@@ -1,7 +1,6 @@
 package mavenrepo
 
 import (
-	"encoding/xml"
 	"fmt"
 	"net/url"
 	"strings"
@@ -80,35 +79,5 @@ func (settings Settings) XML() ([]byte, error) {
 	if err := settings.Validate(); err != nil {
 		return nil, err
 	}
-	type policy struct {
-		Enabled *bool `xml:"enabled,omitempty"`
-	}
-	type repository struct {
-		ID        string `xml:"id"`
-		URL       string `xml:"url"`
-		Layout    string `xml:"layout,omitempty"`
-		Releases  policy `xml:"releases"`
-		Snapshots policy `xml:"snapshots"`
-	}
-	var document struct {
-		XMLName  xml.Name `xml:"settings"`
-		Mirrors  []Mirror `xml:"mirrors>mirror"`
-		Servers  []Server `xml:"servers>server"`
-		Profiles []struct {
-			ID           string       `xml:"id"`
-			Repositories []repository `xml:"repositories>repository"`
-		} `xml:"profiles>profile"`
-		Active []string `xml:"activeProfiles>activeProfile"`
-	}
-	profile := struct {
-		ID           string       `xml:"id"`
-		Repositories []repository `xml:"repositories>repository"`
-	}{ID: managedProfile}
-	for _, value := range settings.Repositories {
-		profile.Repositories = append(profile.Repositories, repository{ID: value.ID, URL: value.URL, Layout: value.Layout, Releases: policy{value.Releases}, Snapshots: policy{value.Snapshots}})
-	}
-	document.Mirrors, document.Servers = settings.Mirrors, settings.Servers
-	document.Profiles = append(document.Profiles, profile)
-	document.Active = []string{managedProfile}
-	return xml.Marshal(document)
+	return renderSettingsXML(settings, settingsXMLExtras{})
 }

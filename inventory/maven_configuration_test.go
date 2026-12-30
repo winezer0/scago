@@ -12,6 +12,10 @@ func TestMavenConfigurationContextRejectsInvalidExecutionInputs(t *testing.T) {
 		valid      bool
 	}{
 		{"command", `"mode":"command","command":{"executable":"mvn","plugin":"pinned-tree","exit_code":0}`, true},
+		{"command limits", `"mode":"command","command":{"executable":"java","plugin":"pinned-tree","timeout_nanos":10,"max_tree_bytes":4096,"max_tree_depth":32,"exit_code":0}`, true},
+		{"negative command timeout", `"mode":"command","command":{"executable":"java","plugin":"tree","timeout_nanos":-1}`, false},
+		{"negative command bytes", `"mode":"command","command":{"executable":"java","plugin":"tree","max_tree_bytes":-1}`, false},
+		{"negative command depth", `"mode":"command","command":{"executable":"java","plugin":"tree","max_tree_depth":-1}`, false},
 		{"command configuration", `"mode":"command","command":{"executable":"mvn","plugin":"pinned-tree","exit_code":0},"configuration":{"discover_host":false,"sources":[{"kind":"user","path":"settings.xml","sha256":"` + strings.Repeat("a", 64) + `"}]}`, true},
 		{"unknown mode", `"mode":"automatic"`, false},
 		{"missing command", `"mode":"command"`, false},

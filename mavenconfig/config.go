@@ -49,7 +49,8 @@ type Config struct {
 }
 
 // Session owns only resources opened by Prepare. Options can be passed directly
-// to maven.Resolve; keep the session open until resolution finishes. Close is
+// to maven.Resolve or mavenexec.Options.Resolve; keep the session open until
+// resolution finishes. Close is
 // idempotent. Caller-provided clients, sources and callbacks remain caller-owned.
 type Session struct {
 	Options   maven.ResolveOptions

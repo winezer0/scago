@@ -51,32 +51,57 @@ type workspacePlan struct {
 }
 
 func resolveWorkspace(ctx context.Context, files fs.FS, options ResolveOptions) (inventory.Result, error) {
+	prepared, err := prepareWorkspace(ctx, files, options)
+	if err != nil {
+		return inventory.Result{}, err
+	}
+	defer prepared.plan.sources.release()
+	result, err := prepared.plan.resolve(ctx, prepared.options, prepared.entries, prepared.targets)
+	if err != nil {
+		return inventory.Result{}, err
+	}
+	return prepared.plan.sources.publishResources(result)
+}
+
+type preparedWorkspace struct {
+	plan    *workspacePlan
+	options ResolveOptions
+	entries []string
+	targets []mavenversion.JDKTarget
+}
+
+func prepareWorkspace(ctx context.Context, files fs.FS, options ResolveOptions) (*preparedWorkspace, error) {
 	if options.Path != "" && options.Path != workspaceRoot {
-		return inventory.Result{}, fmt.Errorf(invalidWorkspacePath)
+		return nil, fmt.Errorf(invalidWorkspacePath)
 	}
 	options, err := prepareResolution(options)
 	if err != nil {
-		return inventory.Result{}, err
+		return nil, err
 	}
 	targets, err := mavenversion.Targets(options.Environment.JDK, options.Environment.JDKPolicy)
 	if err != nil {
-		return inventory.Result{}, err
+		return nil, err
 	}
 	callerSnapshot := options.Origin.InputSnapshot
 	options.Path = DefaultPath
 	options.Options, err = sourceOptions(nil, options.Options)
 	if err != nil {
-		return inventory.Result{}, err
+		return nil, err
 	}
 	options.Path = workspaceRoot
 	plan := &workspacePlan{sources: newProjectSources(files, options), inputs: map[string]*inventory.AnalysisInput{}, children: map[string][]string{}, failures: map[string]error{}, inputIssues: map[string][]inventory.Diagnostic{}, moduleEvidence: map[string][]declaredModule{}, selectionTraces: map[string]moduleSelectionTrace{},
 		analysis: inventory.Analysis{Mode: inventory.AnalysisWorkspace, Root: workspaceRoot, DiscoveryComplete: true}}
-	defer plan.sources.release()
+	accepted := false
+	defer func() {
+		if !accepted {
+			plan.sources.release()
+		}
+	}()
 	if err := plan.discover(ctx); err != nil {
-		return inventory.Result{}, err
+		return nil, err
 	}
 	if err := plan.declareOwners(ctx, targets); err != nil {
-		return inventory.Result{}, err
+		return nil, err
 	}
 	entries := plan.entries()
 	// Fingerprint discovered paths and accepted bytes, rather than the first POM
@@ -89,15 +114,12 @@ func resolveWorkspace(ctx context.Context, files fs.FS, options ResolveOptions) 
 	options.Origin.InputSnapshot = callerSnapshot
 	bound, err := sourceOptions([]byte(fingerprint.String()), Options{Origin: options.Origin})
 	if err != nil {
-		return inventory.Result{}, err
+		return nil, err
 	}
 	options.Origin = bound.Origin
 	plan.sources.options.Origin = bound.Origin
-	result, err := plan.resolve(ctx, options, entries, targets)
-	if err != nil {
-		return inventory.Result{}, err
-	}
-	return plan.sources.publishResources(result)
+	accepted = true
+	return &preparedWorkspace{plan: plan, options: options, entries: entries, targets: targets}, nil
 }
 
 func (plan *workspacePlan) names() []string {

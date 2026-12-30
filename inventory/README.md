@@ -100,6 +100,10 @@ OpenSCA 的 `TaskResult.InventoryResult(limits)` 与 MurphySec 的 `Result.Inven
 
 此前 1.3 开发阶段统一 SDK 结构时，ResolutionContext 已拒绝未发布的平铺草稿及未知上下文字段，防止环境信息被静默忽略。当前契约为 1.5，旧版本整体拒绝，历史原始产物继续保留，需当前结构时重新分析。完整 Maven 环境位于 `resolution.maven.environment`；这不是旧版 JSON 迁移支持。
 
+### Maven 命令上下文（1.5）
+
+`resolution.maven.mode=command` 与 static 独立。`command` 记录真实 executable、固定插件、Maven/Java 版本、已知 OS、聚合执行退出码及有效 timeout_nanos/max_tree_bytes/max_tree_depth；负数限制拒绝读取。外部引擎未提供的事实可保持未知，不能填入静态假设。命令模式不要求静态探索和累计元数据配置；公共图上限仍记录在 ResolutionContext.Limits。源码 Wrapper 的观察事实可以附着原生图，仍标明声明版本来源和 build_tool 用途，不冒充原生解析版本。schema 继续为已确认的 1.5；旧版拒绝读取，历史产物保留。
+
 ### Maven 探索与累计元数据配置（1.4）
 
 MavenResolutionContext.Exploration 使用共享 MavenExplorationLimits，记录实际生效的 MaxAttempts、MaxCompleted。零值只允许作为 SDK 输入选择默认值；存储的 Maven 上下文缺少有效正数限制时拒绝读取，不能把旧结果解释为带有新保证。没有 Maven 输入事实的原生引擎可继续不提供 Maven 上下文。限制属于每次独立探索，包括各入口和结构归属探测，不代表全任务完成图总数；多模块场景可以产生多个图。历史原始产物保持原版本，不自动转换或删除。

@@ -54,6 +54,7 @@ func execute(ctx context.Context, args []string, stdout, stderr io.Writer) int {
 	flags.BoolVar(&scope.ExcludeDev, "exclude-dev", false, "report dependency scope excluding development-only paths")
 	flags.BoolVar(&scope.DirectOnly, "direct-only", false, "report only direct dependency occurrences")
 	remote := bindRemoteFlags(flags)
+	command := bindCommandFlags(flags)
 	if err := flags.Parse(args); err != nil {
 		if err == flag.ErrHelp {
 			return exitComplete
@@ -84,7 +85,7 @@ func execute(ctx context.Context, args []string, stdout, stderr io.Writer) int {
 	defer inputSource.root.Close()
 	options.Options = maven.Options{MaxBytes: *limit, Path: inputSource.path}
 	options.Workspace = inputSource.path == "."
-	result, err := maven.Resolve(ctx, rootedSource{inputSource.root}, options)
+	result, err := command.resolve(ctx, rootedSource{inputSource.root}, options)
 	if err != nil {
 		fmt.Fprintln(stderr, "scan POM:", err)
 		return exitFailure

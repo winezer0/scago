@@ -49,7 +49,7 @@ Maven 以必要覆盖优先。探索上限可由 SDK/CLI 配置；整次分析�
 
 ## Go 使用方式
 
-要求 Go 1.24 或以上。在仓库源码同步后，可通过提交对应的 Go 伪版本或后续版本标签固定依赖；当前不承诺已有 `v0.1.0` 标签。
+要求 Go 1.25.5 或以上；命令模式复用 processkit v0.2.4，最低版本要求同样影响仅导入静态功能的 SDK 使用方。在仓库源码同步后，可通过提交对应的 Go 伪版本或后续版本标签固定依赖；当前不承诺已有 `v0.1.0` 标签。
 
 ```sh
 go get github.com/winezer0/scago@<已发布的版本或提交伪版本>
@@ -99,6 +99,12 @@ func resolveMaven(ctx context.Context, sources fs.FS, settingsPath string) (resu
 
 `mavenconfig` 管理自己打开的资源；调用方传入的 FS、Fetch 和客户端保持调用方所有权。显式本地目录通过 `Config.LocalRepository` 提供；内存或自定义 FS 通过 `Resolve.Repository.LocalRepository` 提供，两种显式来源不能同时设置。`DiscoverHost: true` 才开启主机配置发现。低层 `maven.Resolve` 仍不添加默认端点。
 
+显式命令模式使用 `mavenexec.Resolve(ctx, sources, mavenexec.Options{Resolve: session.Options, MavenHome: absoluteMavenHome, JavaExecutable: absoluteJava})`。调用方需将 `session.Options.AllowProjectRepositories` 设为 true，接受原生 Maven 的项目仓库语义。执行固定 help-plugin 3.5.1 与 dependency-plugin 3.9.0 检查目标，不执行构建生命周期；项目核心扩展和插件代码仍可能执行，因此这是明确选择的执行模式。来源 FS 和本地仓库只读，源码、settings 和可写仓库在私有临时目录中装配，返回前清理；进程取消、超时及子进程清理由 processkit 统一负责。两种模式分别返回 `inventory.Result`，不混合图或自动回退。
+
+命令模式使用实际 Java/JDK/OS，而非模拟静态目标；环境输入只接受显式 profiles/properties，静态目标事实和模型探索限制不能直接传给命令模式。`mavenconfig` 的 Go HTTP 客户端、Fetch/Versions/Local 元数据回调不参与 Maven 的原生网络；命令侧代理、认证、镜像与离线设置来自同一 SettingsDocument，定制元数据应提供 Maven 仓库或 LocalRepository FS。仓库次序遵循原生模型，`-repo` 不隐式屏蔽其 super POM 仓库；需要全量路由时使用显式 mirror。`.mvn/maven.config`、`.mvn/jvm.config` 不作为主机启动配置执行，存在时记录覆盖缺口；源码中的 Wrapper 工具沿用同一观察器保留为审计候选。
+
+命令进程继承实际主机环境并接受 `mavenexec.Options.Environment` 显式覆盖；接受时冻结环境值、清空 Maven/JVM 启动注入变量，仅将其摘要纳入配置指纹，不在公开结果保存环境值。调用方应在分析期间保持进程环境稳定。私有源码副本是写入隔离措施，不是项目插件的安全沙箱。
+
 ## CLI 和平台接入
 
 独立 scago CLI 的 Maven 分析示例：
@@ -109,6 +115,8 @@ go run ./cmd/scago -path C:\projects\example -format scago-json
 go run ./cmd/scago -path C:\projects\example -repo https://maven.aliyun.com/repository/central -exclude-dev -format scago-json -out result.json
 # 目录不必包含根 pom.xml；独立项目分别解析。
 go run ./cmd/scago -path C:\projects\monorepo -format scago-json -out workspace.json
+# 显式使用实际 Maven/JVM；默认静态行为不变。
+go run ./cmd/scago -path C:\projects\example -maven-command -maven-home C:\tools\apache-maven-3.9.9 -java-executable C:\tools\jdk21\bin\java.exe -allow-project-repositories -format scago-json
 ```
 
 目标环境通过 `-maven-environment environment.json` 显式提供；详细参数、测试和限制见 [Maven 说明](maven/README.md)。scago 仅做组件解析，漏洞匹配由 TanSpec 的数据库完成。

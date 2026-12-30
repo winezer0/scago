@@ -61,7 +61,7 @@ type remoteFlags struct {
 
 func bindRemoteFlags(flags *flag.FlagSet) *remoteFlags {
 	options := &remoteFlags{}
-	flags.Var(&options.repositories, "repo", "Maven repository URL; repeat for ordered routes; replaces default Maven Central")
+	flags.Var(&options.repositories, "repo", "task repository URL; repeat for ordered routes; static mode replaces default Central, command mode uses native settings order")
 	flags.StringVar(&options.environment, inventory.FlagMavenEnvironment, "", "explicit target JDK/OS/profiles/properties JSON file; host environment is not read")
 	flags.DurationVar(&options.timeout, "timeout", defaultScanTimeout, "total analysis timeout")
 	flags.DurationVar(&options.requestTimeout, "request-timeout", defaultRequestTimeout, "timeout per repository resource")

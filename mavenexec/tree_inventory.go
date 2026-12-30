@@ -67,7 +67,7 @@ func (reader *treeReader) document() inventory.Document {
 func (reader *treeReader) graphs() []inventory.Graph {
 	graphs := make([]inventory.Graph, reader.trees)
 	for i := range graphs {
-		graph := inventory.Graph{Origin: reader.options.Origin, Entry: reader.options.Entry, OriginalRef: fmt.Sprintf(treeReference, i)}
+		graph := inventory.Graph{Origin: reader.options.Origin, Entry: reader.options.Entry, Module: reader.options.Module, OriginalRef: fmt.Sprintf(treeReference, i)}
 		graph.ID = inventory.GraphID(graph)
 		graphs[i] = graph
 	}
@@ -85,6 +85,9 @@ func (reader *treeReader) component(record treeRecord) inventory.Component {
 		component.VersionSource = inventory.VersionSourceResolved
 	}
 	component.Evidence = []inventory.Reference{{Kind: treeEvidenceKind, AnalyzerID: reader.options.Origin.AnalyzerID, RunID: reader.options.Origin.RunID, NodeID: record.reference, VersionReason: treeNativeVersionOnly, OriginalName: record.artifact.Group + ":" + record.artifact.Name + ":" + record.artifact.Version}}
+	if reader.options.EvidencePath != "" {
+		component.Evidence[0].Location = &inventory.Location{Path: reader.options.EvidencePath, Snapshot: reader.options.EvidenceSHA256, LineBase: -1, ColumnBase: -1}
+	}
 	component.ID = inventory.ComponentID(component, reader.options.Origin)
 	return component
 }
@@ -93,6 +96,9 @@ func (reader *treeReader) occurrence(component inventory.Component, record treeR
 	context := map[string]string{}
 	if reader.options.Entry != "" {
 		context[inventory.ContextEntry] = reader.options.Entry
+	}
+	if reader.options.Module != "" {
+		context[inventory.ContextModule] = reader.options.Module
 	}
 	node := inventory.Occurrence(component, reader.options.Origin, record.reference, context)
 	node.GraphID = graph.ID

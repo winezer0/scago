@@ -36,6 +36,9 @@ type MavenConfigurationContext struct {
 // MavenCommandContext describes an actual command observation. It is separate
 // from the static target environment; unknown command/JVM facts stay absent.
 type MavenCommandContext struct {
+	TimeoutNanos int64   `json:"timeout_nanos,omitempty"`
+	MaxTreeBytes int64   `json:"max_tree_bytes,omitempty"`
+	MaxTreeDepth int     `json:"max_tree_depth,omitempty"`
 	Executable   string  `json:"executable"`
 	Plugin       string  `json:"plugin"`
 	MavenVersion string  `json:"maven_version,omitempty"`
@@ -63,6 +66,9 @@ func (context MavenResolutionContext) validateExecution() error {
 	if context.Mode == MavenModeCommand {
 		if context.Command == nil || context.Command.Executable == "" || context.Command.Plugin == "" {
 			return fmt.Errorf(missingMavenCommandContext, ErrInvalidResult)
+		}
+		if context.Command.TimeoutNanos < 0 || context.Command.MaxTreeBytes < 0 || context.Command.MaxTreeDepth < 0 {
+			return fmt.Errorf(invalidMavenMode, ErrInvalidResult)
 		}
 	} else if context.Command != nil {
 		return fmt.Errorf(unexpectedMavenCommandContext, ErrInvalidResult)

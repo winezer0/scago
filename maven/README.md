@@ -324,7 +324,7 @@ $env:SCAGO_PUBLIC_MAVEN_REPO="https://repo.maven.apache.org/maven2/"
 go test ./cmd/scago -run '^TestPublicCompletionProjects$' -v -count=1 -timeout=20m
 ```
 
-新增两项目已用 176 份经摘要校验的冻结响应完成四组验收及旧引擎独立重放，原始证据位于上述目录的 `completion-frozen-targets2`、`commons-text-frozen-replay` 和 `maven-resolver-frozen-replay`。人工差异说明见 [实施记录](../implementation-notes.md)。本节证明静态解析和配置阶段；Maven 命令执行及其实际环境验收仍未交付。
+新增两项目已用 176 份经摘要校验的冻结响应完成四组验收及旧引擎独立重放，原始证据位于上述目录的 `completion-frozen-targets2`、`commons-text-frozen-replay` 和 `maven-resolver-frozen-replay`。人工差异说明见 [实施记录](../implementation-notes.md)。这些历史产物验证静态解析和配置阶段；命令执行另见下文的独立验收。
 
 原生树协议另使用 Maven 3.9.9 / dependency-plugin 3.9.0，在审阅过的合成 reactor 上验证；没有运行真实项目构建。三个模块以 `outputType=json`、`appendOutput=true` 输出三个连续 JSON 对象，映射保留 3 图、6 个依赖组件、10 个节点和 7 条实例关系。原生 `optional` 可能沿路径传播，保存的是原生图报告值，不能据此推断原始 POM 显式声明。模块源码路径和未报告的原始版本表达式仍保持未知。
 
@@ -333,4 +333,23 @@ $env:SCAGO_MAVEN_NATIVE_TREE_ORACLE="C:\ISEC\Deving\scago-acceptance-20261228\ma
 go test ./mavenexec -run '^TestNativePluginTreeOracle$' -v -count=1
 ```
 
-该测试只读已保留的合成项目原生输出，验证树解析、保存读回和范围投影，不执行 Maven。原生命令、合成源码、冻结响应及前期失败记录保存在同级 `maven-completion-native-tree-3.9*` 目录。在线成功与显式离线复验的原生树字节摘要一致；这不等于 scago 已提供命令模式 API 或 CLI。
+该测试只读已保留的合成项目原生输出，验证树解析、保存读回和范围投影，不执行 Maven。原生命令、合成源码、冻结响应及前期失败记录保存在同级 `maven-completion-native-tree-3.9*` 目录。在线成功与显式离线复验的原生树字节摘要一致；该历史树读取测试本身不证明命令执行。
+
+显式命令入口现由 `mavenexec.Resolve` 和 CLI `-maven-command` 提供，装配及边界见[根 README](../README.md#go-使用方式)。命令模式复用 `DiscoverWorkspace` 的结构入口与归属规则，实际激活留给 Maven；effective-pom 提供选中 reactor 清单，`${project.file}` 的独立树文件绑定真实模块路径，不按 artifactId 猜路径。缺少/重复/额外树、过滤或 skip、无效模型、原生元数据警告、截断输出、超时和执行失败分别留下诊断，保留已确认候选，不以成功退出代替完整覆盖。`ObserveTools` 复用现有 Wrapper 读取和用途标记，不将静态依赖假设混入原生图。
+
+命令默认 10 分钟；每入口原生树正文合计最多 64 MiB、深度最多 256，effective POM 最多 64 MiB，并受公共组件/节点/关系累计上限保护。有效命令限制记录在 `resolution.maven.command`，不冒充静态累计读取/逻辑内存计量。调用方取消返回 ctx 错误；命令自身超时保留输出并报告 partial/failed。普通测试使用显式假 Runner 和实际 processkit 辅助进程；真实合成 SDK/CLI 通过 `SCAGO_MAVEN_COMMAND_ORACLE_*` 环境变量主动启用，产物保存在外部 `maven-completion-command-sdk`，日常测试不自动启动 Maven。
+
+
+真实公共项目命令验收可显式开启，不作为日常测试前提：
+
+```powershell
+$env:SCAGO_PUBLIC_MAVEN_COMMAND_SOURCES="C:\ISEC\Deving\scago-acceptance-20261228"
+$env:SCAGO_PUBLIC_MAVEN_COMMAND_SETTINGS="C:\tasks\settings.xml"
+$env:SCAGO_MAVEN_COMMAND_ORACLE_HOME="C:\tools\apache-maven-3.9.9"
+$env:SCAGO_MAVEN_COMMAND_ORACLE_JAVA="C:\tools\jdk21\bin\java.exe"
+$env:SCAGO_MAVEN_COMMAND_ORACLE_REPOSITORY="C:\tasks\repository"
+$env:SCAGO_MAVEN_COMMAND_ORACLE_OUTPUT="C:\tasks\new-evidence"
+go test ./cmd/scago -run '^TestPublicCommandProjects$' -v -count=1 -timeout=20m
+```
+
+源码根目录包含固定提交的 junit4、commons-lang 子目录；settings 显式提供测试仓库路由。当前 Maven 3.9.9/JDK21.0.3 的两个项目均 complete，经 64 份摘要验证冻结响应再回放无缺失请求，JUnit 保留 3 候选（含 Wrapper）、Commons Lang 保留 20 候选。完整 PURL/版本人工核对与静态候选一致，原生与静态的目标上下文和声明证据分别表达；原始产物见外部 maven-completion-command-public*，详细根因及验证边界见实施记录。

@@ -1,7 +1,6 @@
 package mavenrepo
 
 import (
-	"encoding/xml"
 	"fmt"
 	"maps"
 	"slices"
@@ -265,15 +264,7 @@ func (document SettingsDocument) credentialOrigins(explicit Settings, id string)
 		if document.projectProfile(profile) {
 			continue
 		}
-		var wire struct {
-			Repositories []repositoryWire `xml:"repositories>repository"`
-		}
-		if xml.Unmarshal([]byte("<profile>"+profile.Content+"</profile>"), &wire) != nil {
-			continue
-		}
-		for _, repository := range wire.Repositories {
-			repositories = append(repositories, repository.route())
-		}
+		repositories = append(repositories, settingsProfileRepositories(profile)...)
 	}
 	mirrors := slices.Clone(explicit.Mirrors)
 	for _, mirror := range document.Routing.Mirrors {
