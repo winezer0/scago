@@ -1277,3 +1277,60 @@ Windows 不能把 .cmd 直接交给 CreateProcess，也不能将完整 /c 命令
 本轮没有运行全仓或 race，没有修改两个旧引擎、接入 TanSpec、合并主分支或发布。TanSpec 与旧引擎继续复用公共结构和各自现有解析能力，Maven 能力完成本轮验收不代表整体多生态分析 SDK 已达到替换成熟度。
 
 最终整理后，在实际 Go 1.25.5 运行 go test -mod=readonly ./internal/mavenlaunch ./mavenexec ./mavenconfig ./cmd/scago ./inventory -count=1 -cover 全部通过，覆盖率依次为 93.3%、85.0%、85.6%、85.9%、89.2%；同五包 go vet 通过。Linux 两个测试二进制交叉编译通过；生产 Go 文件 AST 结构检查零告警，依赖方向检查及 git diff --check 通过。选中的工具路径由私有 commandWorkspace 持有，不在公开 Options 中增加运行时状态字段。
+
+### Maven 配置与命令模式收尾验收（2026-12-30）
+
+在独立 worktree scago-maven-completion、feat/maven-analysis-completion 上从 88d3ab6 开始。保持共享结构与独立分析器边界，不接入 TanSpec 分析 SDK、不替换旧引擎、不发布或合并。
+
+CI 与验收工具：
+- 将旧 Go1.24/cache-only CI 改为 Go1.25.5／stable × Windows／Linux 的十个相关包定向测试与 vet，GOTOOLCHAIN=local 防止最低版本被自动升级掩盖。包并发设为2；不执行全仓或 race。
+- 真实 Maven 验收由 workflow_dispatch.native_maven 显式开启，仅执行已经审查的合成项目；不会在普通 PR 中执行公共项目插件。CI 配置已本地解析，本轮没有推送或运行远端 Actions。
+- scripts/prepare_maven.py 仅属开发验收，下载固定 Maven3.9.9、核验独立固定 SHA512，在新目录发布，拒绝覆盖。先验证 ZIP 路径、类型和展开量，再解压并设置 Unix 启动权限。Windows ZipInfo 会规范化反斜杠，安全检查必须使用 orig_filename；测试按原始 ZIP 字段构造该反例。下载流、摘要错误、路径逃逸、链接、展开量及缺失启动器均有独立测试。
+- 共有采集环境曾错误接受 os.family，而 scago 类型化目标读取器没有此字段。首轮 candidate 失败不算有效解析；采集校验器现在提前拒绝 family，使用已有 name/arch/version 共有字段，不改变产品环境 DTO 或 schema。
+
+跨平台真实启动：
+- 使用实际 Go1.25.5、Maven3.9.9、Oracle JDK21.0.3，在 Windows 与 WSL Ubuntu 实际运行 SDK／CLI。Linux 工具归档通过官方 SHA256/SHA512 校验，放在任务目录，不修改全局工具安装。
+- 两平台 SDK 均验证 maven.config 的属性／profile／模块、jvm.config 的自动激活、默认 profile 抑制、环境工具与 PATH 回退、显式 Java 优先、带空格的 Maven 与临时路径、任务 settings／仓库优先。CLI 不传工具参数也能通过环境启动，源码文件不变。Linux 同时通过既有真实 processkit 取消／超时及清理回归。
+- Windows 首轮高并发测试中批处理参数测试在15秒内未启动完成；相同测试独立重放0.13秒通过。同一十包范围改为包并发2后通过，没有增大超时阈值或修改生产进程逻辑。保留首轮和最终日志，不能用单次环境失败推断参数编码有误。
+
+审计结果闭环：
+- 新增命令树混合场景：运行、测试、可选直接依赖共享间接组件和后代，分别落在两个模块中；完整、命令失败、模块树缺失、过滤输出四组均从 native tree 开始验证。
+- 完整 scago-json 实际保存读回后字节契约不变；全量5候选、排除开发4、仅直接3、两者组合2。ForMatching 和 CycloneDX 导入后的完整 PURL／版本集合符合固定断言，partial 不因导出变成完整，投影不修改原结果。
+- 公共命令测试扩展至 HttpCore 五模块，检查真实保存读回、模块归属、跨模块边界及关键仲裁版本。公网／冻结回放的最终结论在本节后续记录。
+
+消费端：
+- 临时 Go workspace 下，scago八包、OpenSCA四包、MurphySec四包的现有共享结构调用链测试与 vet 通过；未修改任何解析器、go.mod/go.sum 或加入仓库内 replace/go.work。
+- 消费端 HEAD、模块文件及原有修改文件的原始 SHA256 前后相同。OpenSCA 的 Git 状态从一项 modified 变为 clean，但该文件原始摘要及 HEAD 未变；原始前后状态如实保留，未回写或恢复该文件，不声称 Git 状态完全相同。
+- 旧消费包覆盖率仍存在低值（例如 OpenSCA format34.2%、Murphy pnpm23.9%），本轮不以共享结构联验通过冒充全包覆盖充分。
+
+本轮原始证据：C:/ISEC/Deving/scago-acceptance-20261230/maven-closeout-gj2d8atr。包括工具摘要、Windows／Linux定向日志、原生启动日志、消费端前后快照及各项目独立采集。三项目源码固定提交和冻结旧 CLI 仍使用前述不可变基线；不覆盖历史产物，不新增比较器。最终采集与重放结果如下。
+
+双树修复的实际根因与取舍：
+- 真实 Maven 将全局提升为 compile 的共享组件放在最先出现的 test 父依赖下，并从实际选中树裁掉后续运行时重复路径。原导入器把显示树当作完整路径，导致全量4候选在 ExcludeDev 后仅剩1个，漏掉 shared 和 leaf；默认全量候选没有因此减少。
+- 详细树可恢复重复路径，但也报告冲突淘汰版本。原生复现中 runtime-parent 请求 shared@2，实际选中 shared@1；因此不能直接导入 verbose 树作为候选。用户已确认采用实际选中树＋详细路径树。
+- 每入口先执行 effective-pom 与非详细 tree，再单独执行详细 tree。两者共享私有工作区、配置、环境及总命令超时；树输入按每入口两份输出及所有模块累计字节，不提高原有默认值。命令策略升级 scago-maven-command/v3；不新增公共 DTO，开发中 schema1.5 不变。
+- mavenexec 内部 inspection.go 负责两阶段执行，tree_inputs.go 负责有界读取，tree_pair.go 负责选中版本校验及 DAG 装配；依赖方向仍为 mavenexec → inventory／Maven 制品身份及现有基础能力，不在公共 inventory 中加入 Maven 仲裁规则。包内现有11个生产源文件，职责保持原生命令采集；结构核查无超500行、超5参数或超3层控制嵌套。
+- 校验以模块内完整制品变体为边界，保留 type／classifier；不按 artifactId 或仅 GA 猜测。重复实例只有版本、有效 scope、optional 及图归属相同才共享后代。冲突入边连接到已确认的选中版本，淘汰版本后代不传播；以 package mediation 决策保留原生观察的原始／生效 PURL，两份树的位置和摘要均保留，不伪造 POM 版本表达式或源码行列。
+- 完整、排除开发、仅直接及两者组合四种候选投影均核验实际选中树；图不兼容、目标变体不明、详细输出缺失／损坏／失败或达到资源限制时，保留选中树确认的版本、有效 scope、直接性及已证明的直接边。其余节点作为位置未知的观察保留并报告 partial，不用不完整路径删除已确认的运行时候选。
+- 新增完整 Resolve 验收发现模块汇总函数原来没有复制 Decisions；单模块 DAG 内仲裁正确、汇总后却丢失证据。现已补齐传递，并以两模块冲突、保存读回、DeclarationResolutions 和范围／标准导出验证，不仅检查内部装配函数。
+- 真实 SDK 与最终可执行 CLI 均验证4个全量候选投影为3个必要运行时候选、3条运行时关系，冲突版最终保留1条仲裁，shared@2 及其独有后代不进入候选。对应证据 native-shared-scope-*-final、scope-cli.json；原始失败、首次修复及后续重放目录全部保留。
+
+真实公共项目与旧引擎人工核查：
+
+| 项目／版本 | 固定源码提交 | 冻结 OpenSCA／Murphy 普通依赖 | scago 普通依赖 | 最终命令结果 |
+| --- | --- | --- | --- | --- |
+| JUnit4 4.13.2 | 05fe2a64f59127c02135be22f416e91260d6ede6 | 2／2，complete | 2 | complete；另保留 Maven Wrapper 0.2.3，完整候选3 |
+| Commons Lang 3.14.0 | c8774fa74adbbbcd4e5f915ab6bc3aa10d877419 | 20／20，partial | 20 | complete；1模块、21节点、33关系 |
+| HttpCore 5.2.4 | 8fd744d10241e723159c2030f6476fbe903e6ca9 | 22／22，partial | 22 | complete；5模块、79节点、118关系、1条仲裁 |
+
+- direct-* 下的冻结旧 CLI 使用 initial-20261228 的不可变二进制、独立进程及 schema1.0；没有让旧引擎改调新解析器。逐个核对完整 PURL／版本和关键仲裁版本，普通依赖一致；JUnit 的新增项是可审计的 Wrapper 工具，具有独立用途标记，不冒充业务依赖。旧版 JSON 未交给1.5读取器或自动转换。
+- 旧引擎 Commons Lang 的 partial 来自父 POM39／52／58 的 animal-sniffer 文件激活及父58的 `[9` JDK 条件；HttpCore 父13同有 animal-sniffer 文件激活。前者仅改变签名／构建插件，后者仅改变编译属性，没有改变这批项目的实际依赖。scago 按组件影响追踪消除无关分支，不忽略未知依赖条件，也没有提升探索上限。
+- 不以节点／边数量相同证明图一致。原生单树丢弃重复路径时，Lang 仅20关系、HttpCore仅72关系；双树恢复为33／118。HttpCore 的 reactive-streams、slf4j 各有 compile／test 两种有效 scope 实例，故原生79节点与静态77节点有明确差异；JUnit 同样保留两种 scope 的 hamcrest-core，包含 Wrapper 后为5节点／4关系。原生还显式保留 HttpCore testing 模块 reactive-streams 1.0.3 → 1.0.4 的仲裁证据。
+- 从三次独立仓库采集核验并冻结605份 HTTP200／404／410 响应，重复资源无字节冲突。最终 frozen-dualtree-final 中静态与命令三项目全部重放通过，未采集请求为0，不允许缺失资源转到公网。旧引擎共有目标是 JDK21／Windows；原生命令记录实际 Maven3.9.9／JDK21.0.3／Windows。静态公共回归另按其既有 JDK17／Linux 目标运行，结果独立保留，未把两种环境描述为同一执行。
+
+实际失败及最终验证范围：
+- 最初采集的 family 字段不兼容和慢速代理导致的超时不算通过。采集器改用受支持目标字段，验收进程采用可访问的直接仓库路由，生产默认端点／超时未改变；成功结果位于 direct-*，历史失败及中止的重试仍保留。
+- Linux 本轮首次在线合成验收下载插件超时；保留 linux-dualtree-native.log。测试新增显式 SCAGO_MAVEN_LAUNCH_REPOSITORY，复制任务冻结种子并离线运行；没有发现或写入主机默认本地仓库。Windows 新测试首轮又暴露上述 Decisions 汇总缺失，失败日志和原生双树保留，修复后两平台均通过。
+- Windows／Linux 实际 Go1.25.5 的十个相关包测试及 vet 通过；覆盖率分别为 cache82.2%、launch93.3%／87.7%、inventory89.2%、sbom90.0%、npmsource90.4%、maven93.8%、mavenrepo87.4%、mavenconfig85.6%、mavenexec87.2%、CLI85.9%／86.4%。后续新增双树字节／节点／关系限制回归，两平台 mavenexec 均为87.3%，mavenexec／CLI 测试与 vet 再次通过。
+- Python27项测试通过；原生 SDK／CLI 在两平台验证配置读取、自动 profile、默认抑制、工具回退、空格路径、任务优先级及上述共享／冲突场景。Windows 使用真实批处理启动器，Linux 使用真实 mvn 脚本；平台专属 Windows 参数测试在 Linux 不运行，Linux 进程取消／超时由十包定向回归验证。
+- 本轮执行三个公共项目及十个相关包，没有执行全仓／race，也没有重跑九项目18组全矩阵；历史矩阵证据保留。远端 CI 未运行，其他生态成熟度、发布、合并、TanSpec 分析 SDK 接入仍不在本轮验收结论内。

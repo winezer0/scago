@@ -101,10 +101,17 @@ func (workspace *commandWorkspace) observe(ctx context.Context, observation obse
 		parseBytes := min(int64(len(data)), maximum)
 		maximum -= int64(len(data))
 		tree, err := readDependencyTrees(ctx, bytes.NewReader(data), treeOptions{Origin: observation.origin, Entry: observation.entry, Module: module, Limits: limits, MaxBytes: parseBytes, MaxDepth: observation.options.MaxTreeDepth,
-			EvidencePath: filepath.ToSlash(filepath.Join("maven-command", observation.entry, module, "tree.json")), EvidenceSHA256: nativeDigest(data)})
+			EvidencePath: filepath.ToSlash(filepath.Join(treeEvidenceDirectory, observation.entry, module, treeSelectedEvidence)), EvidenceSHA256: nativeDigest(data)})
 		if err != nil {
 			return document, nil, false, err
 		}
+		pathObservation := observation
+		pathObservation.limits = limits
+		tree, consumed, err := readPairedPaths(ctx, root, tree, nativePathInput{name: name, module: module, maximum: maximum, observation: pathObservation})
+		if err != nil {
+			return document, nil, false, err
+		}
+		maximum -= consumed
 		appendNativeDocument(&document, tree)
 		if len(tree.Graphs) > 0 {
 			modules = append(modules, module)

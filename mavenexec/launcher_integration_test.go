@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"encoding/xml"
+	"io/fs"
 	"os"
 	"path/filepath"
 	"slices"
@@ -43,18 +44,31 @@ func TestStandardMavenProjectConfigurationIntegration(t *testing.T) {
 	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Minute)
 	defer cancel()
 	capture := t.TempDir()
-	options := Options{MavenHome: home, JavaExecutable: java, Runner: &oracleCommandRunner{directory: capture}, Timeout: 3 * time.Minute,
-		Resolve: maven.ResolveOptions{Workspace: true, AllowProjectRepositories: true, Options: maven.Options{Path: "."}, Repository: maven.Repository{LocalRepository: &mavenrepo.LocalRepository{FS: seed}}}}
+	runner := &oracleCommandRunner{directory: capture}
+	var local fs.FS = seed
+	offline := false
+	if frozen := os.Getenv("SCAGO_MAVEN_LAUNCH_REPOSITORY"); frozen != "" {
+		directory := t.TempDir()
+		if err := os.CopyFS(directory, os.DirFS(frozen)); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.CopyFS(directory, seed); err != nil {
+			t.Fatal(err)
+		}
+		local, offline = os.DirFS(directory), true
+	}
+	options := Options{MavenHome: home, JavaExecutable: java, Runner: runner, Timeout: 3 * time.Minute,
+		Resolve: maven.ResolveOptions{Workspace: true, AllowProjectRepositories: true, Options: maven.Options{Path: "."}, Repository: maven.Repository{Offline: offline, LocalRepository: &mavenrepo.LocalRepository{FS: local}}}}
 	const complexValue = `space a"&echo SCAGO_INJECTION&"b 100%PATH% !value one\"two ends\`
 	options.Resolve.Environment.Properties = map[string]string{"scago.argument": complexValue}
 	result, err := Resolve(ctx, sources, options)
 	assertLauncherResult(t, result, err)
-	assertEffectiveProperty(t, filepath.Join(capture, "workspace"), complexValue)
-	cache := filepath.Join(capture, "workspace", cacheDirectory)
+	assertEffectiveProperty(t, runner.workspace, complexValue)
+	cache := filepath.Join(runner.workspace, cacheDirectory)
 	options.Resolve.Repository.LocalRepository = &mavenrepo.LocalRepository{FS: os.DirFS(cache)}
 	options.Resolve.Repository.Offline = true
 	options.Runner = nil
-	for _, test := range []string{"environment Maven and Java", "PATH Maven and Java", "explicit Java overrides environment", "task settings override project options"} {
+	for _, test := range []string{"environment Maven and Java", "PATH Maven and Java", "explicit Java overrides environment", "paths with spaces", "task settings override project options"} {
 		t.Run(test, func(t *testing.T) {
 			current := options
 			current.MavenHome, current.JavaExecutable = "", ""
@@ -66,6 +80,18 @@ func TestStandardMavenProjectConfigurationIntegration(t *testing.T) {
 			case "explicit Java overrides environment":
 				current.JavaExecutable = java
 				current.Environment["JAVA_HOME"] = filepath.Join(t.TempDir(), "missing-jdk")
+			case "paths with spaces":
+				spaced := filepath.Join(t.TempDir(), "temporary files")
+				if err := os.MkdirAll(spaced, 0700); err != nil {
+					t.Fatal(err)
+				}
+				current.MavenHome = filepath.Join(spaced, "Maven installation")
+				if err := os.CopyFS(current.MavenHome, os.DirFS(home)); err != nil {
+					t.Fatal(err)
+				}
+				for _, key := range []string{"TMPDIR", "TMP", "TEMP"} {
+					t.Setenv(key, spaced)
+				}
 			case "task settings override project options":
 				modified := sources[".mvn/maven.config"].Data
 				sources[".mvn/maven.config"] = &fstest.MapFile{Data: append(slices.Clone(modified), []byte("-s\nmissing-settings.xml\n-gs\nmissing-global.xml\n-Dmaven.repo.local="+filepath.Join(t.TempDir(), "unowned")+"\n")...)}
@@ -75,6 +101,9 @@ func TestStandardMavenProjectConfigurationIntegration(t *testing.T) {
 			assertLauncherResult(t, observed, runErr)
 		})
 	}
+	t.Run("shared runtime paths and conflict mediation", func(t *testing.T) {
+		assertLauncherSharedPaths(t, ctx, options, cache)
+	})
 }
 
 func assertEffectiveProperty(t *testing.T, directory, expected string) {
@@ -118,7 +147,7 @@ func assertLauncherResult(t *testing.T, result inventory.Result, err error) {
 			t.Fatalf("wrong profile/property result: %+v", component)
 		}
 	}
-	if !strings.HasPrefix(result.Document.Resolution.Policy, "scago-maven-command/v2") || result.Document.Resolution.Maven.Command.Executable == "" {
+	if result.Document.Resolution.Policy != nativePolicy || result.Document.Resolution.Maven.Command.Executable == "" {
 		t.Fatal("standard launcher context missing")
 	}
 	data, marshalErr := json.Marshal(result)

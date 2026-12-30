@@ -113,7 +113,11 @@ func TestStandardMavenCLIStartupIntegration(t *testing.T) {
 		}
 	}
 	var stdout, stderr bytes.Buffer
-	code := execute(context.Background(), []string{"-path", source, "-maven-command", "-allow-project-repositories", "-format", inventory.FormatResultJSON, "-timeout", "3m"}, &stdout, &stderr)
+	arguments := []string{"-path", source, "-maven-command", "-allow-project-repositories", "-format", inventory.FormatResultJSON, "-timeout", "3m"}
+	if frozen := os.Getenv("SCAGO_MAVEN_LAUNCH_REPOSITORY"); frozen != "" {
+		arguments = append(arguments, "-maven-local-repository", frozen, "-"+flagMavenOffline)
+	}
+	code := execute(context.Background(), arguments, &stdout, &stderr)
 	var result inventory.Result
 	if err := json.Unmarshal(stdout.Bytes(), &result); err != nil {
 		t.Fatalf("CLI JSON=%v exit=%d stderr=%s", err, code, stderr.String())

@@ -5,22 +5,29 @@ on:
     branches: [main]
     tags: ['v*']
   pull_request:
+  workflow_dispatch:
+    inputs:
+      native_maven:
+        description: Run the reviewed synthetic Maven launcher integration
+        type: boolean
+        default: false
 
 permissions:
   contents: read
 
 jobs:
-  cache:
-    name: Cache / ${{ matrix.os }} / Go ${{ matrix.go }}
+  contracts:
+    name: Maven and shared contracts / ${{ matrix.os }} / Go ${{ matrix.go }}
     runs-on: ${{ matrix.os }}
     timeout-minutes: 10
     strategy:
       fail-fast: false
       matrix:
         os: [ubuntu-latest, windows-latest]
-        go: ['1.24.x', stable]
+        go: ['1.25.5', stable]
     env:
       GOWORK: 'off'
+      GOTOOLCHAIN: local
     defaults:
       run:
         shell: bash
@@ -30,9 +37,55 @@ jobs:
         with:
           go-version: ${{ matrix.go }}
           cache: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.x'
       - name: Check formatting
-        run: test -z "$(gofmt -l dependencycache)"
-      - name: Test cache contracts
-        run: go test ./dependencycache -cover -count=1 -timeout=90s
-      - name: Vet cache
-        run: go vet ./dependencycache
+        run: test -z "$(gofmt -l dependencycache internal/mavenlaunch inventory sbom npmsource maven mavenrepo mavenconfig mavenexec cmd/scago)"
+      - name: Test Maven and shared contracts
+        run: go test -p=2 -mod=readonly ./dependencycache ./internal/mavenlaunch ./inventory ./sbom ./npmsource ./maven ./mavenrepo ./mavenconfig ./mavenexec ./cmd/scago -cover -count=1 -timeout=120s
+      - name: Vet Maven and shared contracts
+        run: go vet -mod=readonly ./dependencycache ./internal/mavenlaunch ./inventory ./sbom ./npmsource ./maven ./mavenrepo ./mavenconfig ./mavenexec ./cmd/scago
+      - name: Test acceptance tools
+        run: python -B -m unittest discover -s scripts -p 'test_*.py'
+
+  native_maven:
+    name: Synthetic native Maven / ${{ matrix.os }}
+    if: github.event_name == 'workflow_dispatch' && inputs.native_maven
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, windows-latest]
+    env:
+      GOWORK: 'off'
+      GOTOOLCHAIN: local
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with:
+          go-version: '1.25.5'
+          cache: false
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.x'
+      - name: Prepare verified Maven distribution
+        run: python -B scripts/prepare_maven.py --output "$RUNNER_TEMP/scago-maven"
+      - name: Test reviewed synthetic projects only
+        env:
+          SCAGO_MAVEN_LAUNCH_HOME: ${{ runner.temp }}/scago-maven/apache-maven-3.9.9
+        run: |
+          if [[ "$RUNNER_OS" == Windows ]]; then
+            export SCAGO_MAVEN_LAUNCH_JAVA="$JAVA_HOME/bin/java.exe"
+          else
+            export SCAGO_MAVEN_LAUNCH_JAVA="$JAVA_HOME/bin/java"
+          fi
+          go test -p=2 -mod=readonly ./internal/mavenlaunch ./mavenexec ./cmd/scago -run '^(TestWindowsJavaArgumentsIntegration|TestStandardMavenProjectConfigurationIntegration|TestStandardMavenCLIStartupIntegration)$' -v -count=1 -timeout=10m

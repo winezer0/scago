@@ -18,6 +18,9 @@ const (
 	treeScopeProvided     = "provided"
 	treeScopeSystem       = "system"
 	treeEvidenceKind      = "maven_dependency_tree"
+	treeEvidenceDirectory = "maven-command"
+	treeSelectedEvidence  = "tree.json"
+	treePathsEvidence     = "paths.json"
 )
 
 func (reader *treeReader) document() inventory.Document {

@@ -78,3 +78,22 @@ python -B -m unittest discover -s scripts -p test_sdk_consumers_test.py -v
 当前最终候选为外部 maven-resources-20261229/reuse-validation-v9/scago-maven-v9.exe（schema 1.4）。reuse-validation-v9 保存两项目六种配置、优化前后各两轮共 24 次独立 CLI 结果、源码/二进制摘要和 390 份冻结响应；只剔除生成时间核查本引擎结果稳定性，没有新增跨引擎比较器。metadata-control-v9 与 evidence-reuse-profile-v9 分别保存四组采样，alloc_space 是累计分配，不能当作峰值内存。
 
 public-final-v9 保存九项目 18 组、既有公共单入口/目录/扩展项目和 Ant 的最终日志及 Result/标准导出。frozen-engines-final-v9 保存 Gson、Netty、OpenFeign ×明确 JDK17/Linux/amd64或仅 JDK17六次独立采集、共18次有效执行；旧引擎仍使用 initial-20261228 的不可变二进制和 schema 1.0，候选为1.4。未知 OS 不等于完全未知环境，未给冻结引擎传入它们不支持的新目标字段。每份 report、metadata manifest 和原始结果保留，人工差异及接受边界见 implementation-notes。本轮没有覆盖或删除任何历史产物。
+
+## 跨平台 Maven 启动验收
+
+CI 的 contracts 作业覆盖 Go1.25.5／stable × Windows／Linux，使用实际选中工具链，不自动升级。仅运行 Maven 与共享契约的十个相关包以及验收脚本测试，包并发2；没有全仓／race。真实 Maven 作业需手动开启 workflow_dispatch.native_maven，只运行已审查的合成项目。
+
+prepare_maven.py --output <新目录> 下载并核验固定 Maven3.9.9，拒绝已有目录；发行包地址、SHA512 和下载／解压边界统一归该脚本所有。它只用于开发与 CI，不给 SDK 增加运行时依赖，也不会自动安装系统 Maven 或执行 Wrapper。验收使用：
+
+    python -B scripts/prepare_maven.py --output /absolute/task/tools
+    export SCAGO_MAVEN_LAUNCH_HOME=/absolute/task/tools/apache-maven-3.9.9
+    export SCAGO_MAVEN_LAUNCH_JAVA=/absolute/jdk/bin/java
+    go test -p=2 -mod=readonly ./internal/mavenlaunch ./mavenexec ./cmd/scago -run '^(TestWindowsJavaArgumentsIntegration|TestStandardMavenProjectConfigurationIntegration|TestStandardMavenCLIStartupIntegration)$' -v -count=1 -timeout=10m
+
+Windows 使用对应绝对路径及 java.exe。测试包含项目配置、工具回退、含空格路径、属性透传和配置优先级；首次运行会从 Central 下载固定检查插件，后续 SDK 子场景在本次私有仓库离线重放。
+
+重复验收可显式设置 `SCAGO_MAVEN_LAUNCH_REPOSITORY` 为已完整采集的检查插件仓库；SDK 复制该只读种子并加入合成依赖，SDK 与 CLI 均离线运行。原生测试同时验证开发路径先出现的共享依赖、运行时路径恢复及冲突淘汰版本隔离；可用 `SCAGO_MAVEN_COMMAND_ORACLE_OUTPUT` 保留逐次命令和原始双树。不设置仓库时仍按首次在线验收执行，不自动读取本机 Maven 仓库。
+
+TestPublicCommandProjects 显式选择后才运行固定 JUnit、Commons Lang、HttpCore 源码，沿用 SCAGO_PUBLIC_MAVEN_COMMAND_SOURCES 及 SCAGO_MAVEN_COMMAND_ORACLE_* 配置。断言覆盖模块归属和关键版本，不是跨引擎比较器。共有环境 JSON 只接受目标 name／arch／version，不接受独立 family 字段，避免候选读取失败后仍将采集视为对齐。
+
+当前收尾证据位于 C:/ISEC/Deving/scago-acceptance-20261230/maven-closeout-gj2d8atr，实际命令、失败原因与验收范围见 implementation-notes.md 最新记录。主机工具版本及显式命令环境不能等同于静态未知目标假设。

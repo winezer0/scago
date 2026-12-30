@@ -48,7 +48,9 @@ def validate_environment(value):
     if not isinstance(value.get("jdk"), str) or not value["jdk"].strip():
         raise ValueError("aligned capture requires an explicit target JDK")
     target_os = value.get("os", {})
-    if (not isinstance(target_os, dict) or set(target_os) - {"name", "family", "arch", "version"}
+    # The current typed target derives OS families from name; family is not a
+    # field shared with the candidate reader. Reject it before starting engines.
+    if (not isinstance(target_os, dict) or set(target_os) - {"name", "arch", "version"}
             or any(not isinstance(v, str) for v in target_os.values())):
         raise ValueError("invalid target OS")
     profiles, properties = value.get("profiles", []), value.get("properties", {})

@@ -34,6 +34,9 @@ type fixtureCommandRunner struct {
 	fail, missing, filtered, timeout, cancel bool
 	cancelTask                               context.CancelFunc
 	configuration                            string
+	children                                 string
+	pathChildren                             string
+	missingPaths, failPaths                  bool
 }
 
 func (runner *fixtureCommandRunner) Run(ctx context.Context, invocation processrunner.Invocation, _ processrunner.RunOptions) (processrunner.Result, error) {
@@ -51,6 +54,10 @@ func (runner *fixtureCommandRunner) Run(ctx context.Context, invocation processr
 		}
 	}
 	entry := invocation.Directory
+	paths := slices.Contains(invocation.Args, propertyArgument+"verbose=true")
+	if paths && runner.failPaths {
+		return processrunner.Result{Snapshot: processrunner.Snapshot{State: processrunner.StateFailed, ExitCode: 1}}, errors.New("path observation failed")
+	}
 	if filepath.Base(entry) == runner.failDirectory {
 		return processrunner.Result{Snapshot: processrunner.Snapshot{State: processrunner.StateFailed, ExitCode: 1}}, errors.New("private failure")
 	}
@@ -63,8 +70,11 @@ func (runner *fixtureCommandRunner) Run(ctx context.Context, invocation processr
 			suffix = value
 		}
 	}
-	if output == "" || suffix == "" {
+	if (!paths && output == "") || suffix == "" {
 		runner.t.Fatal("missing native output parameters")
+	}
+	if paths && runner.missingPaths {
+		return processrunner.Result{Snapshot: processrunner.Snapshot{State: processrunner.StateSuccess}}, nil
 	}
 	modules := []string{"pom.xml", "child/pom.xml"}
 	if slices.Contains(invocation.Args, profilesArgument+"optional") {
@@ -85,14 +95,23 @@ func (runner *fixtureCommandRunner) Run(ctx context.Context, invocation processr
 		if runner.missing && i == len(modules)-1 {
 			continue
 		}
-		tree := fmt.Sprintf(`{"groupId":"test","artifactId":%q,"version":"1","type":"pom","children":[{"groupId":"test","artifactId":"library","version":"2","type":"jar","scope":"compile","optional":"false"}]}`, name)
+		children := runner.children
+		if paths && runner.pathChildren != "" {
+			children = runner.pathChildren
+		}
+		if children == "" {
+			children = `[{"groupId":"test","artifactId":"library","version":"2","type":"jar","scope":"compile","optional":"false"}]`
+		}
+		tree := fmt.Sprintf(`{"groupId":"test","artifactId":%q,"version":"1","type":"pom","children":%s}`, name, children)
 		if err := os.WriteFile(filepath.Join(entry, filepath.FromSlash(module))+suffix, []byte(tree), 0600); err != nil {
 			return processrunner.Result{}, err
 		}
 	}
 	models.WriteString("</projects>")
-	if err := os.WriteFile(output, []byte(models.String()), 0600); err != nil {
-		return processrunner.Result{}, err
+	if output != "" {
+		if err := os.WriteFile(output, []byte(models.String()), 0600); err != nil {
+			return processrunner.Result{}, err
+		}
 	}
 	if runner.cancel {
 		runner.cancelTask()

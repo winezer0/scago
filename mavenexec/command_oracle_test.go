@@ -20,6 +20,7 @@ import (
 type oracleCommandRunner struct {
 	directory string
 	calls     int
+	workspace string
 }
 
 func (runner *oracleCommandRunner) Run(ctx context.Context, invocation processrunner.Invocation, options processrunner.RunOptions) (processrunner.Result, error) {
@@ -36,7 +37,8 @@ func (runner *oracleCommandRunner) Run(ctx context.Context, invocation processru
 		// Artifact collection must not replace the actual process outcome. Windows
 		// os.DirFS rejects reserved artifact directory names that Java can create.
 		capture := &commandWorkspace{}
-		if copyErr := capture.copy(context.Background(), os.DirFS(root), filepath.Join(runner.directory, "workspace")); copyErr != nil {
+		runner.workspace = filepath.Join(runner.directory, fmt.Sprintf("workspace-%d", runner.calls))
+		if copyErr := capture.copy(context.Background(), os.DirFS(root), runner.workspace); copyErr != nil {
 			return result, copyErr
 		}
 		data, marshalErr := json.Marshal(capture.diagnostics)

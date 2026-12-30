@@ -28,6 +28,7 @@ const (
 	nativeSettingsEmpty = "<settings/>"
 	treeFileSuffix      = ".scago-tree-"
 	effectiveFileSuffix = ".effective.xml"
+	pathsFileSuffix     = ".paths.json"
 	nativeCacheCode     = "mvn_command_cache_input_omitted"
 	nativeCacheText     = "A local cache path was unavailable; native repository resolution determines whether metadata coverage is affected."
 	nativeSettingsCode  = "mvn_command_settings_unsupported"

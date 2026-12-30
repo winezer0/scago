@@ -15,7 +15,7 @@ import (
 )
 
 const (
-	nativePolicy            = "scago-maven-command/v2"
+	nativePolicy            = "scago-maven-command/v3"
 	nativeInvalidOptions    = "invalid Maven command configuration; check tool paths, supported options and project-repository consent"
 	nativePreparationFailed = "Maven command workspace could not be prepared"
 	nativeExecutionFailed   = "Maven command did not finish successfully; confirmed output was retained"
@@ -48,8 +48,10 @@ type Options struct {
 	Environment    map[string]string
 	Timeout        time.Duration
 	Runner         processrunner.Runner
-	MaxTreeBytes   int64
-	MaxTreeDepth   int
+	// MaxTreeBytes bounds combined selected and detailed tree input per entry;
+	// zero uses 64 MiB. MaxTreeDepth bounds each native tree (zero uses 256).
+	MaxTreeBytes int64
+	MaxTreeDepth int
 }
 
 // Resolve executes fixed inspection goals in a private copy and returns a command

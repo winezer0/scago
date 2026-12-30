@@ -118,7 +118,9 @@ class MavenCaptureTests(unittest.TestCase):
             with self.assertRaises(ValueError):
                 capture.validate_repository(address)
         for environment in [{}, {"jdk": 17}, {"jdk": "17", "profiles": {}},
-                            {"jdk": "17", "os": {"host": "native"}}, {"jdk": "17", "properties": {"x": 1}}]:
+                            {"jdk": "17", "os": {"host": "native"}},
+                            {"jdk": "17", "os": {"family": "windows"}},
+                            {"jdk": "17", "properties": {"x": 1}}]:
             with self.assertRaises(ValueError):
                 capture.validate_environment(environment)
         with tempfile.TemporaryDirectory() as temporary:

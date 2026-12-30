@@ -107,7 +107,9 @@ TanSpec、MurphySec 和 OpenSCA 继续按既有边界复用公共数据结构及
 
 命令模式使用实际 Java/JDK/OS，而非模拟静态目标；环境输入只接受显式 profiles/properties，静态目标事实和模型探索限制不能直接传给命令模式。`mavenconfig` 的 Go HTTP 客户端、Fetch/Versions/Local 元数据回调不参与 Maven 的原生网络；命令侧代理、认证、镜像与离线设置来自同一 SettingsDocument，定制元数据应提供 Maven 仓库或 LocalRepository FS。仓库次序遵循原生模型，`-repo` 不隐式屏蔽其 super POM 仓库；需要全量路由时使用显式 mirror。标准 Maven 启动器读取私有源码副本中的 `.mvn/maven.config`、`.mvn/jvm.config`，文件进入源码摘要，不再因文件存在而报告覆盖缺口；源码中的 Wrapper 工具沿用同一观察器保留为审计候选。
 
-命令进程继承实际主机环境并接受 `mavenexec.Options.Environment` 显式覆盖；接受时冻结环境值、清空继承的 Maven/JVM 启动注入变量，仅将其摘要纳入配置指纹，不在公开结果保存环境值。启动时固定私有项目根目录、HOME／USERPROFILE 及 JVM 默认 user.home，禁用主机 Maven RC，并显式指定任务 settings／可写仓库。`resolution.maven.command.executable` 记录选中的 Maven 启动器；命令策略为 `scago-maven-command/v2`，完整结果仍为开发中的 schema 1.5。Windows 使用系统 cmd 调用 mvn.cmd，Unix 直接调用 mvn，生命周期均由 processkit 管理。Windows 命令受标准 cmd 长度与换行限制，不能表达的参数不会被静默截断。调用方应在分析期间保持进程环境稳定。私有源码副本是写入隔离措施，不是项目插件的安全沙箱。
+命令进程继承实际主机环境并接受 `mavenexec.Options.Environment` 显式覆盖；接受时冻结环境值、清空继承的 Maven/JVM 启动注入变量，仅将其摘要纳入配置指纹，不在公开结果保存环境值。启动时固定私有项目根目录、HOME／USERPROFILE 及 JVM 默认 user.home，禁用主机 Maven RC，并显式指定任务 settings／可写仓库。`resolution.maven.command.executable` 记录选中的 Maven 启动器；命令策略为 `scago-maven-command/v3`，完整结果仍为开发中的 schema 1.5。Windows 使用系统 cmd 调用 mvn.cmd，Unix 直接调用 mvn，生命周期均由 processkit 管理。Windows 命令受标准 cmd 长度与换行限制，不能表达的参数不会被静默截断。调用方应在分析期间保持进程环境稳定。私有源码副本是写入隔离措施，不是项目插件的安全沙箱。
+
+每个命令入口分两次执行检查：先采集有效 POM 与实际选中树，再采集详细路径树。选中树确定组件版本；详细树中的重复实例按模块、版本、有效 scope 和 optional 状态合成依赖图。同一制品变体的冲突入边指向已确认的选中版本，淘汰版本及其子树不成为候选，并保留原生仲裁证据。两次执行共用任务超时及每入口累计树字节限制；不增加默认上限。详细树缺失、失败、超限或无法校验时，保留已确认候选、scope 和直接性，仅保留已证明的直接路径并报告 `partial`，避免范围过滤因不完整路径漏掉运行时组件。
 
 任务装配的 settings、global settings 和私有仓库通过命令行传给 Maven，按原生优先级覆盖项目配置中的冲突选项；需要使用项目 settings 时，通过 `mavenconfig.Config.ProjectSettings` 显式提供。
 
@@ -153,10 +155,11 @@ OpenSCA 旧 Maven 文件缓存已由统一实现替代，旧缓存不读取或�
 ## 验证
 
 ```sh
-go test ./dependencycache -cover -count=1 -timeout=90s
-go vet ./dependencycache
-go test ./inventory ./sbom -cover -count=1
-go vet ./inventory ./sbom
+go test -p=2 -mod=readonly ./dependencycache ./internal/mavenlaunch ./inventory ./sbom ./npmsource ./maven ./mavenrepo ./mavenconfig ./mavenexec ./cmd/scago -cover -count=1 -timeout=120s
+go vet -mod=readonly ./dependencycache ./internal/mavenlaunch ./inventory ./sbom ./npmsource ./maven ./mavenrepo ./mavenconfig ./mavenexec ./cmd/scago
+python -B -m unittest discover -s scripts -p 'test_*.py'
 ```
 
 测试覆盖持久化复读、有效期边界、404、强制刷新、条件请求、并发锁、认证隔离、重定向、取消、损坏条目和容量淘汰。扫描引擎的 CLI、SDK 及平台集成回归在各消费项目中执行。
+
+CI 在 Windows／Linux 上以 Go1.25.5 和 stable 执行上述定向回归。原生 Maven 合成测试需显式启用，固定公共项目验收也独立选择；工具准备、环境参数与冻结证据说明见 [验收脚本](scripts/README.md#跨平台-maven-启动验收)。本地通过不代表远端 Actions 已运行。

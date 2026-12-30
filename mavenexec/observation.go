@@ -52,7 +52,7 @@ func (workspace *commandWorkspace) resolve(ctx, commandCtx context.Context, opti
 			return inventory.Result{}, err
 		}
 		suffix := fmt.Sprintf("%s%s-%d.json", treeFileSuffix, workspace.token, index)
-		outcome, runErr := workspace.command(commandCtx, options, entry, suffix)
+		outcome, runErr := workspace.inspect(commandCtx, options, entry, suffix)
 		if outcome.ExitCode != 0 || runErr != nil || outcome.State != processrunner.StateSuccess {
 			command.ExitCode = outcome.ExitCode
 			if command.ExitCode == 0 {
@@ -67,7 +67,7 @@ func (workspace *commandWorkspace) resolve(ctx, commandCtx context.Context, opti
 			complete = false
 			executionErr = fmt.Errorf(nativeExecutionFailed)
 		}
-		if incompleteNativeMetadata(outcome) {
+		if outcome.metadataIncomplete {
 			complete = false
 			observed.Diagnostics = append(observed.Diagnostics, treeDiagnostic(nativeMetadataCode, nativeMetadataText, entry))
 		}
@@ -266,6 +266,7 @@ func appendNativeDocument(to *inventory.Document, from inventory.Document) {
 	to.Components = append(to.Components, from.Components...)
 	to.Nodes = append(to.Nodes, from.Nodes...)
 	to.Relations = append(to.Relations, from.Relations...)
+	to.Decisions = append(to.Decisions, from.Decisions...)
 	to.Diagnostics = append(to.Diagnostics, from.Diagnostics...)
 }
 

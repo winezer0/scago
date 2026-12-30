@@ -23,7 +23,7 @@ func TestPublicCommandProjects(t *testing.T) {
 	if root == "" {
 		t.Skip("explicit public native-command source root is not configured")
 	}
-	for _, project := range publicSourceProjects()[:2] {
+	for _, project := range publicSourceProjects()[:3] {
 		t.Run(project.name, func(t *testing.T) {
 			ctx, cancel := context.WithTimeout(context.Background(), 8*time.Minute)
 			defer cancel()
@@ -43,7 +43,8 @@ func TestPublicCommandProjects(t *testing.T) {
 			if err != nil {
 				t.Fatal(err)
 			}
-			arguments := []string{"-path", source, "-format", inventory.FormatResultJSON, "-maven-command", "-maven-home", os.Getenv("SCAGO_MAVEN_COMMAND_ORACLE_HOME"), "-java-executable", os.Getenv("SCAGO_MAVEN_COMMAND_ORACLE_JAVA"), "-allow-project-repositories", "-timeout", "8m"}
+			filename := filepath.Join(directory, "result.json")
+			arguments := []string{"-path", source, "-out", filename, "-format", inventory.FormatResultJSON, "-maven-command", "-maven-home", os.Getenv("SCAGO_MAVEN_COMMAND_ORACLE_HOME"), "-java-executable", os.Getenv("SCAGO_MAVEN_COMMAND_ORACLE_JAVA"), "-allow-project-repositories", "-timeout", "8m"}
 			if repository := os.Getenv("SCAGO_MAVEN_COMMAND_ORACLE_REPOSITORY"); repository != "" {
 				arguments = append(arguments, "-maven-local-repository", repository)
 			}
@@ -52,17 +53,21 @@ func TestPublicCommandProjects(t *testing.T) {
 			}
 			var stdout, stderr bytes.Buffer
 			code := execute(ctx, arguments, &stdout, &stderr)
-			if err = os.WriteFile(filepath.Join(directory, "result.json"), stdout.Bytes(), 0600); err != nil {
-				t.Fatal(err)
-			}
 			if err = os.WriteFile(filepath.Join(directory, "stderr.log"), stderr.Bytes(), 0600); err != nil {
 				t.Fatal(err)
 			}
 			var result inventory.Result
-			if err = json.Unmarshal(stdout.Bytes(), &result); err != nil {
+			saved, err := os.ReadFile(filename)
+			if err != nil {
+				t.Fatal(err)
+			}
+			if err = json.Unmarshal(saved, &result); err != nil {
 				t.Fatalf("native JSON=%v exit=%d stderr=%s evidence=%s", err, code, stderr.String(), directory)
 			}
-			if code != exitComplete || result.Status != inventory.StatusComplete || result.Document.Resolution.Maven.Mode != inventory.MavenModeCommand {
+			if err = result.Validate(); err != nil {
+				t.Fatal(err)
+			}
+			if code != exitComplete || stdout.Len() != 0 || result.Status != inventory.StatusComplete || result.Document.Resolution.Maven.Mode != inventory.MavenModeCommand {
 				t.Fatalf("native exit=%d status=%s diagnostics=%+v evidence=%s", code, result.Status, result.AllDiagnostics(), directory)
 			}
 			view, err := result.ForScope(inventory.Scope{ExcludeTools: true})
@@ -70,11 +75,8 @@ func TestPublicCommandProjects(t *testing.T) {
 				t.Fatalf("native dependencies=%d want=%d scope error=%v evidence=%s", len(view.Document.Components), project.components, err, directory)
 			}
 			assertPublicNativeIdentities(t, view.Document, project.name)
-			for _, graph := range result.Document.Graphs {
-				if graph.Entry != "pom.xml" || graph.Module != "pom.xml" {
-					t.Fatalf("native source boundary: %+v", graph)
-				}
-			}
+			assertPublicNativeModules(t, result.Document, project)
+			assertSourceGraphContexts(t, result.Document)
 			if git("status", "--porcelain=v1", "--untracked-files=all", "--ignored=matching") != "" {
 				t.Fatal("native execution changed source checkout")
 			}
@@ -89,9 +91,45 @@ func assertPublicNativeIdentities(t *testing.T, document inventory.Document, pro
 	if project == "commons-lang" {
 		expected = []string{"pkg:maven/org.junit.jupiter/junit-jupiter-api@5.10.0", "pkg:maven/org.junit-pioneer/junit-pioneer@1.9.1", "pkg:maven/org.apache.commons/commons-lang3@3.13.0", "pkg:maven/org.openjdk.jmh/jmh-core@1.37"}
 	}
+	if project == "httpcore" {
+		expected = []string{"pkg:maven/org.conscrypt/conscrypt-openjdk-uber@2.5.2", "pkg:maven/org.reactivestreams/reactive-streams@1.0.4", "pkg:maven/commons-cli/commons-cli@1.5.0", "pkg:maven/io.reactivex.rxjava2/rxjava@2.2.21", "pkg:maven/io.reactivex.rxjava3/rxjava@3.1.6"}
+	}
 	for _, purl := range expected {
 		if !slices.ContainsFunc(document.Components, func(component inventory.Component) bool { return component.PURL == purl }) {
 			t.Fatalf("native selected version missing: %s", purl)
 		}
+	}
+}
+
+func assertPublicNativeModules(t *testing.T, document inventory.Document, project publicSourceProject) {
+	t.Helper()
+	expected := []string{"pom.xml"}
+	if project.name == "httpcore" {
+		expected = []string{"pom.xml", "httpcore5/pom.xml", "httpcore5-h2/pom.xml", "httpcore5-reactive/pom.xml", "httpcore5-testing/pom.xml"}
+	}
+	var modules []string
+	for _, graph := range document.Graphs {
+		if graph.Entry != "pom.xml" {
+			t.Fatalf("native entry boundary: %+v", graph)
+		}
+		modules = append(modules, graph.Module)
+	}
+	slices.Sort(modules)
+	slices.Sort(expected)
+	if !slices.Equal(modules, expected) || len(document.ProjectComponents) != len(project.modules) {
+		t.Fatalf("native modules=%v want=%v projects=%d", modules, expected, len(document.ProjectComponents))
+	}
+	var names []string
+	for _, component := range document.ProjectComponents {
+		if component.Version != project.version {
+			t.Fatalf("native reactor version: %+v", component)
+		}
+		names = append(names, component.Name)
+	}
+	wantNames := slices.Clone(project.modules)
+	slices.Sort(names)
+	slices.Sort(wantNames)
+	if !slices.Equal(names, wantNames) {
+		t.Fatalf("native reactor projects=%v want=%v", names, wantNames)
 	}
 }

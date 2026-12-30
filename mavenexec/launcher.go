@@ -8,6 +8,7 @@ import (
 	"path/filepath"
 	"reflect"
 	"slices"
+	"strconv"
 	"strings"
 
 	"github.com/winezer0/processkit/processrunner"
@@ -97,7 +98,13 @@ func (workspace *commandWorkspace) multiModuleRoot(entry string) string {
 	}
 }
 
-func (workspace *commandWorkspace) command(ctx context.Context, options Options, entry, suffix string) (processrunner.Result, error) {
+type commandInspection struct {
+	entry, suffix string
+	paths         bool
+}
+
+func (workspace *commandWorkspace) command(ctx context.Context, options Options, inspection commandInspection) (processrunner.Result, error) {
+	entry, suffix := inspection.entry, inspection.suffix
 	invocation := workspace.invocation(options, entry)
 	invocation.Args = append(invocation.Args, "-f", filepath.Join(workspace.project, filepath.FromSlash(entry)))
 	keys := slices.Sorted(maps.Keys(options.Resolve.Environment.Properties))
@@ -107,9 +114,13 @@ func (workspace *commandWorkspace) command(ctx context.Context, options Options,
 	if profiles := options.Resolve.Environment.Profiles; len(profiles) > 0 {
 		invocation.Args = append(invocation.Args, profilesArgument+strings.Join(profiles, ","))
 	}
-	invocation.Args = append(invocation.Args, effectivePOMPlugin, dependencyTreePlugin,
-		propertyArgument+"output="+filepath.Join(workspace.root, suffix+effectiveFileSuffix), propertyArgument+"outputType=json",
-		propertyArgument+"outputFile=${project.file}"+suffix, propertyArgument+"appendOutput=false", propertyArgument+"verbose=false", propertyArgument+"skip=false",
+	if inspection.paths {
+		suffix += pathsFileSuffix
+	} else {
+		invocation.Args = append(invocation.Args, effectivePOMPlugin, propertyArgument+"output="+filepath.Join(workspace.root, suffix+effectiveFileSuffix))
+	}
+	invocation.Args = append(invocation.Args, dependencyTreePlugin, propertyArgument+"outputType=json",
+		propertyArgument+"outputFile=${project.file}"+suffix, propertyArgument+"appendOutput=false", propertyArgument+"verbose="+strconv.FormatBool(inspection.paths), propertyArgument+"skip=false",
 		propertyArgument+"artifact=")
 	return runMaven(ctx, options.Runner, invocation)
 }
