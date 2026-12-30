@@ -62,6 +62,10 @@ func TestStandardMavenProjectConfigurationIntegration(t *testing.T) {
 	const complexValue = `space a"&echo SCAGO_INJECTION&"b 100%PATH% !value one\"two ends\`
 	options.Resolve.Environment.Properties = map[string]string{"scago.argument": complexValue}
 	result, err := Resolve(ctx, sources, options)
+	if result.Status != inventory.StatusComplete {
+		probe, readErr := os.ReadFile(filepath.Join(capture, "command-1.log"))
+		t.Logf("synthetic runtime probe: %q read=%v", probe, readErr)
+	}
 	assertLauncherResult(t, result, err)
 	assertEffectiveProperty(t, runner.workspace, complexValue)
 	cache := filepath.Join(runner.workspace, cacheDirectory)

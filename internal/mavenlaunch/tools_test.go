@@ -54,13 +54,17 @@ func TestFindMavenPriorityAndFallback(t *testing.T) {
 func TestExplicitJavaHome(t *testing.T) {
 	home := t.TempDir()
 	java := toolFixture(t, home, javaName)
+	resolvedHome, err := filepath.EvalSymlinks(home)
+	if err != nil {
+		t.Fatal(err)
+	}
 	shim := toolFixture(t, t.TempDir(), "shim")
 	for _, test := range []struct {
 		name, executable, want string
 		invalid                bool
 	}{
 		{"Maven chooses", "", "", false},
-		{"explicit JDK", java, home, false},
+		{"explicit JDK", java, resolvedHome, false},
 		{"relative", "java", "", true},
 		{"missing", java + ".missing", "", true},
 		{"arbitrary shim", shim, "", true},

@@ -20,6 +20,10 @@ func TestOptedInSettingsDiscoveryUsesSharedLauncher(t *testing.T) {
 	}
 	settings := filepath.Join(install, "conf", "settings.xml")
 	writeFixture(t, settings, `<settings><offline>true</offline></settings>`)
+	resolvedSettings, err := filepath.EvalSymlinks(settings)
+	if err != nil {
+		t.Fatal(err)
+	}
 	t.Setenv("MAVEN_HOME", install)
 	t.Setenv("M2_HOME", "")
 	t.Setenv("PATH", "")
@@ -32,7 +36,7 @@ func TestOptedInSettingsDiscoveryUsesSharedLauncher(t *testing.T) {
 			t.Error(err)
 		}
 	}()
-	if len(session.Options.Settings.Sources) != 1 || session.Options.Settings.Sources[0].Path != settings || !session.Options.Settings.Sources[0].Discovered || session.Options.Settings.Offline == nil || !*session.Options.Settings.Offline {
+	if len(session.Options.Settings.Sources) != 1 || session.Options.Settings.Sources[0].Path != resolvedSettings || !session.Options.Settings.Sources[0].Discovered || session.Options.Settings.Offline == nil || !*session.Options.Settings.Offline {
 		t.Fatalf("discovered settings not applied: %+v", session.Options.Settings)
 	}
 }

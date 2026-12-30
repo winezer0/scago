@@ -109,7 +109,7 @@ func TestWindowsBatchTimeoutCleansChild(t *testing.T) {
 	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
 	defer cancel()
 	result, runErr := (processrunner.ProcessRunner{}).Run(ctx, invocation, processrunner.RunOptions{})
-	if result.State != processrunner.StateTimedOut {
+	if runErr != nil || result.State != processrunner.StateTimedOut {
 		t.Fatalf("batch did not time out: %s %v", result.State, runErr)
 	}
 	data, err := os.ReadFile(filename)
@@ -127,7 +127,11 @@ func TestWindowsBatchTimeoutCleansChild(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	state, waitErr := windows.WaitForSingleObject(process, 0)
+	// TerminateJobObject is asynchronous: a job with no active processes can
+	// still have a process handle awaiting its final kernel exit signal.
+	started := time.Now()
+	state, waitErr := windows.WaitForSingleObject(process, 3000)
+	t.Logf("child exit confirmation after runner cleanup: %s", time.Since(started))
 	closeErr := windows.CloseHandle(process)
 	if waitErr != nil || closeErr != nil || state != windows.WAIT_OBJECT_0 {
 		t.Fatalf("batch child survived processkit cleanup: state=%d wait=%v close=%v", state, waitErr, closeErr)
