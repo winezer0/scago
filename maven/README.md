@@ -212,7 +212,7 @@ go test ./cmd/scago -run '^TestPublicRepository$' -v -count=1
 
 2026-12-28，显式 Aliyun Central 镜像，已发布 POM 验收：JUnit 4.13.2 完整，2 组件/3 关系；Commons Lang 3.14.0 完整，20 组件/33 关系，原先四处依赖构建扩展保留为信息，provided 路径投影仍完整；Guava 33.2.1-jre 完整，6 组件/6 关系，bundle 能力通过实际 POM/JAR 摘要验证。JUnit/Guava 断言完整组件身份集合，Guava 另断言唯一能力诊断及三份证据。Central 先前重试出现 HTTP 429，不能将镜像结果冒称 Central 稳定验收通过。
 
-项目依赖输入验收由 `cmd/scago/public_sources_test.go` 固定来源提交；与上述已发布 POM 用例分别运行。默认直接读取[项目内样本](../vulndemo/maven/README.md)，保留原POM目录关系、必要配置和Wrapper，不需要完整源码或额外Git检出。测试校验来源和原始文件摘要，输出和环境文件写到临时目录。
+项目依赖输入验收由 `cmd/scago/public_sources_test.go` 固定来源提交；与上述已发布 POM 用例分别运行。默认直接读取[项目内样本](../testdata/maven_projects/README.md)，保留原POM目录关系、必要配置和Wrapper，不需要完整源码或额外Git检出。测试校验来源和原始文件摘要，输出和环境文件写到临时目录。
 
 以下历史规模使用 POM 范围；当前用例先验证完整工具身份及证据，再显式排除工具核对这些原断言。默认输出新增工具，最新完整规模见本节末尾。
 

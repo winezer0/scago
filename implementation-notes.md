@@ -1379,7 +1379,7 @@ CI 与验收工具：
 在独立worktree scago-maven-completion、feat/maven-analysis-completion、357c239上实施。用户明确选择只保存必要依赖输入，不将完整源码或公共响应快照作为持续测试前提；历史冻结验收保留为历史证据。
 
 实现与职责：
-- 新增vulndemo/maven：九项目原固定提交中的41份POM及必要的.mvn配置、Wrapper、上游LICENSE／NOTICE，共66份上游文件，含manifest约0.8MB。保留目录及原始字节，不包含业务源码、完整Git检出、公共响应或结果日志。manifest.json记录来源、完整提交和逐文件SHA256；这是测试资产清单版本1，不改变结果schema1.5。.gitattributes关闭该目录换行转换，避免换平台后摘要失效。
+- 新增项目内Maven样本（现位于testdata/maven_projects）：九项目原固定提交中的41份POM及必要的.mvn配置、Wrapper、上游LICENSE／NOTICE，共66份上游文件，含manifest约0.8MB。保留目录及原始字节，不包含业务源码、完整Git检出、公共响应或结果日志。manifest.json记录来源、完整提交和逐文件SHA256；这是测试资产清单版本1，不改变结果schema1.5。.gitattributes关闭该目录换行转换，避免换平台后摘要失效。
 - cmd/scago/public_fixtures_test.go统一测试输入定位与只读核验。默认使用项目内资产，公网测试需显式仓库选择；已有完整检出环境覆盖继续核验固定Git提交及清洁状态。分析前后校验资产文件集合和摘要，清单损坏不静默退回Git。
 - 单POM、workspace、附加语义、十八组目标环境及三项目原生命令测试复用同一入口；保留原语义断言。日常新增摘要、缺失／篡改／额外文件及无Git迁移验证；实际CLI以真实JUnit POM／Wrapper和小型合成HTTP仓库验证候选、工具用途、八种范围／标准导出、保存读回。合成仓库不是公共响应快照。
 - 原生命令需SCAGO_PUBLIC_MAVEN_COMMAND=1单独开启，也保留原显式完整检出覆盖；未指定证据目录时使用测试临时目录并清理。工具、settings及仓库继续显式装配，不增加生产默认发现行为。新增内容均为测试私有能力，没有新增生产包、公共API、模块依赖或解析逻辑。
@@ -1423,3 +1423,9 @@ CI 与验收工具：
 原始证据：C:/ISEC/Deving/scago-acceptance-20261230/maven-corpus-completion-24ae75i3。provenance.json记录两提交，online.log／online-execution.json和evidence/online保存22组，native-cold-windows*／native-cold-linux*及public-command-*保存空仓库六次原生命令，consumers.log／consumers.json记录共享契约与消费仓只读核验。原失败前提和修正原因如上，不删除既有历史冻结记录。
 
 交付边界：输入只保证依赖检查，不保证业务构建；网络限流及动态元数据变化仍会导致显式验收失败。真正未知扩展、无法确定版本或未穷尽路径仍允许partial；本轮只加强固定样本的回归保证，不宣称整体生态替代成熟。开发分支保留Go1.25.5最低要求和schema1.5拒绝旧版的已确认约定。合并、推送、发布、TanSpec分析SDK接入仍由用户后续决定。
+
+## 2026-12-30 — 项目样本统一归入 testdata
+
+按用户确认的方案1，将公共项目依赖样本统一迁至testdata/maven_projects，与已有maven_direct／maven_empty测试数据归类一致。测试定位入口、Git原始字节属性、README及TODO链接同步更新；清单内容与所有项目内部相对路径保持不变，旧空目录已移除。
+
+移动前后96份文件的SHA256完全相同，其中93份上游输入继续通过来源清单校验。实际Go1.25.5下，go test -mod=readonly ./cmd/scago -count=1 -timeout=120s及同包go vet通过，包含11项目摘要、篡改／缺失校验和无Git换路径CLI回归；工作区检索无旧目录引用。本次为路径归类调整，不改解析逻辑、公共契约或已有测试预期，未重跑公网矩阵、原生命令、全仓或race测试。

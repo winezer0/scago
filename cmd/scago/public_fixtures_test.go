@@ -41,7 +41,7 @@ func publicMavenSources(t *testing.T, override string) string {
 
 func publicFixtureRoot(t *testing.T) string {
 	t.Helper()
-	root, err := filepath.Abs(filepath.Join("..", "..", "vulndemo", "maven"))
+	root, err := filepath.Abs(filepath.Join("..", "..", "testdata", "maven_projects"))
 	if err != nil {
 		t.Fatal(err)
 	}

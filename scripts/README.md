@@ -69,7 +69,7 @@ python -B -m unittest discover -s scripts -p test_sdk_consumers_test.py -v
 
 ## 公共项目的可保留验收证据
 
-原九项目18组由cmd/scago/TestPublicTargetEnvironmentProjects执行，Commons Text／Maven Resolver的4组由TestPublicCompletionProjects执行，合计11项目22组。当前默认读取仓库内[vulndemo/maven依赖输入](../vulndemo/maven/README.md)，显式设置SCAGO_PUBLIC_MAVEN_REPO才开启公网测试；无需原机器路径或完整上游源码。SCAGO_PUBLIC_MAVEN_SOURCES仅用于原九项目可选完整干净检出覆盖，SCAGO_PUBLIC_MAVEN_COMPLETION_SOURCES单独覆盖两补充项目。每日回归核验样本摘要，并使用真实JUnit输入和受控仓库验证迁移后的CLI。样本不携带公共响应快照。
+原九项目18组由cmd/scago/TestPublicTargetEnvironmentProjects执行，Commons Text／Maven Resolver的4组由TestPublicCompletionProjects执行，合计11项目22组。当前默认读取仓库内[testdata/maven_projects依赖输入](../testdata/maven_projects/README.md)，显式设置SCAGO_PUBLIC_MAVEN_REPO才开启公网测试；无需原机器路径或完整上游源码。SCAGO_PUBLIC_MAVEN_SOURCES仅用于原九项目可选完整干净检出覆盖，SCAGO_PUBLIC_MAVEN_COMPLETION_SOURCES单独覆盖两补充项目。每日回归核验样本摘要，并使用真实JUnit输入和受控仓库验证迁移后的CLI。样本不携带公共响应快照。
 
 可选 SCAGO_PUBLIC_MAVEN_EVIDENCE 指定证据根目录；必须位于各项目输入之外。每个项目/目标创建独立且尚不存在的目录，保存 environment.json、execution.json（命令、退出码、日志、来源提交）、result.json及八种审计视图／标准导出。没有该变量时沿用测试临时目录，不增加产品 CLI 配置或默认额外输出。不覆盖旧目录；复跑使用新的证据根目录。
 

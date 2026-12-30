@@ -3,4 +3,4 @@
 *.md text eol=lf
 go.mod text eol=lf
 # Retain exact upstream dependency-input bytes and their manifest SHA256.
-vulndemo/maven/** -text
+testdata/maven_projects/** -text
