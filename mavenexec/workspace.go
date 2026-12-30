@@ -13,6 +13,7 @@ import (
 	"path/filepath"
 	"strings"
 
+	"github.com/winezer0/scago/internal/mavenlaunch"
 	"github.com/winezer0/scago/inventory"
 	"github.com/winezer0/scago/mavenrepo"
 )
@@ -35,17 +36,22 @@ const (
 
 type commandWorkspace struct {
 	root, project, repository, home, token string
+	executable                             string
 	sources                                map[string]string
 	original                               fs.FS
 	diagnostics                            []inventory.Diagnostic
 }
 
 func newCommandWorkspace(ctx context.Context, source fs.FS, options Options) (*commandWorkspace, error) {
+	executable, err := mavenlaunch.FindMaven(options.MavenHome, options.Environment)
+	if err != nil {
+		return nil, err
+	}
 	root, err := os.MkdirTemp("", privatePrefix)
 	if err != nil {
 		return nil, fmt.Errorf(nativePreparationFailed)
 	}
-	workspace := &commandWorkspace{root: root, project: filepath.Join(root, projectDirectory), repository: filepath.Join(root, cacheDirectory), home: filepath.Join(root, homeDirectory), sources: map[string]string{}, token: rand.Text(), original: source}
+	workspace := &commandWorkspace{root: root, project: filepath.Join(root, projectDirectory), repository: filepath.Join(root, cacheDirectory), home: filepath.Join(root, homeDirectory), sources: map[string]string{}, token: rand.Text(), original: source, executable: executable}
 	if err = workspace.prepare(ctx, source, options); err != nil {
 		if cleanupErr := workspace.close(); cleanupErr != nil {
 			return nil, fmt.Errorf(nativePreparationFailed)
@@ -111,7 +117,7 @@ func (workspace *commandWorkspace) copy(ctx context.Context, source fs.FS, desti
 		if item.IsDir() {
 			return os.MkdirAll(filepath.Join(destination, filepath.FromSlash(name)), 0700)
 		}
-		if !item.Type().IsRegular() || excludedLauncherFile(name) {
+		if !item.Type().IsRegular() {
 			workspace.omitted(name, destination == workspace.repository)
 			return nil
 		}
@@ -151,10 +157,6 @@ func copyCommandFile(ctx context.Context, source fs.FS, name, destination string
 		return "", errors.Join(err, os.Remove(destination))
 	}
 	return hex.EncodeToString(digest.Sum(nil)), nil
-}
-
-func excludedLauncherFile(name string) bool {
-	return strings.HasSuffix("/"+name, "/.mvn/maven.config") || strings.HasSuffix("/"+name, "/.mvn/jvm.config")
 }
 
 func (workspace *commandWorkspace) omitted(name string, cache bool) {

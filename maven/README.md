@@ -337,6 +337,16 @@ go test ./mavenexec -run '^TestNativePluginTreeOracle$' -v -count=1
 
 显式命令入口现由 `mavenexec.Resolve` 和 CLI `-maven-command` 提供，装配及边界见[根 README](../README.md#go-使用方式)。命令模式复用 `DiscoverWorkspace` 的结构入口与归属规则，实际激活留给 Maven；effective-pom 提供选中 reactor 清单，`${project.file}` 的独立树文件绑定真实模块路径，不按 artifactId 猜路径。缺少/重复/额外树、过滤或 skip、无效模型、原生元数据警告、截断输出、超时和执行失败分别留下诊断，保留已确认候选，不以成功退出代替完整覆盖。`ObserveTools` 复用现有 Wrapper 读取和用途标记，不将静态依赖假设混入原生图。
 
+命令模式调用标准 Maven 启动器，保留并读取项目 `.mvn/maven.config` 和 `.mvn/jvm.config`。显式工具配置优先，否则发现 Maven、由 Maven 选择 Java；settings／本地仓库的自动发现仍需单独开启。以下合成测试主动运行 Maven 3.9.9／JDK 21，首次可能从 Central 下载固定检查插件，后续 SDK 场景使用私有缓存离线回放：
+
+```powershell
+$env:SCAGO_MAVEN_LAUNCH_HOME="C:\tools\apache-maven-3.9.9"
+$env:SCAGO_MAVEN_LAUNCH_JAVA="C:\tools\jdk21\bin\java.exe"
+go test ./internal/mavenlaunch ./mavenexec ./cmd/scago -run '^(TestWindowsJavaArgumentsIntegration|TestStandardMavenProjectConfigurationIntegration|TestStandardMavenCLIStartupIntegration)$' -v -count=1 -timeout=6m
+```
+
+断言包括项目配置触发的模块、组件与版本、JVM 属性激活、默认 profile 抑制、工具环境回退、显式 JDK 优先、任务 settings／仓库优先及完整结果读回。Windows 另验证 Java 特殊参数传递；普通定向测试验证 cmd 子进程超时清理。CLI 合成项目无依赖，结果为 complete，沿用空候选退出码 3；不将空候选误判为解析失败。其他 Maven/JDK 版本及 Unix 真实启动需要独立验收。
+
 命令默认 10 分钟；每入口原生树正文合计最多 64 MiB、深度最多 256，effective POM 最多 64 MiB，并受公共组件/节点/关系累计上限保护。有效命令限制记录在 `resolution.maven.command`，不冒充静态累计读取/逻辑内存计量。调用方取消返回 ctx 错误；命令自身超时保留输出并报告 partial/failed。普通测试使用显式假 Runner 和实际 processkit 辅助进程；真实合成 SDK/CLI 通过 `SCAGO_MAVEN_COMMAND_ORACLE_*` 环境变量主动启用，产物保存在外部 `maven-completion-command-sdk`，日常测试不自动启动 Maven。
 
 

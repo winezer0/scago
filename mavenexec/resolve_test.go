@@ -9,6 +9,7 @@ import (
 	"os"
 	"path/filepath"
 	"reflect"
+	"runtime"
 	"slices"
 	"strings"
 	"testing"
@@ -37,10 +38,11 @@ type fixtureCommandRunner struct {
 
 func (runner *fixtureCommandRunner) Run(ctx context.Context, invocation processrunner.Invocation, _ processrunner.RunOptions) (processrunner.Result, error) {
 	runner.t.Helper()
+	invocation.Args = commandArguments(runner.t, invocation)
 	if invocation.Args[len(invocation.Args)-1] == versionArgument {
 		return processrunner.Result{Snapshot: processrunner.Snapshot{State: processrunner.StateSuccess}, Output: []byte(commandVersionOutput)}, nil
 	}
-	if invocation.Binary == "" || !invocation.HideWindow || invocation.Environment["MAVEN_OPTS"] != "" {
+	if invocation.Binary == "" || !invocation.HideWindow || invocation.Environment["MAVEN_OPTS"] != "" || !strings.HasPrefix(invocation.Environment["JAVA_TOOL_OPTIONS"], "-Duser.home=") {
 		runner.t.Fatal("uncontrolled launcher")
 	}
 	for _, argument := range invocation.Args {
@@ -110,18 +112,22 @@ func (runner *fixtureCommandRunner) Run(ctx context.Context, invocation processr
 func nativeFixture(t *testing.T) (fstest.MapFS, Options, *fixtureCommandRunner) {
 	t.Helper()
 	distribution := t.TempDir()
-	for _, name := range []string{"boot/plexus-classworlds-test.jar", "bin/m2.conf", "java.exe"} {
+	for _, name := range []string{"bin/mvn", "bin/mvn.cmd", "jdk/bin/java", "jdk/bin/java.exe"} {
 		absolute := filepath.Join(distribution, filepath.FromSlash(name))
 		if err := os.MkdirAll(filepath.Dir(absolute), 0700); err != nil {
 			t.Fatal(err)
 		}
-		if err := os.WriteFile(absolute, nil, 0600); err != nil {
+		if err := os.WriteFile(absolute, nil, 0700); err != nil {
 			t.Fatal(err)
 		}
 	}
 	sources := fstest.MapFS{"pom.xml": {Data: []byte(commandRootPOM)}, "child/pom.xml": {Data: []byte(commandChildPOM)}, "inactive/pom.xml": {Data: []byte(commandInactivePOM)}}
 	runner := &fixtureCommandRunner{t: t}
-	options := Options{MavenHome: distribution, JavaExecutable: filepath.Join(distribution, "java.exe"), Runner: runner, Resolve: maven.ResolveOptions{AllowProjectRepositories: true, Workspace: true, Options: maven.Options{Path: "."}}}
+	java := filepath.Join(distribution, "jdk", "bin", "java")
+	if runtime.GOOS == "windows" {
+		java += ".exe"
+	}
+	options := Options{MavenHome: distribution, JavaExecutable: java, Runner: runner, Resolve: maven.ResolveOptions{AllowProjectRepositories: true, Workspace: true, Options: maven.Options{Path: "."}}}
 	return sources, options, runner
 }
 
@@ -175,15 +181,12 @@ func TestResolveCommandOwnershipPersistenceAndReproducibility(t *testing.T) {
 }
 
 func TestCommandPartialOutputSurvivesNativeFailures(t *testing.T) {
-	for _, kind := range []string{"failure", "missing", "filtered", "timeout", "launcher", "unsupported settings"} {
+	for _, kind := range []string{"failure", "missing", "filtered", "timeout", "unsupported settings"} {
 		t.Run(kind, func(t *testing.T) {
 			sources, options, runner := nativeFixture(t)
 			runner.fail, runner.missing, runner.filtered, runner.timeout = kind == "failure", kind == "missing", kind == "filtered", kind == "timeout"
 			if kind == "timeout" {
 				options.Timeout = 20 * time.Millisecond
-			}
-			if kind == "launcher" {
-				sources[".mvn/maven.config"] = &fstest.MapFile{Data: []byte("-s /host/settings.xml")}
 			}
 			if kind == "unsupported settings" {
 				options.Resolve.Settings = &mavenrepo.SettingsDocument{Unsupported: []string{"pluginGroups"}}
@@ -242,7 +245,7 @@ func TestCommandRejectsUnsupportedConfiguration(t *testing.T) {
 			}
 		})
 	}
-	if !reflect.DeepEqual(commandContext(Options{}, []byte(commandVersionOutput)).OS, inventory.MavenOS{Name: "windows 11", Version: "10.0", Arch: "amd64"}) {
+	if !reflect.DeepEqual(commandContext(Options{}, "", []byte(commandVersionOutput)).OS, inventory.MavenOS{Name: "windows 11", Version: "10.0", Arch: "amd64"}) {
 		t.Fatal("OS parsing")
 	}
 }

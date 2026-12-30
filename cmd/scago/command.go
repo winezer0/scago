@@ -29,8 +29,8 @@ type commandFlags struct {
 func bindCommandFlags(flags *flag.FlagSet) *commandFlags {
 	options := &commandFlags{}
 	flags.BoolVar(&options.enabled, flagMavenCommand, false, "explicitly execute Maven inspection plugins in a private source copy; requires -allow-project-repositories")
-	flags.StringVar(&options.home, flagMavenHome, "", "explicit Maven distribution directory for command mode")
-	flags.StringVar(&options.java, flagJavaExecutable, "", "absolute Java executable for command mode")
+	flags.StringVar(&options.home, flagMavenHome, "", "optional absolute Maven distribution directory; otherwise MAVEN_HOME, M2_HOME, PATH")
+	flags.StringVar(&options.java, flagJavaExecutable, "", "optional absolute JDK bin/java executable; otherwise Maven uses JAVA_HOME/PATH")
 	flags.DurationVar(&options.timeout, flagMavenCommandTimeout, 0, "command execution timeout; 0 uses SDK default, within total -timeout")
 	return options
 }

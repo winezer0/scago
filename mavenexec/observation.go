@@ -32,8 +32,8 @@ func (workspace *commandWorkspace) resolve(ctx, commandCtx context.Context, opti
 	probe := workspace.invocation(options, maven.DefaultPath)
 	probe.Directory = workspace.project
 	probe.Args = append(probe.Args, versionArgument)
-	version, versionErr := options.Runner.Run(commandCtx, probe, processrunner.RunOptions{})
-	command := commandContext(options, version.Output)
+	version, versionErr := runMaven(commandCtx, options.Runner, probe)
+	command := commandContext(options, workspace.executable, version.Output)
 	origin, resolution, err := workspace.context(options, command)
 	if err != nil {
 		return inventory.Result{}, err
@@ -104,8 +104,8 @@ func incompleteNativeMetadata(outcome processrunner.Result) bool {
 	return false
 }
 
-func commandContext(options Options, output []byte) *inventory.MavenCommandContext {
-	command := &inventory.MavenCommandContext{Executable: options.JavaExecutable, Plugin: dependencyTreePlugin, TimeoutNanos: int64(options.Timeout), MaxTreeBytes: options.MaxTreeBytes, MaxTreeDepth: options.MaxTreeDepth}
+func commandContext(options Options, executable string, output []byte) *inventory.MavenCommandContext {
+	command := &inventory.MavenCommandContext{Executable: executable, Plugin: dependencyTreePlugin, TimeoutNanos: int64(options.Timeout), MaxTreeBytes: options.MaxTreeBytes, MaxTreeDepth: options.MaxTreeDepth}
 	for _, line := range strings.Split(string(output), "\n") {
 		line = strings.TrimSpace(line)
 		if value, ok := strings.CutPrefix(line, nativeVersionPrefix); ok {

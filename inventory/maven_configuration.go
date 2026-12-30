@@ -39,7 +39,7 @@ type MavenCommandContext struct {
 	TimeoutNanos int64   `json:"timeout_nanos,omitempty"`
 	MaxTreeBytes int64   `json:"max_tree_bytes,omitempty"`
 	MaxTreeDepth int     `json:"max_tree_depth,omitempty"`
-	Executable   string  `json:"executable"`
+	Executable   string  `json:"executable"` // Selected standard Maven launcher, not the Java binary or platform shell.
 	Plugin       string  `json:"plugin"`
 	MavenVersion string  `json:"maven_version,omitempty"`
 	JavaVersion  string  `json:"java_version,omitempty"`

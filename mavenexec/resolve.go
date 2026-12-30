@@ -9,19 +9,20 @@ import (
 	"time"
 
 	"github.com/winezer0/processkit/processrunner"
+	"github.com/winezer0/scago/internal/mavenlaunch"
 	"github.com/winezer0/scago/inventory"
 	"github.com/winezer0/scago/maven"
 )
 
 const (
-	nativePolicy            = "scago-maven-command/v1"
-	nativeInvalidOptions    = "invalid Maven command configuration; explicit Maven home, Java executable and project-repository consent are required"
+	nativePolicy            = "scago-maven-command/v2"
+	nativeInvalidOptions    = "invalid Maven command configuration; check tool paths, supported options and project-repository consent"
 	nativePreparationFailed = "Maven command workspace could not be prepared"
 	nativeExecutionFailed   = "Maven command did not finish successfully; confirmed output was retained"
 	nativeCoverageCode      = "mvn_command_coverage_unverified"
 	nativeCoverageText      = "Native reactor membership, unfiltered dependency output or execution completion could not be verified."
 	nativeInputCode         = "mvn_command_input_omitted"
-	nativeInputText         = "A source path could not be copied, or host-oriented Maven launcher configuration was excluded; its effects remain unknown."
+	nativeInputText         = "A source path could not be copied; its effects remain unknown."
 	nativeCleanupCode       = "mvn_command_cleanup_failed"
 	nativeCleanupText       = "The private Maven command workspace could not be fully removed."
 	nativeTimeout           = 10 * time.Minute
@@ -31,9 +32,13 @@ const (
 // identity, settings, routing, local snapshot, profiles/properties and graph limits.
 // Static target JDK/OS facts and static-only exploration/model limits are rejected:
 // Maven evaluates the actual JVM/environment. Project repositories require consent.
-// MavenHome is an explicit distribution directory; JavaExecutable is an absolute
-// executable. Runner defaults to processkit and owns cancellation/process cleanup.
-// Environment overrides the execution host environment; launcher injection variables
+// MavenHome optionally selects an absolute distribution directory; otherwise
+// MAVEN_HOME, M2_HOME and PATH are tried in order. JavaExecutable optionally
+// selects an absolute JDK bin/java (symlinks allowed), from which JAVA_HOME is
+// derived. Otherwise standard Maven chooses Java using JAVA_HOME/PATH. Invalid
+// explicit tools fail without fallback. Runner defaults to processkit and owns
+// cancellation/process cleanup; it receives platform-ready invocations.
+// Environment overrides the execution host environment; inherited launcher injection variables
 // are cleared. Command plugins/extensions execute trusted project code in a private
 // source copy. Caller files, local repository and Runner remain caller-owned.
 type Options struct {
@@ -63,6 +68,13 @@ func Resolve(ctx context.Context, sources fs.FS, options Options) (result invent
 	options.Environment, err = commandEnvironment(options.Environment)
 	if err != nil {
 		return result, err
+	}
+	javaHome, err := mavenlaunch.JavaHome(options.JavaExecutable)
+	if err != nil {
+		return result, err
+	}
+	if javaHome != "" {
+		options.Environment[mavenlaunch.JavaHomeVariable] = javaHome
 	}
 	if options.Timeout == 0 {
 		options.Timeout = nativeTimeout

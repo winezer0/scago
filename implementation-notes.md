@@ -1245,3 +1245,35 @@ NativeXML 复用现有 settings 合并/归属/凭据授权，不将所有 profil
 验收边界：已实现两种独立解析入口及配置/结果闭环，不保证所有 Maven/JDK/插件版本或主机相关项目脚本等价。原生 JSON 未报告的原始版本表达式、排除及源码位置保持未知。未知扩展、受支持边界以外的输入或未穷尽静态条件仍按实际证据 partial。没有全仓/race、发布、TanSpec 接入、替换旧引擎或合回主工作区；后续合并需用户确认。
 
 最终整理后，七包定向测试/覆盖率与 go vet 再次通过，受影响生产 Go 源码 AST 大小/参数/控制嵌套零告警，git diff --check 通过。最后的原生边界回归亦在实际 Go 1.25.5 通过。一次嵌套 PowerShell 设置 GOTOOLCHAIN 被外层展开，未切换工具链；改用 Python subprocess 的显式 env 后同时确认版本与测试退出码，不将前次命令成功当作最低版本验证。
+
+### 标准 Maven 启动与工具回退修正
+
+用户选择按 MurphySec 的思路实施：显式工具配置优先，未指定时使用标准 Maven 环境；显式无效配置不静默换工具。工作区为 feat/maven-analysis-completion，基线 d1466cc。本节替代前一阶段“直接 Java Classworlds、排除项目启动配置”的当前行为描述，历史实现与验收记录不删除。
+
+根因与方案：
+
+此前 mavenexec 直接运行 Java Classworlds，并在源码复制时排除 .mvn/maven.config、.mvn/jvm.config，绕过了标准 Maven 启动链。因此文件存在就报告覆盖缺口，属于实现兼容性缺口。现改为调用标准 bin/mvn 或 bin/mvn.cmd，两个配置文件原样复制并纳入输入摘要，由 Maven 自行处理，不另写 Maven 配置解析器，也不因文件存在而直接 partial。
+
+新增 internal/mavenlaunch，只负责环境快照、工具定位及平台启动适配；mavenconfig 与 mavenexec 单向依赖此内部包。环境合并统一使用 processkit 的平台规则，过滤 Windows 驱动器伪变量，显式键和值先校验，避免含等号的键被环境解析器重新解释。配置层仅在 DiscoverHost 开启时发现主机 settings；命令侧发现工具不等于开启主机 settings／本地仓库发现。
+
+MavenHome 可选：显式绝对目录有效时优先，显式无效立即返回配置错误；未指定时依次尝试有效 MAVEN_HOME、M2_HOME、PATH 绝对目录，忽略当前目录及相对 PATH。JavaExecutable 可选：显式路径须解析为常规 JDK bin/java（Windows 为 java.exe），可经符号链接取得 JAVA_HOME；不传时保留标准 Maven 的 JAVA_HOME／PATH 选择，不强迫任务传入 JDK 路径。
+
+Windows 不能把 .cmd 直接交给 CreateProcess，也不能将完整 /c 命令交由 Go 的 C 参数转义。适配层使用系统 cmd、关闭 AutoRun 和延迟扩展，通过单次环境展开传递命令，按 Java 的 Windows 参数规则处理引号和反斜杠。无法表达的换行、NUL 或超过标准 cmd 长度限制的参数不会被静默截断。Unix 直接运行标准脚本，不引入第二套进程实现。进程、超时、取消和子进程清理仍全部由 processkit 执行。
+
+任务继续指定私有 settings、global settings、仓库和输出位置，禁用主机 Maven RC。私有 HOME／USERPROFILE 与默认 JVM user.home 在启动时装配；user.home 使用 JVM 自身解析的 JAVA_TOOL_OPTIONS，避免 Unix 脚本对 MAVEN_OPTS 进行单词分割时把引号或含空格路径误传为参数。项目配置依旧具有原生 Maven/JVM 语义；私有副本不作为执行任意插件的安全沙箱。
+
+完整结果仍使用已批准的开发中 schema 1.5，命令策略更新为 scago-maven-command/v2。command.executable 记录实际选中的 Maven 启动器，实际 Maven/JVM/OS 来自版本探测；平台 shell 与 Java 路径不冒充 Maven 启动器。静态结果与命令结果独立，失败不自动切换或混合静态图，已确认候选和覆盖诊断继续保留。
+
+验证与实际纠正：
+
+- 真实 Maven 3.9.9（发行包 SHA512 已核验）／Oracle JDK 21.0.3、Windows 11：SDK 合成项目得到 3 张模块图、2 个依赖组件；maven.config 的 profile、模块及版本属性，jvm.config 的属性激活以及默认 profile 抑制均符合预期。
+- SDK 随后使用本次采集的私有仓库离线重放四组：环境 Maven/JDK、PATH Maven/Java、显式 JDK 覆盖无效环境 JAVA_HOME、任务 settings／global settings／仓库覆盖冲突的项目选项，全部 complete。特殊属性经过真实 Maven 插值写入 effective POM 后，与包含空格、引号、百分号、感叹号、反斜杠和 shell 元字符的原始值一致；结果 JSON 保存读回通过。
+- 真实 CLI 不传 MavenHome／JavaExecutable，仅通过工具环境启动；两个项目配置文件共同决定项目 PURL pkg:maven/launcher.native/root@2。结果 complete，零依赖沿用既有空候选退出码 3，原始源码字节未变。没有为测试修改 CLI 退出码契约。
+- Windows 真实 Java 参数回归通过；普通测试验证标准批处理中的实际子进程被 processkit 超时清理，既有 SDK 超时／取消保留候选与私有目录清理测试继续通过。
+- 测试采集器曾用 Windows/Go 命令行分解器解释真实 Java 的双引号参数，造成采集判断失效。该分解器只适用于不含内嵌引号的简单假 Runner 数据；真实采集改为按协议调用顺序和任务拥有的 HOME 定位工作目录，不通过 Go 解析 Java 命令行。最初断言还误以为未在 POM 引用的 -D 用户属性会自动成为 effective POM 的 properties；改为在合成 POM 中显式引用该属性后验证实际插值，没有改动生产参数编码以迎合错误断言。
+- 配置发现回归按 SettingsDocument.Offline 验证 settings 的真实契约，没有误要求其提前写入 Repository.Offline。工具环境校验的提取回归补齐了含等号键、空键、NUL 与 Windows 大小写别名冲突。
+- 实际 Go 1.25.5 已运行 internal/mavenlaunch、mavenexec 定向测试及五包 go vet；Linux 对应测试二进制完成交叉编译，尚未进行 Unix 实机 Maven 启动验收。
+
+本轮没有运行全仓或 race，没有修改两个旧引擎、接入 TanSpec、合并主分支或发布。TanSpec 与旧引擎继续复用公共结构和各自现有解析能力，Maven 能力完成本轮验收不代表整体多生态分析 SDK 已达到替换成熟度。
+
+最终整理后，在实际 Go 1.25.5 运行 go test -mod=readonly ./internal/mavenlaunch ./mavenexec ./mavenconfig ./cmd/scago ./inventory -count=1 -cover 全部通过，覆盖率依次为 93.3%、85.0%、85.6%、85.9%、89.2%；同五包 go vet 通过。Linux 两个测试二进制交叉编译通过；生产 Go 文件 AST 结构检查零告警，依赖方向检查及 git diff --check 通过。选中的工具路径由私有 commandWorkspace 持有，不在公开 Options 中增加运行时状态字段。

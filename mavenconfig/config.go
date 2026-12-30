@@ -22,8 +22,6 @@ const (
 	mavenDirectory           = ".m2"
 	mavenConfigDirectory     = "conf"
 	localRepositoryDirectory = "repository"
-	mavenHomeVariable        = "MAVEN_HOME"
-	mavenHomeLegacyVariable  = "M2_HOME"
 	userHomeProperty         = "user.home"
 	environmentPrefix        = "env."
 )

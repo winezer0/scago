@@ -101,9 +101,15 @@ func resolveMaven(ctx context.Context, sources fs.FS, settingsPath string) (resu
 
 显式命令模式使用 `mavenexec.Resolve(ctx, sources, mavenexec.Options{Resolve: session.Options, MavenHome: absoluteMavenHome, JavaExecutable: absoluteJava})`。调用方需将 `session.Options.AllowProjectRepositories` 设为 true，接受原生 Maven 的项目仓库语义。执行固定 help-plugin 3.5.1 与 dependency-plugin 3.9.0 检查目标，不执行构建生命周期；项目核心扩展和插件代码仍可能执行，因此这是明确选择的执行模式。来源 FS 和本地仓库只读，源码、settings 和可写仓库在私有临时目录中装配，返回前清理；进程取消、超时及子进程清理由 processkit 统一负责。两种模式分别返回 `inventory.Result`，不混合图或自动回退。
 
-命令模式使用实际 Java/JDK/OS，而非模拟静态目标；环境输入只接受显式 profiles/properties，静态目标事实和模型探索限制不能直接传给命令模式。`mavenconfig` 的 Go HTTP 客户端、Fetch/Versions/Local 元数据回调不参与 Maven 的原生网络；命令侧代理、认证、镜像与离线设置来自同一 SettingsDocument，定制元数据应提供 Maven 仓库或 LocalRepository FS。仓库次序遵循原生模型，`-repo` 不隐式屏蔽其 super POM 仓库；需要全量路由时使用显式 mirror。`.mvn/maven.config`、`.mvn/jvm.config` 不作为主机启动配置执行，存在时记录覆盖缺口；源码中的 Wrapper 工具沿用同一观察器保留为审计候选。
+`MavenHome`、`JavaExecutable` 均可留空：Maven 依次从 `MAVEN_HOME`、`M2_HOME`、PATH 的绝对目录查找；Java 由标准 Maven 使用 `JAVA_HOME`／PATH 选择。显式 `JavaExecutable` 必须指向 JDK 的 `bin/java`（Windows 为 `java.exe`，支持符号链接），据此设置 `JAVA_HOME`；显式无效配置报错，不静默换工具。工具发现与 settings／本地仓库发现分别控制，后者仍默认关闭。
 
-命令进程继承实际主机环境并接受 `mavenexec.Options.Environment` 显式覆盖；接受时冻结环境值、清空 Maven/JVM 启动注入变量，仅将其摘要纳入配置指纹，不在公开结果保存环境值。调用方应在分析期间保持进程环境稳定。私有源码副本是写入隔离措施，不是项目插件的安全沙箱。
+TanSpec、MurphySec 和 OpenSCA 继续按既有边界复用公共数据结构及各自解析能力；本分支的 Maven 分析入口单独验收，整体多生态分析 SDK 的接入另行推进。
+
+命令模式使用实际 Java/JDK/OS，而非模拟静态目标；环境输入只接受显式 profiles/properties，静态目标事实和模型探索限制不能直接传给命令模式。`mavenconfig` 的 Go HTTP 客户端、Fetch/Versions/Local 元数据回调不参与 Maven 的原生网络；命令侧代理、认证、镜像与离线设置来自同一 SettingsDocument，定制元数据应提供 Maven 仓库或 LocalRepository FS。仓库次序遵循原生模型，`-repo` 不隐式屏蔽其 super POM 仓库；需要全量路由时使用显式 mirror。标准 Maven 启动器读取私有源码副本中的 `.mvn/maven.config`、`.mvn/jvm.config`，文件进入源码摘要，不再因文件存在而报告覆盖缺口；源码中的 Wrapper 工具沿用同一观察器保留为审计候选。
+
+命令进程继承实际主机环境并接受 `mavenexec.Options.Environment` 显式覆盖；接受时冻结环境值、清空继承的 Maven/JVM 启动注入变量，仅将其摘要纳入配置指纹，不在公开结果保存环境值。启动时固定私有项目根目录、HOME／USERPROFILE 及 JVM 默认 user.home，禁用主机 Maven RC，并显式指定任务 settings／可写仓库。`resolution.maven.command.executable` 记录选中的 Maven 启动器；命令策略为 `scago-maven-command/v2`，完整结果仍为开发中的 schema 1.5。Windows 使用系统 cmd 调用 mvn.cmd，Unix 直接调用 mvn，生命周期均由 processkit 管理。Windows 命令受标准 cmd 长度与换行限制，不能表达的参数不会被静默截断。调用方应在分析期间保持进程环境稳定。私有源码副本是写入隔离措施，不是项目插件的安全沙箱。
+
+任务装配的 settings、global settings 和私有仓库通过命令行传给 Maven，按原生优先级覆盖项目配置中的冲突选项；需要使用项目 settings 时，通过 `mavenconfig.Config.ProjectSettings` 显式提供。
 
 ## CLI 和平台接入
 

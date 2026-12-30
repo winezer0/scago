@@ -7,7 +7,6 @@ import (
 	"os"
 	"path/filepath"
 	"slices"
-	"strings"
 	"testing"
 	"time"
 
@@ -29,13 +28,11 @@ func (runner *oracleCommandRunner) Run(ctx context.Context, invocation processru
 	if writeErr := os.WriteFile(filepath.Join(runner.directory, fmt.Sprintf("command-%d.log", runner.calls)), result.Output, 0600); writeErr != nil {
 		return result, writeErr
 	}
-	if slices.Contains(invocation.Args, dependencyTreePlugin) {
-		root := filepath.Dir(filepath.Dir(invocation.Directory))
-		for _, argument := range invocation.Args {
-			if repository, ok := strings.CutPrefix(argument, propertyArgument+"maven.repo.local="); ok {
-				root = filepath.Dir(repository)
-			}
-		}
+	// The first invocation probes the runtime; subsequent calls inspect entries.
+	// Capture from the owned home instead of decoding a Windows command line:
+	// Java and Go interpret doubled embedded quotes differently.
+	if runner.calls > 1 {
+		root := filepath.Dir(invocation.Environment["HOME"])
 		// Artifact collection must not replace the actual process outcome. Windows
 		// os.DirFS rejects reserved artifact directory names that Java can create.
 		capture := &commandWorkspace{}

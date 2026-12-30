@@ -3,10 +3,10 @@ package mavenconfig
 import (
 	"fmt"
 	"os"
-	"os/exec"
 	"path/filepath"
 	"strings"
 
+	"github.com/winezer0/scago/internal/mavenlaunch"
 	"github.com/winezer0/scago/mavenrepo"
 )
 
@@ -73,12 +73,11 @@ func addHostProperties(properties map[string]string, environment []string) {
 }
 
 func discoverMavenHome() string {
-	for _, name := range []string{mavenHomeVariable, mavenHomeLegacyVariable} {
-		if value := os.Getenv(name); value != "" {
-			return value
-		}
+	environment, err := mavenlaunch.Environment(nil)
+	if err != nil {
+		return ""
 	}
-	executable, err := exec.LookPath("mvn")
+	executable, err := mavenlaunch.FindMaven("", environment)
 	if err != nil {
 		return ""
 	}

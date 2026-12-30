@@ -85,3 +85,46 @@ func TestCLICommandHelpDescribesExecutionConsent(t *testing.T) {
 		}
 	}
 }
+
+// TestStandardMavenCLIStartupIntegration is opt-in and uses only a synthetic
+// project. It exercises CLI tool fallback, both project launcher files and JSON
+// output; the pinned inspection plugins may be fetched from Central.
+func TestStandardMavenCLIStartupIntegration(t *testing.T) {
+	home, java := os.Getenv("SCAGO_MAVEN_LAUNCH_HOME"), os.Getenv("SCAGO_MAVEN_LAUNCH_JAVA")
+	if home == "" || java == "" {
+		t.Skip("explicit Maven/JDK launcher integration is not configured")
+	}
+	t.Setenv("MAVEN_HOME", home)
+	t.Setenv("M2_HOME", "")
+	t.Setenv("JAVA_HOME", filepath.Dir(filepath.Dir(java)))
+	source := t.TempDir()
+	files := map[string]string{
+		"pom.xml":           `<project><modelVersion>4.0.0</modelVersion><groupId>${native.group}</groupId><artifactId>root</artifactId><version>${native.version}</version></project>`,
+		".mvn/maven.config": "-Dnative.version=2\n",
+		".mvn/jvm.config":   "-Dnative.group=launcher.native\n",
+	}
+	for name, content := range files {
+		filename := filepath.Join(source, filepath.FromSlash(name))
+		if err := os.MkdirAll(filepath.Dir(filename), 0700); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.WriteFile(filename, []byte(content), 0600); err != nil {
+			t.Fatal(err)
+		}
+	}
+	var stdout, stderr bytes.Buffer
+	code := execute(context.Background(), []string{"-path", source, "-maven-command", "-allow-project-repositories", "-format", inventory.FormatResultJSON, "-timeout", "3m"}, &stdout, &stderr)
+	var result inventory.Result
+	if err := json.Unmarshal(stdout.Bytes(), &result); err != nil {
+		t.Fatalf("CLI JSON=%v exit=%d stderr=%s", err, code, stderr.String())
+	}
+	if code != exitEmpty || result.Status != inventory.StatusComplete || len(result.Document.Graphs) != 1 || len(result.Document.ProjectComponents) != 1 || result.Document.ProjectComponents[0].PURL != "pkg:maven/launcher.native/root@2" {
+		t.Fatalf("CLI startup exit=%d result=%+v stderr=%s", code, result, stderr.String())
+	}
+	for name, expected := range files {
+		actual, err := os.ReadFile(filepath.Join(source, filepath.FromSlash(name)))
+		if err != nil || !bytes.Equal(actual, []byte(expected)) {
+			t.Fatalf("caller source changed: %s %v", name, err)
+		}
+	}
+}

@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"os"
+	"slices"
 	"strconv"
 	"strings"
 	"testing"
@@ -20,7 +21,7 @@ type managedHelperRunner struct {
 
 func (runner managedHelperRunner) Run(ctx context.Context, invocation processrunner.Invocation, options processrunner.RunOptions) (processrunner.Result, error) {
 	produced, err := runner.fixture.Run(ctx, invocation, options)
-	if err != nil || invocation.Args[len(invocation.Args)-1] == versionArgument {
+	if err != nil || slices.Contains(commandArguments(runner.fixture.t, invocation), versionArgument) {
 		return produced, err
 	}
 	binary, err := os.Executable()
