@@ -1636,3 +1636,29 @@ Linux备用代理联验最终成功，八个scago包、两引擎各四包测试�
 下载并核对两平台产物：公共静态每平台22份完整结果与176份范围结果；公共原生及同目标静态每平台18份完整结果与144份范围结果。共80份完整结果、640份范围结果，全部为schema1.6和complete，既有版本／关键路径及CycloneDX往返断言通过。remote-acceptance.json保存远端作业及受测提交；remote-static-*／remote-native-*保存下载产物。不据此宣称未配置的历史oracle读取或SDK捕获在本次全仓命令中执行，也不宣称任意Maven输入必定complete。
 
 发布目标v0.1.10使用附注tag，包含schema／Go兼容边界。远端验收后补充的本段与TODO仅为文档，生产解析及测试输入与受测fe12e3c一致；最终tag对象和main归属以Git远端查询为准。整体多生态分析SDK接入、消费仓正式版本更新及漏洞查询均未实施。
+
+## 2026-12-30 — 当前正式引擎独立采集与 Maven 差异核查
+
+本轮在独立 test/current-engine-maven-acceptance 工作区、e13ec49（已发布 v0.1.11）上实施，不修改 Go 解析器、schema1.6、命令策略或消费者依赖。历史 frozen CLI/schema1.0 继续由原入口读取；新 capture_current_engines.py 显式绑定当前三引擎 schema1.6，复用 run_scans.run_target 的隔离执行和原始产物校验。CaptureInput 仅增加可选 schema_versions，未指定时保持历史契约。采集入口不是比较器，captured 不表示正确性或等价。
+
+输入来自项目内 testdata/maven_projects，依赖文件集合及摘要与 manifest 全量核对；每个引擎各用源码副本、私有 HOME/缓存。目标为共同支持的 JDK17/Linux/amd64，构建关闭，显式 Aliyun Central 实时公共仓库；不读取本机 Maven 仓库、不下载完整源码、不冻结响应，也不保证三次执行看到完全相同的上游字节。二进制来自已审查的正式 OpenSCA v3.1.32、MurphySec v3.22.26，版本及 SHA256 进入报告；scago 由当前源码构建并记录摘要。
+
+三个项目共九次有效采集，逐个检查原始清单及诊断，结果如下：
+
+| 项目 | OpenSCA 外部事实 | MurphySec 外部事实 | scago 外部事实 | 差异原因 |
+|---|---:|---:|---:|---|
+| JUnit4 | 2 | 2 | 3 | 两项 Hamcrest 1.3 身份一致；scago 额外保留 io.takari:maven-wrapper:0.2.3 工具 |
+| HttpCore | 22 | 22 | 22 | 22项外部 PURL/版本一致；同身份源模块的消费实例另有三个匹配候选，不能按外部存储长度过滤 |
+| OpenFeign | 182 | 181 | 182 | 181项普通依赖身份一致；OpenSCA/scago额外识别 org.apache.maven.wrapper:maven-wrapper:3.2.0 |
+
+Wrapper 原因已核对 JAR 内容与原生入口：JUnit 的 Takari JAR 只有 pom.properties，OpenSCA 的归档 Java 路径只读取 pom.xml；OpenFeign 的 Apache JAR 同时包含 pom.xml 和 pom.properties，因而 OpenSCA 可识别。MurphySec 的目录模块发现不扫描该隐藏目录里的 JAR 组件。scago 使用专门的 Wrapper 观察器保留来源与工具用途。未据此将任一引擎的工具身份都假定为普通库，未修改两旧引擎实现。
+
+覆盖状态差异同样保留：两旧引擎的 HttpCore/OpenFeign 为 partial，相关非中性诊断来自 animal-sniffer、asciidoc、CI、graal 等目标文件/环境激活条件；scago 此目标 complete，但仍保留图中性的未知条件诊断，或延迟到管理字段实际被消费时才展开。profiles.go、management_demand.go、extension_demand.go 的影响追踪决定是否影响覆盖，不能为消除差异而强行激活条件或忽略真实缺口。各引擎图实例与来源表达不同，不宣称路径图逐项等价。
+
+独立于引擎采集，复用已有断言运行 TestPublicTargetEnvironmentProjects/{junit4,httpcore,spring-cloud-openfeign}，每项明确／全未知两个目标，共六份完整结果及48份范围视图通过。另运行 TestPublicCommandProjects 同三项目：实际 Maven3.9.9/JDK17.0.3/Windows11 与同目标静态各三份结果全部 complete，另外48份范围视图及标准候选往返通过；关键选中版本、BOM/classifier、共享路径、scope与项目消费角色沿用原断言，未降低预期。OpenFeign原生与静态均184匹配候选，包含工具和两个被消费项目身份；这不是整个生态的等价证明。
+
+失败尝试如实保留：首次当前采集错误地给 OpenSCA 添加不存在的 -format，进程明确退出2；检查正式 CLI 与 cmd/format/save.go 后改用已有 .inventory.json 后缀，新增回归断言不传该参数。首次原生 Go 验收的证据父目录未创建，三个用例在启动 Maven 前失败；补齐显式证据根目录后仅重跑受影响原生选择，全部通过。该次静态选择独立通过；不把首次聚合失败记录改写为成功。没有通过修改产品解析或提高限制迎合验收。
+
+Python 定向验证：当前采集4项、原回放8项、Maven capture7项均通过。旧冻结契约保持1.0，新采集拒绝1.0，合法partial保留，已有产物拒绝覆盖。新增 .gitignore 只忽略 Python __pycache__，不删除旧验收材料。更新 README/TODO 当前发布与职责摘要：正式共享契约模块已固定；整体分析 SDK 继续等待多生态成熟度，不能以仅 Maven 完成直接接入 TanSpec。未运行新的全仓/race或Linux矩阵，没有发布新tag。
+
+证据根目录 C:/ISEC/Deving/sca-reproducible-ak_182dh：current-engines 保留首次失败，current-engines-r2 保存九次有效采集；scago-targeted.jsonl/public-static 保留六组静态及最初原生目录失败；scago-native-final.jsonl/public-native 保存最终三原生和三同目标静态。原始输入、许可证、历史 schema1.0 产物保持不变。本分支的合并、推送和清理由用户确认后执行。

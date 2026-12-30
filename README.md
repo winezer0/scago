@@ -4,11 +4,11 @@
 
 ## 项目定位
 
-当前开发分支提供独立 Maven 解析入口：[`maven`](maven/README.md) 的 `Resolve` 和 `cmd/scago` 已接通远程 parent/BOM、有效模型、多模块、传递依赖图及版本仲裁。CLI 默认使用 Maven Central，可通过重复 `-repo` 指定有序仓库。SDK/CLI 通过 `mavenconfig.Prepare` 共用 settings、镜像、凭据、代理和只读本地仓库装配；默认不发现主机配置，不执行 Maven。JUnit、Commons Lang、HttpCore 5模块及Guava 6模块的固定项目依赖输入验收均为complete。Guava 使用经过精确 POM/JAR 摘要验证的 bundle→JAR 语义适配，保留原始声明和验证证据；未知版本、自定义插件依赖及其他未知扩展仍报告部分覆盖。纯声明入口 `Scan` 仍保留。`versionaudit` 的审计候选不等同于实际解析版本。
+当前版本提供独立 Maven 解析入口：[`maven`](maven/README.md) 的 `Resolve` 和 `cmd/scago` 已接通远程 parent/BOM、有效模型、多模块、传递依赖图及版本仲裁。CLI 默认使用 Maven Central，可通过重复 `-repo` 指定有序仓库。SDK/CLI 通过 `mavenconfig.Prepare` 共用 settings、镜像、凭据、代理和只读本地仓库装配；默认不发现主机配置，不执行 Maven。JUnit、Commons Lang、HttpCore 5模块及Guava 6模块的固定项目依赖输入验收均为complete。Guava 使用经过精确 POM/JAR 摘要验证的 bundle→JAR 语义适配，保留原始声明和验证证据；未知版本、自定义插件依赖及其他未知扩展仍报告部分覆盖。纯声明入口 `Scan` 仍保留。`versionaudit` 的审计候选不等同于实际解析版本。
 
 当前支持任务显式传入 JVM 位数和 Linux 发行版事实；未提供保持未知，不读取扫描主机。Maven Wrapper 作为 build_tool 实例纳入统一依赖图及默认漏洞候选，只有显式 -exclude-tools 才排除。可从随源码提供的 JAR 自述坐标或明确下载声明取得版本，证据不足时保留未知工具及 partial；不下载或执行 Wrapper，也不声称解析其全部传递闭包。详见 [Maven 规则](maven/README.md)。
 
-独立迁移验收使用冻结旧 CLI、候选 CLI 和 [`scripts`](scripts/README.md) 的进程隔离回放，保留各方原始结果、日志和执行状态。旧引擎继续使用原实现；候选能力通过明确预期的功能测试独立验证，差异结合原始产物和源码人工分析。回放成功只表示产物采集有效，不表示解析正确或新旧等价。当前优先增强 Maven；TanSpec 后续接入目标为并列组件分析引擎，由用户查看独立结果，不替换现有引擎。
+独立迁移验收使用冻结旧 CLI、候选 CLI 和 [`scripts`](scripts/README.md) 的进程隔离回放，保留各方原始结果、日志和执行状态。旧引擎继续使用原实现；候选能力通过明确预期的功能测试独立验证，差异结合原始产物和源码人工分析。回放成功只表示产物采集有效，不表示解析正确或新旧等价。当前优先增强 Maven；TanSpec 现阶段仅复用公共数据结构，依赖解析由原生分析器完成。未来独立分析 SDK 须在多生态成熟度达标后另行验收，Maven 完成不能代替整体准入。
 
 以下三引擎历史记录使用新增工具清单前的 POM 范围；当前静态样本为十一项目两环境，原生样本为七项目九场景及同目标静态解析。实际版本、平台和完整结果见实施记录，不将不同阶段产物混为同一验收。
 
@@ -18,7 +18,7 @@
 
 `scago` 是独立 Go 库，不依赖 TanSpec 的业务代码、数据库或运行中的服务。`inventory/` 定义清单契约，`sbom/` 负责标准格式转换；两包使用 packageurl-go 归一化身份。`dependencycache/` 仍只依赖 Go 标准库。扫描器将库编译进自己的 CLI 或 SDK，可以独立运行。
 
-公共清单同时承接 scago 与外部原生引擎的 SDK 结果：Document 保存事实，Result 保存状态和诊断；未声明的覆盖保持未知，Maven 上下文可选。外部 SDK 通过 NewResult 发布，各引擎负责原生映射，共享核心不导入引擎。公共清单的接口、证据边界和示例见 [inventory 契约](inventory/README.md)。v0.1.10提供当前schema1.6及Maven能力；消费仓已通过隔离Go workspace联验，正式依赖固定仍是独立任务。该版本要求Go1.25.5，拒绝旧内部JSON，不因补丁版本号而承诺旧契约兼容；整体多生态分析SDK接入继续暂缓。
+公共清单同时承接 scago 与外部原生引擎的 SDK 结果：Document 保存事实，Result 保存状态和诊断；未声明的覆盖保持未知，Maven 上下文可选。外部 SDK 通过 NewResult 发布，各引擎负责原生映射，共享核心不导入引擎。公共清单的接口、证据边界和示例见 [inventory 契约](inventory/README.md)。已发布的 v0.1.11 提供当前 schema1.6 及 Maven 能力；OpenSCA v3.1.32、MurphySec v3.22.26 和 TanSpec main 已固定正式模块，不再使用本地 replace。该版本要求 Go1.25.5，拒绝旧内部JSON，不因补丁版本号而承诺旧契约兼容；整体多生态分析SDK接入继续暂缓。
 
 当前结果契约新增统一归一化、状态与引用归属校验、显式审计范围投影及 JSON 保存读回。独立 CLI 的 `-format scago-json` 输出包含状态和诊断的完整 `inventory.Result`；默认 `scago-inventory-json` 继续输出 Document。Maven 的声明解析、单入口解析与目录解析使用同一结果发布逻辑；该契约交付不代表完整 Maven 替代验收已经完成。
 
@@ -103,7 +103,7 @@ func resolveMaven(ctx context.Context, sources fs.FS, settingsPath string) (resu
 
 `MavenHome`、`JavaExecutable` 均可留空：Maven 依次从 `MAVEN_HOME`、`M2_HOME`、PATH 的绝对目录查找；Java 由标准 Maven 使用 `JAVA_HOME`／PATH 选择。显式 `JavaExecutable` 必须指向 JDK 的 `bin/java`（Windows 为 `java.exe`，支持符号链接），据此设置 `JAVA_HOME`；显式无效配置报错，不静默换工具。工具发现与 settings／本地仓库发现分别控制，后者仍默认关闭。
 
-TanSpec、MurphySec 和 OpenSCA 继续按既有边界复用公共数据结构及各自解析能力；本分支的 Maven 分析入口单独验收，整体多生态分析 SDK 的接入另行推进。
+TanSpec、MurphySec 和 OpenSCA 继续按既有边界复用公共数据结构及各自解析能力；scago 的 Maven 分析入口单独验收，整体多生态分析 SDK 的接入另行推进。
 
 命令模式使用实际 Java/JDK/OS，而非模拟静态目标；环境输入只接受显式 profiles/properties，静态目标事实和模型探索限制不能直接传给命令模式。`mavenconfig` 的 Go HTTP 客户端、Fetch/Versions/Local 元数据回调不参与 Maven 的原生网络；命令侧代理、认证、镜像与离线设置来自同一 SettingsDocument，定制元数据应提供 Maven 仓库或 LocalRepository FS。仓库次序遵循原生模型，`-repo` 不隐式屏蔽其 super POM 仓库；需要全量路由时使用显式 mirror。标准 Maven 启动器读取私有源码副本中的 `.mvn/maven.config`、`.mvn/jvm.config`，文件进入源码摘要，不再因文件存在而报告覆盖缺口；源码中的 Wrapper 工具沿用同一观察器保留为审计候选。
 

@@ -105,3 +105,18 @@ TestPublicCommandProjects 通过SCAGO_PUBLIC_MAVEN_COMMAND=1显式选择后，�
 本轮复杂原生验收证据位于 C:/ISEC/Deving/scago-acceptance-20261230/maven-native-matrix-sdwmsf5l；既有maven-closeout-gj2d8atr等历史产物继续保留。实际命令、失败原因与验收范围见 implementation-notes.md 最新记录。主机工具版本及显式命令环境不能等同于静态未知目标假设。
 
 `workflow_dispatch.public_native_maven`默认关闭，独立于既有合成原生命令及公共静态作业。主动开启后使用Go1.25.5、Maven3.9.9、Temurin21，在Windows／Linux执行上述七项目九场景及各自同目标静态解析。`public_maven_repository`同时供公共静态／原生作业选择匿名路由；原生作业通过XML编码生成显式mirrorOf=*的任务settings，使用私有任务仓库，不发现本机配置。检查失败保留真实退出码，始终上传两模式完整结果、范围视图、标准导出及日志14天；不上传仓库缓存，不运行SDK全工作区捕获。作业配置的本地验证不能代替远端Actions实跑，实际交付边界见实施记录。
+
+## 当前正式引擎的独立 Maven 采集
+
+历史冻结基线继续使用其原始 schema1.0，不被当前发布引擎替换。新增 `capture_current_engines.py` 单独采集当前 OpenSCA v3.1.32、MurphySec v3.22.26 与 scago，要求三者输出当前 schema1.6。此入口复用 `run_scans.run_target` 的进程隔离、日志限制、摘要及产物校验，不新增解析器或比较器。
+
+先构建 scago CLI，并准备已审查的正式引擎二进制及共有环境文件，例如 `{"jdk":"17","os":{"name":"Linux","arch":"amd64"}}`。执行：
+
+```powershell
+go build -o C:\tools\scago.exe ./cmd/scago
+python -B scripts/capture_current_engines.py --opensca C:\tools\opensca-cli.exe --murphysec C:\tools\murphysec.exe --scago C:\tools\scago.exe --environment C:\acceptance\target.json --repository https://repo.maven.apache.org/maven2/ --output C:\acceptance\current-new-run
+```
+
+默认选择 JUnit、HttpCore、OpenFeign；可重复 `--project <manifest名称>` 选择项目。输入直接读取仓库内 `testdata/maven_projects`，校验原始依赖文件及来源提交，不获取完整源码。三引擎各用独立副本、HOME 和缓存，禁用 Maven 构建，共用显式目标与匿名实时仓库，不冻结 HTTP 响应。OpenSCA 由 `.inventory.json` 输出后缀选择公共格式，没有 `-format` 参数。更新正式引擎时须显式选择对应版本，不能把历史基线重新标成新版。
+
+输出目录须位于仓库外且尚不存在；保留版本、二进制摘要、来源摘要、退出码、原始清单和进程日志。`captured` 只表示采集有效；合法 partial 原样保留，不能视为解析等价。人工核查组件身份、版本、实例角色、路径及覆盖原因，再复用既有 `TestPublicTargetEnvironmentProjects`、`TestPublicCommandProjects` 验证明确预期和保存读回。当前采集没有统一上游响应快照，不能声称不同执行看到的公网字节完全相同。

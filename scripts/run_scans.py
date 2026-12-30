@@ -198,6 +198,7 @@ class CaptureInput:
     output: Path
     initial: dict
     options: ReplayOptions
+    schema_versions: dict | None = None
 
 
 def run_target(name, binary, capture):
@@ -227,7 +228,8 @@ def run_target(name, binary, capture):
         if artifact.stat().st_size > MAX_FILE_BYTES:
             raise ValueError("inventory exceeds byte budget")
         document = json.loads(artifact.read_text(encoding="utf-8"))
-        if document.get("format") != "scago-inventory-json" or document.get("schema_version") != INVENTORY_SCHEMAS[name]:
+        expected_schema = INVENTORY_SCHEMAS[name] if capture.schema_versions is None else capture.schema_versions[name]
+        if document.get("format") != "scago-inventory-json" or document.get("schema_version") != expected_schema:
             raise ValueError("unsupported inventory")
         count = len(document["components"])
         result["inventory_sha256"] = digest(artifact)
