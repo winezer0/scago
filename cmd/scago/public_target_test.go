@@ -6,7 +6,6 @@ import (
 	"encoding/json"
 	"fmt"
 	"os"
-	"os/exec"
 	"path/filepath"
 	"strings"
 	"testing"
@@ -16,10 +15,7 @@ import (
 )
 
 func TestPublicTargetEnvironmentProjects(t *testing.T) {
-	root := os.Getenv("SCAGO_PUBLIC_MAVEN_SOURCES")
-	if root == "" {
-		t.Skip("set SCAGO_PUBLIC_MAVEN_SOURCES to the pinned checkout directory")
-	}
+	root := publicMavenSources(t)
 	projects := map[string]string{}
 	for _, p := range publicSourceProjects() {
 		projects[p.name] = p.commit
@@ -39,17 +35,7 @@ func testPublicTargetEnvironments(t *testing.T, root string, projects map[string
 	for _, name := range names {
 		t.Run(name, func(t *testing.T) {
 			checkout := filepath.Join(root, name)
-			git := func(args ...string) string {
-				t.Helper()
-				out, err := exec.Command("git", append([]string{"-C", checkout}, args...)...).CombinedOutput()
-				if err != nil {
-					t.Fatalf("source verification: %v %s", err, out)
-				}
-				return strings.TrimSpace(string(out))
-			}
-			if git("rev-parse", "HEAD") != projects[name] || git("status", "--porcelain=v1", "--untracked-files=all", "--ignored=matching") != "" {
-				t.Fatal("source is not the pinned clean checkout")
-			}
+			defer verifyPublicProject(t, root, name, projects[name])()
 			var known inventory.Document
 			for _, target := range []struct{ name, body string }{
 				{"explicit", `{"jdk":"17","jvm_bitness":64,"os":{"name":"Linux","arch":"amd64"},"linux_release":{"id":"ubuntu","version_id":"22.04","id_like":["debian"]}}`},
@@ -109,9 +95,6 @@ func testPublicTargetEnvironments(t *testing.T, root string, projects map[string
 					assertPublicAuditViews(t, result, temp)
 					t.Logf("status=%s components=%d candidates=%d graphs=%d nodes=%d relations=%d", result.Status, len(result.Document.Components), len(matching.Components), len(result.Document.Graphs), len(result.Document.Nodes), len(result.Document.Relations))
 				})
-			}
-			if git("status", "--porcelain=v1", "--untracked-files=all", "--ignored=matching") != "" {
-				t.Fatal("analysis changed source checkout")
 			}
 		})
 	}

@@ -1,0 +1,135 @@
+{
+  "schema_version": 1,
+  "purpose": "Dependency-analysis inputs only; source files and public repository responses are not bundled.",
+  "projects": [
+    {
+      "name": "junit4",
+      "origin": "https://github.com/junit-team/junit4.git",
+      "commit": "05fe2a64f59127c02135be22f416e91260d6ede6",
+      "files": {
+        ".mvn/wrapper/maven-wrapper.jar": "bbeb802d8f4a2106f1cc12ab9693df14e2db7799ba86c2df39e8282949495f34",
+        ".mvn/wrapper/maven-wrapper.properties": "b6ca06bddfc2f58158308c949911037ae08756028a976eb9de23771e9bfc32ab",
+        "LICENSE-junit.txt": "9648bb2891b9813970bddb68d4be8a5e6ec8280d0180a53dfb29236b579c55bb",
+        "NOTICE.txt": "cffc5b39811d6ef40395a858f209215fa87e8230f1641068200c167014638d32",
+        "pom.xml": "569b6977ee4603c965c1c46c3058fa6e969291b0160eb6964dd092cd89eadd94"
+      }
+    },
+    {
+      "name": "commons-lang",
+      "origin": "https://github.com/apache/commons-lang.git",
+      "commit": "c8774fa74adbbbcd4e5f915ab6bc3aa10d877419",
+      "files": {
+        "LICENSE.txt": "3ddf9be5c28fe27dad143a5dc76eea25222ad1dd68934a047064e56ed2fa40c5",
+        "NOTICE.txt": "0c42dcea8b0b568b2e1f3931e8533e52238a1b111c01763a4103209bd6745cbb",
+        "pom.xml": "53967a8e3c6fd3d0ab60ea0877b18398045c49676f86442f956d820ba27bf55f"
+      }
+    },
+    {
+      "name": "httpcore",
+      "origin": "https://github.com/apache/httpcomponents-core.git",
+      "commit": "8fd744d10241e723159c2030f6476fbe903e6ca9",
+      "files": {
+        "LICENSE.txt": "1d5afc26765f4da03ed7605f2944198b985dac1ddac0ec0b5ace57fe06b94330",
+        "NOTICE.txt": "6cef1eaf6b6cd131b4441a38abd185ca2325524de06218fbb392b11f99e6992c",
+        "httpcore5-h2/pom.xml": "e705249b60eda5b442d86aa139fcf5b882af5392b4ade1ca7b2406960264148a",
+        "httpcore5-reactive/pom.xml": "0f6a8aded08bb729370a1329467b6f7fc0b0ee9096ba22a1110d8837d6495be9",
+        "httpcore5-testing/pom.xml": "e2d3a5a2e853edb5a2a174eceebbd681b584be3835f7598cb1e944d6da54c79c",
+        "httpcore5/pom.xml": "25124393017643c35f2e11ec15de141222c85be2e8dca67c3ba6ef80a6434951",
+        "pom.xml": "29cd8a1cf9b3307ed4f9f06b33f9452b5070a4ceffcf18635e5e9b83b79fb7a7"
+      }
+    },
+    {
+      "name": "guava",
+      "origin": "https://github.com/google/guava.git",
+      "commit": "0c33dd12b193402cdf6962d43d69743521aa2f76",
+      "files": {
+        ".mvn/wrapper/maven-wrapper.properties": "d500ee95730bae4771cc8c2ade5c4a69973e30bb943147f5ab32c1c14bd7671d",
+        "LICENSE": "3ddf9be5c28fe27dad143a5dc76eea25222ad1dd68934a047064e56ed2fa40c5",
+        "android/guava-bom/pom.xml": "73c3bde7ac0db7f91ec02f4800df4c5c6456ca3b26bba19c607945be90bb18ec",
+        "android/guava-testlib/pom.xml": "644edddbd066c65c664ae2eed89e1c2a3d75e047bef9b160987da7e903d0e7b0",
+        "android/guava-tests/pom.xml": "afc8092d2314f9c28a7b2e9cff03c11b67e3eaa81f37e6f79f67b128acceaf3b",
+        "android/guava/pom.xml": "f18c9eab4fa1186dc937b21c03be52020fcf4059f0ebea00368f97115affca6a",
+        "android/pom.xml": "d752c4f0f3ee8980ec009365f401efce3b58df812b8da5eb2943b40a8f2130f4",
+        "futures/failureaccess/pom.xml": "4442f6c00fbf453374da6277c0fa57d31d151d42a858b0f93101b5fcdce00320",
+        "futures/listenablefuture1/pom.xml": "75f4cdd8e095931bcff2893de3c5d9f43bd65676293c758bf763ef1c3aa67805",
+        "futures/listenablefuture9999/pom.xml": "682da01c9eae5600c1da50f1744d962b0d5f66f170736c172907099ae8c942fe",
+        "guava-bom/pom.xml": "0a3861137d89d33b626b1675722ac12026a881391b5ac99e3dd24f9f29e7db2e",
+        "guava-gwt/pom.xml": "f5f4947bce8a7df0db37329982626d2afbcc5f7336d3335f94225f35dc487a8d",
+        "guava-testlib/pom.xml": "dd4850c107e8cbb4a8cd024f9aef5adc23a5e1e7c6acc5e119e205f1904bbea1",
+        "guava-tests/pom.xml": "ef01d4dd52969c5952b088829cb431783d0ce878691fc0ab5912b16ae29facb9",
+        "guava/pom.xml": "cba1729434e8d9d72bb252dfd61064a72bf930641f4f7714b4c3fa9edb06a528",
+        "pom.xml": "95cdac23c866cf2e75ad57db83d8b0fb343550b1574f8d95cea4f4ec219dc69d"
+      }
+    },
+    {
+      "name": "gson",
+      "origin": "https://github.com/google/gson.git",
+      "commit": "828a97be0f8d58108b140b77df8dc76b657f4a87",
+      "files": {
+        ".mvn/jvm.config": "117a650c7853e64dd7a436eaf85f6140b0ce089c2c3b15aa37eeebaec604f845",
+        "LICENSE": "cfc7749b96f63bd31c3c42b5c471bf756814053e847c10f3eb003417bc523d30",
+        "extras/pom.xml": "e923a801283ab7f9b8c2be7f9c6a481f5fade876ebedcd25a57485fc0525d351",
+        "graal-native-image-test/pom.xml": "2179a17b9d430450acd156fe3c390fc54aea24e8fa68dc3156e4f3f27e32fcc7",
+        "gson/pom.xml": "c0e547bea998888e6e25c5886a90e762272bc88b5275343dd2c05ded6ca2e360",
+        "metrics/pom.xml": "f6cd0e758a627afa5b72d82e3f60e765520bd52f561f33b838b1a41603e7fbcb",
+        "pom.xml": "8acb1f3b72a6f026916ac0735bad9aab0293d527edb7b365327def13a9367b7a",
+        "proto/pom.xml": "1d6ed7509913a2a950dc4c8b589514196ee4a78ab701a1ab355e2a24490a0775",
+        "shrinker-test/pom.xml": "edbddd72ddb8de6b3f33c5591ae47c750ba0362fd90623d4a640f4781dafb42c"
+      }
+    },
+    {
+      "name": "jackson-databind",
+      "origin": "https://github.com/FasterXML/jackson-databind.git",
+      "commit": "091d968751ef00150d22a788fe7f45b7cdcb337a",
+      "files": {
+        ".mvn/wrapper/maven-wrapper.properties": "94d4d5826bfc4de1aae065d6bf79eb756c9cc5abc88e5715a84ad1e7a653087d",
+        "LICENSE": "cfc7749b96f63bd31c3c42b5c471bf756814053e847c10f3eb003417bc523d30",
+        "pom.xml": "d2450698bae90be338f2b99faeda694cd450adb52124213e7a53b41219b54062"
+      }
+    },
+    {
+      "name": "commons-collections",
+      "origin": "https://github.com/apache/commons-collections.git",
+      "commit": "cab58b3a8093a2f6b84f12783a3fb358747310f7",
+      "files": {
+        "LICENSE.txt": "cfc7749b96f63bd31c3c42b5c471bf756814053e847c10f3eb003417bc523d30",
+        "NOTICE.txt": "10203d78a651da05754be398e7df4c5a0b421522a34211a6fa6a1c42f557a2f2",
+        "pom.xml": "e4c827ad85470056baf8201b6527c40fc24e8ca1ede2c4e3685624822886bd86"
+      }
+    },
+    {
+      "name": "netty-tcnative",
+      "origin": "https://github.com/netty/netty-tcnative.git",
+      "commit": "593db1e4ef822646ee3d209cefcfff021e3d4dba",
+      "files": {
+        ".mvn/wrapper/maven-wrapper.jar": "e63a53cfb9c4d291ebe3c2b0edacb7622bbc480326beaa5a0456e412f52f066a",
+        ".mvn/wrapper/maven-wrapper.properties": "eb72736b5708a5580c2ac5a25f7f6d3566470660d09b64c30cd4ac1abdff53c8",
+        "LICENSE.txt": "1eb85fc97224598dad1852b5d6483bbcf0aa8608790dcc657a5a2a761ae9c8c6",
+        "NOTICE.txt": "95fba36f295053f1878956971cb63ccff8bac566d72f51ab67dca3a7413be544",
+        "boringssl-static/pom.xml": "3118688bc069ed8f2d6cc8395e5d758fbb73074a396b8b36e72cbdd64c5f45cf",
+        "libressl-static/pom.xml": "8c58f53de6ff1c09953932a563f73986ae02829f3c7cf03c96b394052b02f55c",
+        "openssl-classes/pom.xml": "202e76343ff6b704d31f872b6a2836373e2674ffe85ba66132d5a2eabf1402e1",
+        "openssl-dynamic/pom.xml": "bfa8f30ce31cb68812b9b9a15f372de868c01b7cceb1ed4b07f9999154a3e34d",
+        "openssl-static/pom.xml": "9c0d2ee59bb3124096821deb1f9530f7a3adaa5b70835761f43d212243bd1ea1",
+        "pom.xml": "da13f9dcfcbbb4c52fb3f5f09c0f9f4ae289f62a7ce6b52554ee055133c00400"
+      }
+    },
+    {
+      "name": "spring-cloud-openfeign",
+      "origin": "https://github.com/spring-cloud/spring-cloud-openfeign.git",
+      "commit": "ebd5c63de661ea839ea9ea7ddc4b90bc231ad48c",
+      "files": {
+        ".mvn/jvm.config": "198cd51c423a4f9ac70ab48ae0968cf65bc9b2851733eb672afec7316d1d8c8d",
+        ".mvn/maven.config": "761458d8ed588b720b351919957a419c50f61079ae83729f1fffd6f987b69d39",
+        ".mvn/wrapper/maven-wrapper.jar": "e63a53cfb9c4d291ebe3c2b0edacb7622bbc480326beaa5a0456e412f52f066a",
+        ".mvn/wrapper/maven-wrapper.properties": "07bf15f249f969d81c8b4a4014e9234d2eb69c498fa1c04c2e5e65249e531d4b",
+        "LICENSE.txt": "aac73b3148f6d1d7111dbca32099f68d26c644c6813ae1e4f05f6579aa2663fe",
+        "docs/pom.xml": "0062b2c45d607d8c6581427282fb89e267dd50b844b246aacea3995134ee9426",
+        "pom.xml": "3ac9f72190d88c994a22d7a379348e8f28d5b3d2fe7fdbeceb73a4c319f369e2",
+        "spring-cloud-openfeign-core/pom.xml": "337958d63ea6a37c60127a21f0fac072113bfb98a191af036c18e719ed5d7062",
+        "spring-cloud-openfeign-dependencies/pom.xml": "ce4c8fa3b76554d933555701d27b0a4aa88c1cf0f7da43a0049c01f28bf52faa",
+        "spring-cloud-starter-openfeign/pom.xml": "77c155d6c5c8ab4f0cac8e1822a10a041b1b4885981de553aff02cfcfde14e61"
+      }
+    }
+  ]
+}

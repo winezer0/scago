@@ -69,7 +69,9 @@ python -B -m unittest discover -s scripts -p test_sdk_consumers_test.py -v
 
 ## 公共项目的可保留验收证据
 
-九项目目标矩阵仍由 cmd/scago/TestPublicTargetEnvironmentProjects 执行，源码目录使用 SCAGO_PUBLIC_MAVEN_SOURCES，公共镜像使用 SCAGO_PUBLIC_MAVEN_REPO。新增可选 SCAGO_PUBLIC_MAVEN_EVIDENCE 指定证据根目录；必须位于各项目源码之外。每个项目/目标创建独立且尚不存在的目录，保存 environment.json、execution.json（命令、退出码、日志、提交）、result.json 和 cyclonedx.json。没有该变量时沿用测试临时目录，不增加产品 CLI 配置或默认额外输出。不覆盖旧目录；复跑使用新的证据根目录。
+九项目目标矩阵由 cmd/scago/TestPublicTargetEnvironmentProjects 执行。当前默认读取仓库内[vulndemo/maven依赖输入](../vulndemo/maven/README.md)，显式设置SCAGO_PUBLIC_MAVEN_REPO才开启公网测试；无需原机器路径或完整上游源码。SCAGO_PUBLIC_MAVEN_SOURCES仅用于可选完整干净检出覆盖。每日回归核验样本摘要，并使用真实JUnit输入和受控仓库验证迁移后的CLI。样本不携带公共响应快照。
+
+可选 SCAGO_PUBLIC_MAVEN_EVIDENCE 指定证据根目录；必须位于各项目输入之外。每个项目/目标创建独立且尚不存在的目录，保存 environment.json、execution.json（命令、退出码、日志、来源提交）、result.json及八种审计视图／标准导出。没有该变量时沿用测试临时目录，不增加产品 CLI 配置或默认额外输出。不覆盖旧目录；复跑使用新的证据根目录。
 
 本轮证据位于 C:/ISEC/Deving/scago-acceptance-20261228/status-contract-20261229；public/ 保留九项目两目标的完整 JSON/标准投影，engines-{gson,spring-cloud-openfeign,netty-tcnative}-{explicit,os-unknown} 保留冻结旧 CLI 与新候选的六次独立采集。共有目标只使用冻结引擎支持的 JDK17 和 OS 字段，全未知 {} 与新类型事实仍仅在候选矩阵中验证。实际差异和验收边界见 implementation-notes。
 
@@ -94,6 +96,6 @@ Windows 使用对应绝对路径及 java.exe。测试包含项目配置、工具
 
 重复验收可显式设置 `SCAGO_MAVEN_LAUNCH_REPOSITORY` 为已完整采集的检查插件仓库；SDK 复制该只读种子并加入合成依赖，SDK 与 CLI 均离线运行。原生测试同时验证开发路径先出现的共享依赖、运行时路径恢复及冲突淘汰版本隔离；可用 `SCAGO_MAVEN_COMMAND_ORACLE_OUTPUT` 保留逐次命令和原始双树。不设置仓库时仍按首次在线验收执行，不自动读取本机 Maven 仓库。
 
-TestPublicCommandProjects 显式选择后才运行固定 JUnit、Commons Lang、HttpCore 源码，沿用 SCAGO_PUBLIC_MAVEN_COMMAND_SOURCES 及 SCAGO_MAVEN_COMMAND_ORACLE_* 配置。断言覆盖模块归属和关键版本，不是跨引擎比较器。共有环境 JSON 只接受目标 name／arch／version，不接受独立 family 字段，避免候选读取失败后仍将采集视为对齐。
+TestPublicCommandProjects 通过SCAGO_PUBLIC_MAVEN_COMMAND=1显式选择后，读取项目内固定JUnit、Commons Lang、HttpCore依赖输入。SCAGO_PUBLIC_MAVEN_COMMAND_SOURCES可覆盖为原固定完整干净检出，SCAGO_MAVEN_COMMAND_ORACLE_*工具／仓库配置继续有效。断言覆盖模块归属和关键版本，不是跨引擎比较器。共有环境 JSON 只接受目标 name／arch／version，不接受独立 family 字段，避免候选读取失败后仍将采集视为对齐。
 
 当前收尾证据位于 C:/ISEC/Deving/scago-acceptance-20261230/maven-closeout-gj2d8atr，实际命令、失败原因与验收范围见 implementation-notes.md 最新记录。主机工具版本及显式命令环境不能等同于静态未知目标假设。

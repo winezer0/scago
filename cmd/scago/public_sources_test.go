@@ -7,7 +7,6 @@ import (
 	"encoding/json"
 	"fmt"
 	"os"
-	"os/exec"
 	"path/filepath"
 	"reflect"
 	"sort"
@@ -33,15 +32,13 @@ func publicSourceProjects() []publicSourceProject {
 	}
 }
 
-// Public source acceptance reads complete, clean checkouts at immutable commits.
+// Public source acceptance reads project-contained dependency inputs with pinned
+// source provenance, or explicitly supplied clean checkouts at the same commits.
 // It never runs project builds, extensions, hooks, or an older scanner. Counts
 // are observed regression baselines; explicit graph assertions below validate
 // selected reactor, management, optional and scope semantics against source POMs.
 func TestPublicSourceProjects(t *testing.T) {
-	checkoutRoot := os.Getenv("SCAGO_PUBLIC_MAVEN_SOURCES")
-	if checkoutRoot == "" {
-		t.Skip("set SCAGO_PUBLIC_MAVEN_SOURCES to the pinned checkout directory")
-	}
+	checkoutRoot := publicMavenSources(t)
 	repository := os.Getenv("SCAGO_PUBLIC_MAVEN_REPO")
 	if repository == "" {
 		repository = centralURL
@@ -51,20 +48,7 @@ func TestPublicSourceProjects(t *testing.T) {
 			ctx, cancel := context.WithTimeout(context.Background(), 8*time.Minute)
 			defer cancel()
 			root := filepath.Join(checkoutRoot, project.name)
-			git := func(args ...string) string {
-				t.Helper()
-				output, err := exec.CommandContext(ctx, "git", append([]string{"-C", root}, args...)...).CombinedOutput()
-				if err != nil {
-					t.Fatalf("verify source checkout: %v %s", err, output)
-				}
-				return strings.TrimSpace(string(output))
-			}
-			if commit := git("rev-parse", "HEAD"); commit != project.commit {
-				t.Fatalf("source commit=%s want=%s", commit, project.commit)
-			}
-			if dirty := git("status", "--porcelain=v1", "--untracked-files=all", "--ignored=matching"); dirty != "" {
-				t.Fatalf("source checkout must be clean: %s", dirty)
-			}
+			defer verifyPublicProject(t, checkoutRoot, project.name, project.commit)()
 			data, err := os.ReadFile(filepath.Join(root, "pom.xml"))
 			if err != nil {
 				t.Fatal(err)

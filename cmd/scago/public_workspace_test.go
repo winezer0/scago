@@ -5,11 +5,9 @@ import (
 	"context"
 	"encoding/json"
 	"os"
-	"os/exec"
 	"path/filepath"
 	"reflect"
 	"sort"
-	"strings"
 	"testing"
 	"time"
 
@@ -17,10 +15,7 @@ import (
 )
 
 func TestPublicWorkspaceProjects(t *testing.T) {
-	checkouts := os.Getenv("SCAGO_PUBLIC_MAVEN_SOURCES")
-	if checkouts == "" {
-		t.Skip("set SCAGO_PUBLIC_MAVEN_SOURCES to the pinned checkout directory")
-	}
+	checkouts := publicMavenSources(t)
 	repository := os.Getenv("SCAGO_PUBLIC_MAVEN_REPO")
 	if repository == "" {
 		repository = centralURL
@@ -30,18 +25,7 @@ func TestPublicWorkspaceProjects(t *testing.T) {
 			ctx, cancel := context.WithTimeout(context.Background(), 8*time.Minute)
 			defer cancel()
 			root := filepath.Join(checkouts, project.name)
-			for _, check := range []struct {
-				args []string
-				want string
-			}{
-				{[]string{"rev-parse", "HEAD"}, project.commit},
-				{[]string{"status", "--porcelain=v1", "--untracked-files=all", "--ignored=matching"}, ""},
-			} {
-				data, err := exec.CommandContext(ctx, "git", append([]string{"-C", root}, check.args...)...).CombinedOutput()
-				if err != nil || strings.TrimSpace(string(data)) != check.want {
-					t.Fatalf("checkout verification: %v %s", err, data)
-				}
-			}
+			defer verifyPublicProject(t, checkouts, project.name, project.commit)()
 			temp := t.TempDir()
 			environment := filepath.Join(temp, "environment.json")
 			output := filepath.Join(temp, "result.json")
@@ -83,7 +67,7 @@ func TestPublicWorkspaceProjects(t *testing.T) {
 				if len(result.Document.Components) != 102 || len(result.Document.ProjectComponents) != 14 || len(result.Document.Nodes) != 211 || len(result.Document.Relations) != 380 {
 					t.Fatal("Guava workspace regression counts changed; inspect source roles and graph semantics")
 				}
-				assertGuavaWorkspaceIsolation(t, result.Document)
+				assertGuavaWorkspaceIsolation(t, result.Document, root)
 			} else if len(result.Document.Components) != project.components || len(result.Document.Nodes) != project.nodes || len(result.Document.Relations) != project.relations {
 				t.Fatal("workspace changed the single reactor's established graph")
 			}
@@ -91,7 +75,7 @@ func TestPublicWorkspaceProjects(t *testing.T) {
 	}
 }
 
-func assertGuavaWorkspaceIsolation(t *testing.T, document inventory.Document) {
+func assertGuavaWorkspaceIsolation(t *testing.T, document inventory.Document, root string) {
 	t.Helper()
 	components := map[string]inventory.Component{}
 	for _, group := range [][]inventory.Component{document.Components, document.ProjectComponents} {
@@ -109,16 +93,17 @@ func assertGuavaWorkspaceIsolation(t *testing.T, document inventory.Document) {
 			consumedIDs[component.PURL] = true
 		}
 		if node.Context["module"] == "guava-gwt/pom.xml" && component.Name == "guava" && component.Version == "33.2.1-jre" {
-			if node.Context["entry"] != "pom.xml" || len(node.Evidence) != 1 || node.Evidence[0].Location.Path != "guava/pom.xml" {
+			if node.Context["entry"] != "pom.xml" {
 				t.Fatalf("JRE source crossed entry: %+v", node)
 			}
+			assertPublicReactorSource(t, node, root, "guava/pom.xml")
 			jre = true
 		}
 		if node.Project && node.Context["module"] == "android/guava/pom.xml" && component.Version == "33.2.1-android" {
 			android = true
 		}
 		if !node.Project && component.Name == "failureaccess" {
-			if len(node.Evidence) != 1 || strings.HasPrefix(node.Evidence[0].Location.Path, "futures/") {
+			if len(node.Evidence) == 0 || node.Evidence[0].Location == nil || node.Evidence[0].Location.Path != "com.google.guava:failureaccess:1.0.2" {
 				t.Fatalf("independent futures source substituted published dependency: %+v", node)
 			}
 		}

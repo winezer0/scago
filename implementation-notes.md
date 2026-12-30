@@ -1373,3 +1373,30 @@ CI 与验收工具：
 证据根目录：C:/ISEC/Deving/scago-acceptance-20261230/maven-premerge-qegqormo。sources-accepted.json固定源码；repository/manifest.json冻结摘要；evidence/capture*及原frozen-*保留首轮失败；frozen-accepted-1／2、semantic-accepted、frozen-execution-accepted.json和final-review.json记录最终验收；standalone-cli-accepted保留真实CLI。冻结manifest的SHA256为c60ccf237df437a0a74026dfeb4401e45849946c02ad9ac4353bfcb9cad858b9。
 
 边界：本轮无解析逻辑变化，沿用上节三项目冻结旧引擎独立采集及人工差异解释，未重新采集九项目的全部旧引擎结果。没有新增比较器，也不据此承诺所有项目／生态可替代或漏洞匹配结果完全一致。未知扩展、动态模块、无法确定的版本及真正未穷尽的输入继续允许partial；静态default布局和原生未报告源码信息等既有边界不变。当前只准备合并交付；合并、推送、远端CI、发布和TanSpec分析SDK接入仍需后续决定。
+
+## 2026-12-30 — 项目内 Maven 依赖输入与可迁移回归
+
+在独立worktree scago-maven-completion、feat/maven-analysis-completion、357c239上实施。用户明确选择只保存必要依赖输入，不将完整源码或公共响应快照作为持续测试前提；历史冻结验收保留为历史证据。
+
+实现与职责：
+- 新增vulndemo/maven：九项目原固定提交中的41份POM及必要的.mvn配置、Wrapper、上游LICENSE／NOTICE，共66份上游文件，含manifest约0.8MB。保留目录及原始字节，不包含业务源码、完整Git检出、公共响应或结果日志。manifest.json记录来源、完整提交和逐文件SHA256；这是测试资产清单版本1，不改变结果schema1.5。.gitattributes关闭该目录换行转换，避免换平台后摘要失效。
+- cmd/scago/public_fixtures_test.go统一测试输入定位与只读核验。默认使用项目内资产，公网测试需显式仓库选择；已有完整检出环境覆盖继续核验固定Git提交及清洁状态。分析前后校验资产文件集合和摘要，清单损坏不静默退回Git。
+- 单POM、workspace、附加语义、十八组目标环境及三项目原生命令测试复用同一入口；保留原语义断言。日常新增摘要、缺失／篡改／额外文件及无Git迁移验证；实际CLI以真实JUnit POM／Wrapper和小型合成HTTP仓库验证候选、工具用途、八种范围／标准导出、保存读回。合成仓库不是公共响应快照。
+- 原生命令需SCAGO_PUBLIC_MAVEN_COMMAND=1单独开启，也保留原显式完整检出覆盖；未指定证据目录时使用测试临时目录并清理。工具、settings及仓库继续显式装配，不增加生产默认发现行为。新增内容均为测试私有能力，没有新增生产包、公共API、模块依赖或解析逻辑。
+- 仓库文本及三个Wrapper JAR展开内容均未发现用户指出的私有域名或相关品牌标记，无需替换。上游坐标、公共地址及许可证原义保留。
+
+失败根因及处理：
+- Maven Central实测HTTP429，首次在线验收部分结果如实partial，失败／中断产物保留。改为任务显式Aliyun公共镜像后通过，没有修改产品默认仓库、状态判定、探索额度或测试预期；没有新增冻结响应。
+- Guava workspace仍有一个旧Evidence长度必须为1的断言。f6ba1de已有声明证据增强，其他语义测试上一轮已纠正，此入口尚遗漏；现复用源码POM实际SHA256断言，发布failureaccess则核验准确发布坐标，保留独立入口隔离，未删除新增有效证据。
+- 原生命令首次采用旧种子离线运行，Commons Lang因缺少未固定版本的javancss-maven-plugin报告插件元数据而failed。同工具、配置及种子下，完整干净源码检出也出现同样失败，排除裁剪输入导致；显式公共镜像在线补齐后，原三项目均通过。未修改POM、写入虚假元数据或将此离线种子宣称为完整。
+- 测试迁移初次编译发现删除Git代码后遗留未用import，清理后通过；未改动业务路径。
+
+实际验收：
+- 实际Go1.25.5、显式https://maven.aliyun.com/repository/central/、直接读取公共响应：TestPublicSourceProjects、TestPublicWorkspaceProjects、TestPublicAdditionalProjects和TestPublicTargetEnvironmentProjects一次执行全部通过。含九个项目语义用例、四个workspace用例及九项目×明确／全未知共18组，状态全部complete；目标和候选身份断言、完整JSON及八种范围／标准往返保留。候选规模与上一轮记录一致，没有用数量替代语义验收。
+- 在不含.git、路径包含空格的新模块副本运行Windows及WSL Linux实际Go1.25.5六包测试与vet：go test -p=2 -mod=readonly ./inventory ./sbom ./maven ./mavenrepo ./mavenconfig ./cmd/scago -cover -count=1 -timeout=120s，以及相同范围go vet，全部通过。输入原始摘要不变。覆盖率依次89.2%、90.0%、93.8%、87.4%、85.6%、CLI85.9%／86.4%。新路径回归不需要原始上游检出或Git元数据；Go模块依赖仍须准备。
+- 显式Maven3.9.9／JDK21.0.3、Windows命令模式，项目内JUnit、Commons Lang、HttpCore三项目通过，均complete，候选分别3／20／22；独立核验模块、关键完整PURL和版本。此结果不混入静态JDK17／Linux及未知目标矩阵。
+- 已更新根README、Maven说明、脚本说明和样本README，给出日常离线、可选公网及可选原生命令入口。未执行全仓／race测试、远端CI或新一轮旧引擎采集；保留上一轮冻结旧引擎人工差异记录。
+
+证据根目录为C:/ISEC/Deving/scago-acceptance-20261230/maven-input-fixtures-mirror-knh1fxyv，online.log／online-execution.json记录公网验收，evidence/online保留18组结果，windows-relocated*和linux-relocated*记录迁移验收，native-online*及public-command-*保存三项目命令结果，native-inspect保留同一缺失缓存下的裁剪输入／完整检出诊断。首次Central失败目录maven-input-fixtures-shz2vfko及native*离线失败记录另保留。
+
+边界：公网响应可变化或限流，不承诺历史字节复现；需要稳定语义的日常测试继续使用受控仓库。依赖真实源码文件、动态生成模块或构建步骤的项目需另行提供输入和验收，不把这些裁剪样本当成可构建源码。其他两个额外公共项目的历史显式检出测试不在本次九项目迁移范围。未知扩展及真正未穷尽输入仍可partial；schema、默认限制、旧引擎独立性及多生态分析SDK接入边界均未改变。当前分支交付不含合并、推送、发布或TanSpec分析SDK接入。

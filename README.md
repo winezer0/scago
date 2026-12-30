@@ -162,4 +162,4 @@ python -B -m unittest discover -s scripts -p 'test_*.py'
 
 测试覆盖持久化复读、有效期边界、404、强制刷新、条件请求、并发锁、认证隔离、重定向、取消、损坏条目和容量淘汰。扫描引擎的 CLI、SDK 及平台集成回归在各消费项目中执行。
 
-CI 在 Windows／Linux 上以 Go1.25.5 和 stable 执行上述定向回归。原生 Maven 合成测试需显式启用，固定公共项目验收也独立选择；工具准备、环境参数与冻结证据说明见 [验收脚本](scripts/README.md#跨平台-maven-启动验收)。本地通过不代表远端 Actions 已运行。
+CI 在 Windows／Linux 上以 Go1.25.5 和 stable 执行上述定向回归。九项目的POM、必要配置及Wrapper保存在[vulndemo/maven](vulndemo/maven/README.md)，每日校验摘要并验证移动路径后的CLI，不依赖原验收机器。公共仓库回归和原生Maven执行分别显式开启；工具准备及环境参数见[验收脚本](scripts/README.md#跨平台-maven-启动验收)。本地通过不代表远端 Actions 已运行。

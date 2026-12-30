@@ -5,7 +5,6 @@ import (
 	"context"
 	"encoding/json"
 	"os"
-	"os/exec"
 	"path/filepath"
 	"strings"
 	"testing"
@@ -17,10 +16,7 @@ import (
 // These are additional immutable public-source cases, including honest partial
 // controls. Daily tests remain independent of network access and old engines.
 func TestPublicAdditionalProjects(t *testing.T) {
-	root := os.Getenv("SCAGO_PUBLIC_MAVEN_SOURCES")
-	if root == "" {
-		t.Skip("set SCAGO_PUBLIC_MAVEN_SOURCES to the pinned checkout directory")
-	}
+	root := publicMavenSources(t)
 	repository := os.Getenv("SCAGO_PUBLIC_MAVEN_REPO")
 	if repository == "" {
 		repository = centralURL
@@ -30,18 +26,7 @@ func TestPublicAdditionalProjects(t *testing.T) {
 			ctx, cancel := context.WithTimeout(context.Background(), 8*time.Minute)
 			defer cancel()
 			checkout := filepath.Join(root, project.name)
-			for _, check := range []struct {
-				args []string
-				want string
-			}{
-				{[]string{"rev-parse", "HEAD"}, project.commit},
-				{[]string{"status", "--porcelain=v1", "--untracked-files=all", "--ignored=matching"}, ""},
-			} {
-				data, err := exec.CommandContext(ctx, "git", append([]string{"-C", checkout}, check.args...)...).CombinedOutput()
-				if err != nil || strings.TrimSpace(string(data)) != check.want {
-					t.Fatalf("checkout verification: %v %s", err, data)
-				}
-			}
+			defer verifyPublicProject(t, root, project.name, project.commit)()
 			temp := t.TempDir()
 			environment, output := filepath.Join(temp, "environment.json"), filepath.Join(temp, "result.json")
 			if err := os.WriteFile(environment, []byte(`{"jdk":"17","os":{"name":"Linux","arch":"amd64"}}`), 0600); err != nil {

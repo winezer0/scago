@@ -5,10 +5,8 @@ import (
 	"context"
 	"encoding/json"
 	"os"
-	"os/exec"
 	"path/filepath"
 	"slices"
-	"strings"
 	"testing"
 	"time"
 
@@ -16,32 +14,29 @@ import (
 )
 
 // TestPublicCommandProjects executes inspection goals only for explicitly opted-in,
-// pinned clean public sources. Native JVM/OS selection stays independent of the
+// pinned dependency inputs. Native JVM/OS selection stays independent of the
 // static two-environment regression and its old-engine comparison artifacts.
 func TestPublicCommandProjects(t *testing.T) {
 	root := os.Getenv("SCAGO_PUBLIC_MAVEN_COMMAND_SOURCES")
 	if root == "" {
-		t.Skip("explicit public native-command source root is not configured")
+		if os.Getenv("SCAGO_PUBLIC_MAVEN_COMMAND") != "1" {
+			t.Skip("set SCAGO_PUBLIC_MAVEN_COMMAND=1 to execute Maven on project-contained inputs")
+		}
+		root = publicFixtureRoot(t)
 	}
 	for _, project := range publicSourceProjects()[:3] {
 		t.Run(project.name, func(t *testing.T) {
 			ctx, cancel := context.WithTimeout(context.Background(), 8*time.Minute)
 			defer cancel()
 			source := filepath.Join(root, project.name)
-			git := func(arguments ...string) string {
-				t.Helper()
-				output, err := exec.CommandContext(ctx, "git", append([]string{"--no-optional-locks", "-C", source}, arguments...)...).CombinedOutput()
+			defer verifyPublicProject(t, root, project.name, project.commit)()
+			directory := t.TempDir()
+			if outputRoot := os.Getenv("SCAGO_MAVEN_COMMAND_ORACLE_OUTPUT"); outputRoot != "" {
+				var err error
+				directory, err = os.MkdirTemp(outputRoot, "public-command-"+project.name+"-")
 				if err != nil {
-					t.Fatalf("source verification: %v", err)
+					t.Fatal(err)
 				}
-				return strings.TrimSpace(string(output))
-			}
-			if git("rev-parse", "HEAD") != project.commit || git("status", "--porcelain=v1", "--untracked-files=all", "--ignored=matching") != "" {
-				t.Fatal("source must be pinned and clean")
-			}
-			directory, err := os.MkdirTemp(os.Getenv("SCAGO_MAVEN_COMMAND_ORACLE_OUTPUT"), "public-command-"+project.name+"-")
-			if err != nil {
-				t.Fatal(err)
 			}
 			filename := filepath.Join(directory, "result.json")
 			arguments := []string{"-path", source, "-out", filename, "-format", inventory.FormatResultJSON, "-maven-command", "-maven-home", os.Getenv("SCAGO_MAVEN_COMMAND_ORACLE_HOME"), "-java-executable", os.Getenv("SCAGO_MAVEN_COMMAND_ORACLE_JAVA"), "-allow-project-repositories", "-timeout", "8m"}
@@ -53,7 +48,7 @@ func TestPublicCommandProjects(t *testing.T) {
 			}
 			var stdout, stderr bytes.Buffer
 			code := execute(ctx, arguments, &stdout, &stderr)
-			if err = os.WriteFile(filepath.Join(directory, "stderr.log"), stderr.Bytes(), 0600); err != nil {
+			if err := os.WriteFile(filepath.Join(directory, "stderr.log"), stderr.Bytes(), 0600); err != nil {
 				t.Fatal(err)
 			}
 			var result inventory.Result
@@ -77,9 +72,6 @@ func TestPublicCommandProjects(t *testing.T) {
 			assertPublicNativeIdentities(t, view.Document, project.name)
 			assertPublicNativeModules(t, result.Document, project)
 			assertSourceGraphContexts(t, result.Document)
-			if git("status", "--porcelain=v1", "--untracked-files=all", "--ignored=matching") != "" {
-				t.Fatal("native execution changed source checkout")
-			}
 			t.Logf("commit=%s native=%s/JDK%s candidates=%d dependencies=%d evidence=%s", project.commit, result.Document.Resolution.Maven.Command.MavenVersion, result.Document.Resolution.Maven.Command.JavaVersion, len(result.Document.Components), len(view.Document.Components), directory)
 		})
 	}

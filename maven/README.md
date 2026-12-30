@@ -212,7 +212,7 @@ go test ./cmd/scago -run '^TestPublicRepository$' -v -count=1
 
 2026-12-28，显式 Aliyun Central 镜像，已发布 POM 验收：JUnit 4.13.2 完整，2 组件/3 关系；Commons Lang 3.14.0 完整，20 组件/33 关系，原先四处依赖构建扩展保留为信息，provided 路径投影仍完整；Guava 33.2.1-jre 完整，6 组件/6 关系，bundle 能力通过实际 POM/JAR 摘要验证。JUnit/Guava 断言完整组件身份集合，Guava 另断言唯一能力诊断及三份证据。Central 先前重试出现 HTTP 429，不能将镜像结果冒称 Central 稳定验收通过。
 
-完整源码验收由 `cmd/scago/public_sources_test.go` 固定提交；与上述已发布 POM 用例分别运行。将以下仓库检出到同一目录下的指定子目录，使用测试中记录的完整 commit，保持工作树干净（含忽略文件）。测试只读取源码，输出和环境文件写到临时目录。
+项目依赖输入验收由 `cmd/scago/public_sources_test.go` 固定来源提交；与上述已发布 POM 用例分别运行。默认直接读取[项目内样本](../vulndemo/maven/README.md)，保留原POM目录关系、必要配置和Wrapper，不需要完整源码或额外Git检出。测试校验来源和原始文件摘要，输出和环境文件写到临时目录。
 
 以下历史规模使用 POM 范围；当前用例先验证完整工具身份及证据，再显式排除工具核对这些原断言。默认输出新增工具，最新完整规模见本节末尾。
 
@@ -224,12 +224,12 @@ go test ./cmd/scago -run '^TestPublicRepository$' -v -count=1
 | `guava` / [google/guava](https://github.com/google/guava) | `0c33dd12b193` | 6 | 104 / 143 / 259 | complete，保留 bundle packaging 和实际验证证据 |
 
 ```powershell
-$env:SCAGO_PUBLIC_MAVEN_SOURCES="C:\ISEC\Deving\scago-acceptance-20261228"
+$env:SCAGO_PUBLIC_MAVEN_SOURCES=""
 $env:SCAGO_PUBLIC_MAVEN_REPO="https://maven.aliyun.com/repository/central"
 go test ./cmd/scago -run '^TestPublicSourceProjects$' -v -count=1
 ```
 
-上述源码结果均固定目标 JDK 17、Linux/amd64、无额外显式 profile/用户属性，通过真实 CLI 执行路径保存并校验读回。测试断言提交和干净工作树、模块身份/版本集合、图边不跨模块/条件、源码 reactor 证据、直接 optional 与传递 scope、路径排除，以及 HttpCore 的同深度先声明版本获胜。Guava 另验 bundle packaging、唯一能力诊断及发布 POM/JAR 证据。数量是已观察的回归基线，不作为唯一正确性依据。原始可执行 CLI 结果保存在上述验收目录、各 checkout 之外。四个项目已完成冻结旧引擎的公共仓库隔离采集，身份、profile 状态和共享图表达差异及边界见 [implementation-notes.md](../implementation-notes.md)。其他扩展和未覆盖 Maven 语义仍保留后续验收。
+上述源码结果均固定目标 JDK 17、Linux/amd64、无额外显式 profile/用户属性，通过真实 CLI 执行路径保存并校验读回。测试核验样本来源提交及原始文件摘要（可选完整检出另核验Git提交和干净状态）、模块身份/版本集合、图边不跨模块/条件、源码 reactor 证据、直接 optional 与传递 scope、路径排除，以及 HttpCore 的同深度先声明版本获胜。Guava 另验 bundle packaging、唯一能力诊断及发布 POM/JAR 证据。数量是已观察的回归基线，不作为唯一正确性依据。原始可执行 CLI 结果保存在上述验收目录、各 checkout 之外。四个项目已完成冻结旧引擎的公共仓库隔离采集，身份、profile 状态和共享图表达差异及边界见 [implementation-notes.md](../implementation-notes.md)。其他扩展和未覆盖 Maven 语义仍保留后续验收。
 
 2026-12-29 同一组固定提交另通过 `TestPublicWorkspaceProjects` 的保存读回：JUnit、Commons Lang、HttpCore 的图规模维持上表；Guava 为 complete，5 个入口、14 个源模块、102 个外部组件、211 个节点、380 条关系。新增入口为 Android reactor 和三个 futures 辅助项目。failureaccess 1.0.2、listenablefuture 9999 的身份同时具备源项目及被依赖实例，外部列表少 2 项不表示丢失依赖；测试要求被消费的 failureaccess 仍引用发布 POM，不能借用独立 futures 源码。Android/JRE 源码及入口/模块/条件边界都有断言。
 
@@ -237,7 +237,7 @@ go test ./cmd/scago -run '^TestPublicSourceProjects$' -v -count=1
 go test ./cmd/scago -run '^TestPublicWorkspaceProjects$' -v -count=1
 ```
 
-上述网络测试需要同样的 `SCAGO_PUBLIC_MAVEN_SOURCES` 和显式镜像配置。日常 `workspace_test.go` 和 CLI 仓库测试使用内存文件或受控 HTTP，覆盖 inactive profile、父/用户属性、相对和自定义 XML 模块、嵌套独立入口、同 GAV BOM 隔离、共享模块实例、循环及局部失败、读取权限/解析限制、取消、核心扩展调用范围、图保留上限及 JSON 状态拒伪。没有通用跨生态发现器或旧引擎替换。
+上述网络测试只需显式镜像配置，默认使用仓库内样本；`SCAGO_PUBLIC_MAVEN_SOURCES`仍可选覆盖为原固定提交的完整干净检出。日常 `workspace_test.go` 和 CLI 仓库测试使用内存文件或受控 HTTP，覆盖 inactive profile、父/用户属性、相对和自定义 XML 模块、嵌套独立入口、同 GAV BOM 隔离、共享模块实例、循环及局部失败、读取权限/解析限制、取消、核心扩展调用范围、图保留上限及 JSON 状态拒伪。项目内样本另有每日摘要校验及迁移路径后的真实CLI回归。
 
 2026-12-29 新增 `TestPublicAdditionalProjects`，仍使用相同环境和公开镜像，从 CLI 保存并读回完整 Result：
 
@@ -353,7 +353,8 @@ go test ./internal/mavenlaunch ./mavenexec ./cmd/scago -run '^(TestWindowsJavaAr
 真实公共项目命令验收可显式开启，不作为日常测试前提：
 
 ```powershell
-$env:SCAGO_PUBLIC_MAVEN_COMMAND_SOURCES="C:\ISEC\Deving\scago-acceptance-20261228"
+$env:SCAGO_PUBLIC_MAVEN_COMMAND_SOURCES=""
+$env:SCAGO_PUBLIC_MAVEN_COMMAND="1"
 $env:SCAGO_PUBLIC_MAVEN_COMMAND_SETTINGS="C:\tasks\settings.xml"
 $env:SCAGO_MAVEN_COMMAND_ORACLE_HOME="C:\tools\apache-maven-3.9.9"
 $env:SCAGO_MAVEN_COMMAND_ORACLE_JAVA="C:\tools\jdk21\bin\java.exe"
@@ -362,4 +363,6 @@ $env:SCAGO_MAVEN_COMMAND_ORACLE_OUTPUT="C:\tasks\new-evidence"
 go test ./cmd/scago -run '^TestPublicCommandProjects$' -v -count=1 -timeout=20m
 ```
 
-源码根目录包含固定提交的 junit4、commons-lang 子目录；settings 显式提供测试仓库路由。当前 Maven 3.9.9/JDK21.0.3 的两个项目均 complete，经 64 份摘要验证冻结响应再回放无缺失请求，JUnit 保留 3 候选（含 Wrapper）、Commons Lang 保留 20 候选。完整 PURL/版本人工核对与静态候选一致，原生与静态的目标上下文和声明证据分别表达；原始产物见外部 maven-completion-command-public*，详细根因及验证边界见实施记录。
+当前默认读取项目内JUnit、Commons Lang、HttpCore依赖输入；可选覆盖目录须包含对应的完整固定提交。settings显式提供测试仓库路由。2026-12-30在Maven3.9.9／JDK21.0.3和显式公共镜像下，三项目均complete，分别保留3（含Wrapper）、20、22项候选，关键身份、版本及模块断言通过。普通测试不会运行Maven。
+
+此前两个项目的64份响应冻结回放属于历史验收，原始产物保留在外部maven-completion-command-public*；当前测试集不依赖该快照。原生与静态的目标上下文和声明证据分别表达；失败原因及验证边界见[实施记录](../implementation-notes.md)。
