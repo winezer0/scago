@@ -120,6 +120,18 @@ func TestCLIInactivePOMSelectionPersistsWithoutCoverageFailure(t *testing.T) {
 			if err != nil {
 				t.Fatal(err)
 			}
+			var wire struct {
+				SchemaVersion string `json:"schema_version"`
+				Document      struct {
+					SchemaVersion string `json:"schema_version"`
+				} `json:"document"`
+			}
+			if err := json.Unmarshal(data, &wire); err != nil {
+				t.Fatal(err)
+			}
+			if wire.SchemaVersion != "1.6" || (format == inventory.FormatResultJSON && wire.Document.SchemaVersion != "1.6") {
+				t.Fatalf("unexpected CLI schema: %+v", wire)
+			}
 			var doc inventory.Document
 			if format == inventory.FormatResultJSON {
 				var result inventory.Result

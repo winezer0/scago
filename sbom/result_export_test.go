@@ -2,6 +2,7 @@ package sbom
 
 import (
 	"encoding/json"
+	"errors"
 	"reflect"
 	"strings"
 	"testing"
@@ -126,6 +127,23 @@ func TestThirdPartyCycloneDXPropertiesCannotChangeMatchingCandidates(t *testing.
 				}
 			})
 		}
+	}
+}
+
+func TestStandardExportsRejectObsoleteInventorySchema(t *testing.T) {
+	for _, schema := range []string{"1.0", "1.1", "1.2", "1.3", "1.4", "1.5"} {
+		t.Run(schema, func(t *testing.T) {
+			document := Document{SchemaVersion: schema, Components: []Component{{PURL: "pkg:maven/fixture/library@1", Version: "1", Ecosystem: "Maven"}}}
+			if _, err := MarshalCycloneDX(document); !errors.Is(err, inventory.ErrSchema) {
+				t.Fatalf("old document converted: %v", err)
+			}
+			if _, err := MarshalCycloneDXResult(inventory.Result{Document: document, Status: inventory.StatusComplete}); !errors.Is(err, inventory.ErrSchema) {
+				t.Fatalf("old result converted: %v", err)
+			}
+			if document.SchemaVersion != schema {
+				t.Fatal("historical input modified")
+			}
+		})
 	}
 }
 

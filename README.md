@@ -28,7 +28,7 @@ Maven 消费依赖时支持 `distributionManagement/relocation`：先确定迁�
 
 重定位链的别名共同参与模块内冲突仲裁，重选版本后核验新描述文件及闭包；获胜声明决定路径排除，第一条直接声明决定直接 scope。互斥硬范围保留未知版本和诊断，不发布任意旧版本的后代。原生 Maven 合成用例、继承/BOM/profile/多模块交叉场景及外部 SDK 调用已加入针对性验收。
 
-内部清单/结果 JSON 当前使用 schema `1.5`：在独立图归属、实例直接性与解析上下文基础上，保留类型化 JVM/Linux 目标事实和实例用途，并记录有效探索和累计元数据限制。拒绝读取或重新发布 1.0/1.1/1.2/1.3/1.4，不提供自动转换；按本轮选择保留历史原始产物，需要当前契约时重新分析。`inventory.DeclarationResolutions` 返回核验后的最终组件身份和版本；SDK/CLI 消费方应固定包含该契约的版本，详见 [公共清单契约](inventory/README.md)。
+内部清单/结果 JSON 当前使用 schema `1.6`：在独立图归属、实例直接性与解析上下文基础上，保留类型化 JVM/Linux 目标事实和实例用途，并记录有效探索和累计元数据限制。1.6 同时标记按实例角色保留审计候选的语义保证：同身份的项目根不排除范围内消费实例。拒绝读取或重新发布 1.0/1.1/1.2/1.3/1.4/1.5，不提供自动转换；按本轮选择保留历史原始产物，需要当前契约时重新分析。`inventory.DeclarationResolutions` 返回核验后的最终组件身份和版本；SDK/CLI 消费方应固定包含该契约的版本，详见 [公共清单契约](inventory/README.md)。
 
 Maven 以必要覆盖优先。探索上限可由 SDK/CLI 配置；整次分析默认允许累计读取 1 GiB、保留原始输入逻辑字节 512 MiB，作为异常保护，不代表进程内存上限。失败读取和重试计入读取量，已接受的原始资源按来源在任务内冻结，复用不重复计量；各条件分支独立构建有效模型。达到限制时保留已确认组件、版本、条件及路径，明确报告 partial；入口尚无有效事实时仍遵守原有失败/退出语义。已有模型、深度和图记录限制继续有效。参数与边界见 [Maven 说明](maven/README.md)。
 
@@ -107,7 +107,7 @@ TanSpec、MurphySec 和 OpenSCA 继续按既有边界复用公共数据结构及
 
 命令模式使用实际 Java/JDK/OS，而非模拟静态目标；环境输入只接受显式 profiles/properties，静态目标事实和模型探索限制不能直接传给命令模式。`mavenconfig` 的 Go HTTP 客户端、Fetch/Versions/Local 元数据回调不参与 Maven 的原生网络；命令侧代理、认证、镜像与离线设置来自同一 SettingsDocument，定制元数据应提供 Maven 仓库或 LocalRepository FS。仓库次序遵循原生模型，`-repo` 不隐式屏蔽其 super POM 仓库；需要全量路由时使用显式 mirror。标准 Maven 启动器读取私有源码副本中的 `.mvn/maven.config`、`.mvn/jvm.config`，文件进入源码摘要，不再因文件存在而报告覆盖缺口；源码中的 Wrapper 工具沿用同一观察器保留为审计候选。
 
-命令进程继承实际主机环境并接受 `mavenexec.Options.Environment` 显式覆盖；接受时冻结环境值、清空继承的 Maven/JVM 启动注入变量，仅将其摘要纳入配置指纹，不在公开结果保存环境值。启动时固定私有项目根目录、HOME／USERPROFILE 及 JVM 默认 user.home，禁用主机 Maven RC，并显式指定任务 settings／可写仓库。`resolution.maven.command.executable` 记录选中的 Maven 启动器；命令策略为 `scago-maven-command/v3`，完整结果仍为开发中的 schema 1.5。Windows 使用系统 cmd 调用 mvn.cmd，Unix 直接调用 mvn，生命周期均由 processkit 管理。Windows 命令受标准 cmd 长度与换行限制，不能表达的参数不会被静默截断。调用方应在分析期间保持进程环境稳定。私有源码副本是写入隔离措施，不是项目插件的安全沙箱。
+命令进程继承实际主机环境并接受 `mavenexec.Options.Environment` 显式覆盖；接受时冻结环境值、清空继承的 Maven/JVM 启动注入变量，仅将其摘要纳入配置指纹，不在公开结果保存环境值。启动时固定私有项目根目录、HOME／USERPROFILE 及 JVM 默认 user.home，禁用主机 Maven RC，并显式指定任务 settings／可写仓库。`resolution.maven.command.executable` 记录选中的 Maven 启动器；命令策略为 `scago-maven-command/v3`，完整结果为开发中的 schema 1.6。Windows 使用系统 cmd 调用 mvn.cmd，Unix 直接调用 mvn，生命周期均由 processkit 管理。Windows 命令受标准 cmd 长度与换行限制，不能表达的参数不会被静默截断。调用方应在分析期间保持进程环境稳定。私有源码副本是写入隔离措施，不是项目插件的安全沙箱。
 
 每个命令入口分两次执行检查：先采集有效 POM 与实际选中树，再采集详细路径树。选中树确定组件版本；详细树中的重复实例按模块、版本、有效 scope 和 optional 状态合成依赖图。同一制品变体的冲突入边指向已确认的选中版本，淘汰版本及其子树不成为候选，并保留原生仲裁证据。两次执行共用任务超时及每入口累计树字节限制；不增加默认上限。详细树缺失、失败、超限或无法校验时，保留已确认候选、scope 和直接性，仅保留已证明的直接路径并报告 `partial`，避免范围过滤因不完整路径漏掉运行时组件。
 

@@ -108,19 +108,19 @@ func TestGraphOwnershipIsValidatedAtReadAndBinding(t *testing.T) {
 	}
 }
 
-func TestSchema15RejectsOldDocumentsAndResults(t *testing.T) {
+func TestSchema16RejectsOldDocumentsAndResults(t *testing.T) {
 	result, err := (Result{Document: Document{Components: []Component{{PURL: "pkg:maven/g/library@1"}}}}).Normalize()
 	if err != nil {
 		t.Fatal(err)
 	}
-	if result.SchemaVersion != "1.5" || result.Document.SchemaVersion != "1.5" {
+	if result.SchemaVersion != "1.6" || result.Document.SchemaVersion != "1.6" {
 		t.Fatal("unexpected wire schema")
 	}
 	data, err := json.Marshal(result)
 	if err != nil {
 		t.Fatal(err)
 	}
-	for _, schema := range []string{"1.0", "1.1", "1.2", "1.3", "1.4"} {
+	for _, schema := range []string{"1.0", "1.1", "1.2", "1.3", "1.4", "1.5"} {
 		t.Run(schema, func(t *testing.T) {
 			changed := bytes.ReplaceAll(data, []byte(`"schema_version":"`+SchemaVersion+`"`), []byte(`"schema_version":"`+schema+`"`))
 			var restored Result
@@ -138,6 +138,50 @@ func TestSchema15RejectsOldDocumentsAndResults(t *testing.T) {
 			}
 			if _, err := Unmarshal(raw); !errors.Is(err, ErrSchema) {
 				t.Fatalf("old document accepted: %v", err)
+			}
+			old := result
+			old.Document = document
+			if _, err := json.Marshal(old); !errors.Is(err, ErrSchema) {
+				t.Fatalf("old result republished: %v", err)
+			}
+			if _, err := old.ForScope(Scope{DirectOnly: true}); !errors.Is(err, ErrSchema) {
+				t.Fatalf("old result projected as current: %v", err)
+			}
+		})
+	}
+}
+
+func TestSchema16RejectsMixedEnvelopeWithoutChangingReceiver(t *testing.T) {
+	result := moduleContract(t)
+	before, err := json.Marshal(result)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, test := range []struct{ name, outer, inner string }{
+		{"old envelope", "1.5", "1.6"},
+		{"old document", "1.6", "1.5"},
+		{"both old", "1.5", "1.5"},
+	} {
+		t.Run(test.name, func(t *testing.T) {
+			doc := result.Document
+			doc.SchemaVersion = test.inner
+			wire := struct {
+				SchemaVersion string   `json:"schema_version"`
+				Origin        Origin   `json:"origin"`
+				Status        string   `json:"status"`
+				Document      Document `json:"document"`
+			}{test.outer, result.Origin, result.Status, doc}
+			data, err := json.Marshal(wire)
+			if err != nil {
+				t.Fatal(err)
+			}
+			restored := result
+			if err := json.Unmarshal(data, &restored); !errors.Is(err, ErrSchema) {
+				t.Fatalf("mixed contract accepted: %v", err)
+			}
+			after, err := json.Marshal(restored)
+			if err != nil || !bytes.Equal(before, after) {
+				t.Fatal("failed decode changed prior result", err)
 			}
 		})
 	}

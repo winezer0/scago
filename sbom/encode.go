@@ -2,9 +2,11 @@ package sbom
 
 import (
 	"encoding/json"
-	"github.com/winezer0/scago/inventory"
+	"fmt"
 	"sort"
 	"strconv"
+
+	"github.com/winezer0/scago/inventory"
 	"strings"
 )
 
@@ -46,7 +48,12 @@ type cycloneDXDependency struct {
 }
 
 // MarshalCycloneDX writes the normalized component inventory as CycloneDX JSON.
+// An omitted schema uses the current contract; an obsolete schema returns
+// inventory.ErrSchema instead of converting a historical document.
 func MarshalCycloneDX(document Document) ([]byte, error) {
+	if document.SchemaVersion != "" && document.SchemaVersion != inventory.SchemaVersion {
+		return nil, fmt.Errorf("%w: %q", inventory.ErrSchema, document.SchemaVersion)
+	}
 	return json.Marshal(cycloneDXProjection(document))
 }
 

@@ -24,7 +24,7 @@ MAX_LOG_BYTES = 8 << 20
 INVENTORY_NAME = "result.inventory.json"
 # Frozen scanners retain their original wire contract; the candidate is checked
 # independently. Never relabel or deserialize old artifacts with candidate rules.
-INVENTORY_SCHEMAS = {"opensca": "1.0", "murphysec": "1.0", "scago": "1.5"}
+INVENTORY_SCHEMAS = {"opensca": "1.0", "murphysec": "1.0", "scago": "1.6"}
 RUN_VERSION = 2
 MODE_BASELINE = "baseline_capture"
 MODE_CANDIDATE = "candidate_capture"

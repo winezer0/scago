@@ -2,7 +2,7 @@
 
 `github.com/winezer0/scago/inventory` 拥有与平台无关的模型、确定性身份、来源绑定、合并、图引用校验和 JSON 保存读回。`github.com/winezer0/scago/sbom` 拥有 CycloneDX JSON/XML、SPDX JSON/Tag-Value 导入与 CycloneDX JSON 导出。`github.com/winezer0/scago/versionaudit` 提供共享声明解析、版本比较、具体版本校验、显式端点候选和目录缓存工具；`github.com/winezer0/scago/versionaudit/mavenversion` 提供 Maven 原生硬约束解析、满足性判断和普通版本偏好。依赖方向为 Maven 子包调用通用包，通用包不依赖子包。原生图遍历、版本目录配置、审计策略、漏洞匹配、数据库、权限和任务调度由调用方负责。
 
-内部格式为 `scago-inventory-json`，`schema_version` 为 `1.5`，Result 信封使用相同版本。`Unmarshal` 拒绝其他版本、悬空引用、跨图关系和超出图预算的输入；HTTP/CLI 适配器还须限制原始字节数。拒绝读取或重新发布 1.0/1.1/1.2/1.3/1.4，不提供自动转换，当前消费需重新分析；本轮保留历史 scago 原始产物，冻结 OpenSCA/MurphySec 结果仍按各自契约保存。标准 SBOM 经过导入转换进入该格式，不使用平台专属属性作为事实。
+内部格式为 `scago-inventory-json`，`schema_version` 为 `1.6`，Result 信封使用相同版本。`Unmarshal` 拒绝其他版本、悬空引用、跨图关系和超出图预算的输入；HTTP/CLI 适配器还须限制原始字节数。拒绝读取或重新发布 1.0/1.1/1.2/1.3/1.4/1.5，不提供自动转换，当前消费需重新分析；本轮保留历史 scago 原始产物，冻结 OpenSCA/MurphySec 结果仍按各自契约保存。标准 SBOM 经过导入转换进入该格式，不使用平台专属属性作为事实。
 
 ## 身份标识
 
@@ -94,7 +94,7 @@ OpenSCA 的 `TaskResult.InventoryResult(limits)` 与 MurphySec 的 `Result.Inven
 
 有实例图时，`ForMatching` 按实例角色选择候选：纯项目根不参与匹配；同身份存在依赖实例时，从统一事实中恢复其版本化候选，包括 reactor 消费实例以及来源未知的依赖实例。不根据模型来自源码还是仓库推断审计资格，也不声称组件实际部署。先调用 `Result.ForScope` 后再生成候选，已排除的消费实例不会被同身份项目根恢复。根的去版本展示使用独立组件引用，保留消费实例原有版本、ID、声明、条件和路径；不同源版本可共享去版本的根展示事实，其图实例仍各自独立。无实例图时维持原有包级根排除兼容行为，不凭 PURL 构造消费证据。
 
-此项修复改变匹配候选范围，不改变完整 Document 的事实归类和 schema 1.5，不新增来源字段或查询入口。消费方应使用 `ForMatching` 的结果，不应以 `Document.Components` 直接代替审计候选；组件事实可能存于 `ProjectComponents`。标准导出分别保留根及消费实例的 `bom-ref`，普通第三方 SBOM 无需增加扩展。
+此项修复改变匹配候选范围，不改变完整 Document 的事实归类，不新增来源字段或查询入口。schema 1.6 标记按实例角色保留候选的语义保证；即使字段结构相同，1.5 结果也不能视为具备该保证。消费方应使用 `ForMatching` 的结果，不应以 `Document.Components` 直接代替审计候选；组件事实可能存于 `ProjectComponents`。标准导出分别保留根及消费实例的 `bom-ref`，普通第三方 SBOM 无需增加扩展。
 
 `sbom.MarshalCycloneDX(document)` 继续只投影文档，不推断执行状态。`sbom.MarshalCycloneDXResult(result)` 校验 Result 后复用同一投影，增加小型生产者摘要：`scago:analysis-status`、`scago:audit-scope`（Scope JSON）、`scago:projection`（inventory / conditional-candidates）、`scago:full-result-format`，以及存在缺口时的 `scago:incomplete-reasons`（诊断码 JSON 数组）。不把全部 Result 嵌入 properties，不宣称标准格式可恢复条件或执行上下文。完整审计依据仍为 Result JSON；complete 候选汇总也不证明所有组件同时部署。
 
@@ -102,11 +102,13 @@ OpenSCA 的 `TaskResult.InventoryResult(limits)` 与 MurphySec 的 `Result.Inven
 
 13 类生态身份与限定符回归位于 `sbom/ecosystem_test.go`。导入能力不等于生态解析、范围解释或版本目录能力；这些能力由消费项目逐项登记。
 
-此前 1.3 开发阶段统一 SDK 结构时，ResolutionContext 已拒绝未发布的平铺草稿及未知上下文字段，防止环境信息被静默忽略。当前契约为 1.5，旧版本整体拒绝，历史原始产物继续保留，需当前结构时重新分析。完整 Maven 环境位于 `resolution.maven.environment`；这不是旧版 JSON 迁移支持。
+此前 1.3 开发阶段统一 SDK 结构时，ResolutionContext 已拒绝未发布的平铺草稿及未知上下文字段，防止环境信息被静默忽略。当前契约为 1.6，旧版本整体拒绝，历史原始产物继续保留，需当前结构时重新分析。完整 Maven 环境位于 `resolution.maven.environment`；这不是旧版 JSON 迁移支持。
 
-### Maven 命令上下文（1.5）
+### Maven 命令上下文（1.5 引入，当前契约 1.6）
 
-`resolution.maven.mode=command` 与 static 独立。`command` 记录真实 executable、固定插件、Maven/Java 版本、已知 OS、聚合执行退出码及有效 timeout_nanos/max_tree_bytes/max_tree_depth；负数限制拒绝读取。外部引擎未提供的事实可保持未知，不能填入静态假设。命令模式不要求静态探索和累计元数据配置；公共图上限仍记录在 ResolutionContext.Limits。源码 Wrapper 的观察事实可以附着原生图，仍标明声明版本来源和 build_tool 用途，不冒充原生解析版本。schema 继续为已确认的 1.5；旧版拒绝读取，历史产物保留。
+`resolution.maven.mode=command` 与 static 独立。`command` 记录真实 executable、固定插件、Maven/Java 版本、已知 OS、聚合执行退出码及有效 timeout_nanos/max_tree_bytes/max_tree_depth；负数限制拒绝读取。外部引擎未提供的事实可保持未知，不能填入静态假设。命令模式不要求静态探索和累计元数据配置；公共图上限仍记录在 ResolutionContext.Limits。源码 Wrapper 的观察事实可以附着原生图，仍标明声明版本来源和 build_tool 用途，不冒充原生解析版本。当前 schema 为 1.6；命令上下文字段不变，旧版拒绝读取，历史产物保留。
+
+Document 与 Result 的读取、序列化、Result 范围投影和 CycloneDX 导出均拒绝显式声明的旧内部版本。Go 构造阶段可省略版本，由当前契约补齐；这不提供旧 JSON 转换。外层与内层版本必须一致，失败读取不覆盖原接收值。第三方 CycloneDX 的 `specVersion: 1.5` 属于另一协议，仍可正常导入，不能与 scago 内部 schema 混淆。
 
 ### Maven 探索与累计元数据配置（1.4）
 

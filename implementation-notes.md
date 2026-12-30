@@ -1524,3 +1524,23 @@ Windows和WSL Ubuntu均显式使用Go1.25.5，执行go test -p=2 -mod=readonly .
 Maven README记录能力／验收边界；下一生态沿既有方案优先npm锁文件图，再扩展pnpm／Yarn。npmsource目前只有来源身份与归档读取，不代表锁图已实现。具体版本范围在下一轮实施前确认，解析逻辑归生态包，公共事实继续复用inventory，不预建额外框架。发布、整体多生态SDK接入和漏洞数据库匹配仍未执行。
 
 证据根目录C:/ISEC/Deving/scago-acceptance-20261230/maven-audit-o7d4m17g，保留public与public-final两轮22份结果和审计视图、native-tests.log初轮失败及native-final-tests.log五项目通过记录、各次public-command-*结果、same-target-static两项目原始结果以及Windows／Linux定向测试日志。测试输入及代码入库，日志和实时仓库产物留在外部。本批留在独立分支等待用户确认合并，不自动发布、推送或删除工作树。
+
+## 2026-12-30 — schema 1.6 语义契约升级
+
+继续在独立worktree scago-maven-audit-completeness／分支feat/maven-audit-completeness实施，基线beb3977。用户指出匹配语义已经改变，随后确认开始更新。此前仅以字段未变为由保留1.5的判断不充分：共享结果版本还承载按实例角色保留候选的保证。保留1.5无法区分旧结果是否具备该保证；自动转换版本号也无法补证。因此升级至1.6，拒绝旧版，不提供迁移，历史原始产物继续保留；本节取代上一节关于不升级schema的决定，不回写历史验收记录。
+
+### 全链路变更及影响
+
+- inventory.SchemaVersion为唯一Go版本来源，Document／Result共用1.6；SDK构造、CLI两种内部JSON及静态／原生命令结果沿用该常量。未新增字段、公开接口、依赖或业务包，也未修改解析策略及Go最低版本。
+- 读取、重新发布和Result范围投影继续使用既有版本校验；补测1.0–1.5拒绝、外层1.5／内层1.6及反向组合、双层1.5，以及失败读取不覆盖原接收值。CLI实际写文件后直接检查外层及内层的1.6，再由正式读取器读回并核查未激活POM选择与覆盖状态。
+- 核查发现普通sbom.MarshalCycloneDX会直接经Normalize投影，显式旧Document版本可能被覆盖为当前版。入口现先检查版本并返回inventory.ErrSchema，避免旧内部结果经标准导出被静默重新发布；Result标准导出已通过Result.Normalize校验，无需新增第二套投影。Go构造值省略版本仍可用，不把构造器当作旧JSON迁移接口。
+- 采集脚本仅将scago契约升为1.6，冻结OpenSCA／MurphySec仍按1.0校验。三引擎与八种版本值（1.0至1.6及未知99）的测试检查有效／无效状态及原始JSON保持不变。manifest、采集报告和标准SBOM各有独立版本，不随内部schema变化。
+- 第三方CycloneDX specVersion=1.5及其XML命名空间仍受支持；原有导入与候选测试通过，未将该版本误当作旧scago结果拒绝。公共消费方需固定包含1.6契约的scago版本，旧结果需重新分析；本轮没有修改TanSpec、MurphySec或OpenSCA的模块依赖，也不代表全生态分析SDK已接入。
+
+### 验证及边界
+
+升级常量前，新版本断言失败，双层1.5仍被原读取器接受，确认回归可以发现遗漏升级。升级后Windows及WSL Ubuntu均实际使用GOTOOLCHAIN=go1.25.5，执行go test -p=2 -mod=readonly ./inventory ./sbom ./mavenconfig ./mavenrepo ./maven ./mavenexec ./cmd/scago -count=1 -cover -timeout=120s，同范围go vet -p=2 -mod=readonly通过。Windows覆盖率分别为88.1%、90.1%、85.6%、87.4%、93.8%、87.8%、85.9%；Linux前六包相同，CLI86.4%。实例角色、范围、候选幂等及内部JSON／标准导出往返的既有回归随上述包执行通过。
+
+python -B -m unittest discover -s scripts -p test_*.py共27项通过；gofmt与git diff --check通过。当前文档及采集版本引用同步核查；剩余1.5用于拒绝用例、历史说明、第三方CycloneDX或依赖版本，没有批量替换历史文件。未改动／删除testdata依赖输入或外部历史原始产物。
+
+本轮没有重跑上一节公共11项目22组及Windows原生五项目的网络验收，也未新增冻结响应、比较器或远端Actions运行。未执行全仓／race。结构与解析策略未变，本轮验收聚焦版本边界、保存读回及候选语义回归；保留上一轮真实项目证据，不冒称已重新生成1.6公共验收产物。仍留在独立分支，待用户确认合并；不自动推送、发布或删除工作树。
