@@ -16,6 +16,39 @@ import (
 	"github.com/winezer0/scago/sbom"
 )
 
+func TestCLIEmptyProductionAuditViews(t *testing.T) {
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, request *http.Request) {
+		if request.URL.Path == "/g/dev/1/dev-1.pom" {
+			fmt.Fprint(w, pom("dev", "1", ""))
+			return
+		}
+		http.NotFound(w, request)
+	}))
+	defer server.Close()
+	root := t.TempDir()
+	input := pom("app", "1", `<dependencies>`+dep("dev", "1", `<scope>test</scope>`)+`</dependencies>`)
+	if err := os.WriteFile(filepath.Join(root, "pom.xml"), []byte(input), 0600); err != nil {
+		t.Fatal(err)
+	}
+	var stdout, stderr bytes.Buffer
+	code := execute(context.Background(), []string{"-path", root, "-repo", server.URL, "-format", inventory.FormatResultJSON}, &stdout, &stderr)
+	var result inventory.Result
+	if err := json.Unmarshal(stdout.Bytes(), &result); err != nil {
+		t.Fatal(err)
+	}
+	if code != exitComplete || result.Status != inventory.StatusComplete || len(inventory.ForMatching(result.Document).Components) != 1 {
+		t.Fatalf("test-only analysis failed: exit=%d status=%s stderr=%s", code, result.Status, &stderr)
+	}
+	production, err := result.ForScope(inventory.Scope{ExcludeDev: true})
+	if err != nil || production.Status != inventory.StatusComplete || len(inventory.ForMatching(production.Document).Components) != 0 {
+		t.Fatalf("empty production scope changed: status=%s error=%v", production.Status, err)
+	}
+	assertPublicAuditViews(t, result, t.TempDir())
+	result.Status = inventory.StatusPartial
+	result.Diagnostics = append(result.Diagnostics, inventory.Diagnostic{Code: inventory.DiagnosticCoverageUnknown, Category: inventory.DiagnosticCoverage, CoverageImpact: inventory.CoverageIncomplete})
+	assertPublicAuditViews(t, result, t.TempDir())
+}
+
 // This exercises the actual CLI, persistence, declaration queries, audit scope
 // and standard export. Unknown target conditions must never discard a version
 // eligible for a downstream vulnerability query or combine mutually exclusive paths.
@@ -76,6 +109,14 @@ func TestCLIConditionalVersionsSurviveAuditViews(t *testing.T) {
 			assertAuditCandidates(t, inventory.ForMatching(result.Document), test.want)
 			assertConditionalLeafPaths(t, result.Document)
 			assertConditionalDeclarationQueries(t, result.Document)
+			assertPublicAuditViews(t, result, t.TempDir())
+			t.Run("unattributed coverage gap", func(t *testing.T) {
+				partial := result
+				partial.Status = inventory.StatusPartial
+				partial.Diagnostics = append([]inventory.Diagnostic(nil), result.Diagnostics...)
+				partial.Diagnostics = append(partial.Diagnostics, inventory.Diagnostic{Code: inventory.DiagnosticCoverageUnknown, Message: "Unresolved external metadata", Category: inventory.DiagnosticCoverage, CoverageImpact: inventory.CoverageIncomplete})
+				assertPublicAuditViews(t, partial, t.TempDir())
+			})
 			encoded, err := sbom.MarshalCycloneDX(result.Document)
 			if err != nil {
 				t.Fatal(err)

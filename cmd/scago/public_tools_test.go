@@ -5,8 +5,8 @@ import (
 	"testing"
 )
 
-// Keep the original POM acceptance unchanged while independently asserting the
-// newly audited tools and their entry/scenario occurrences from pinned sources.
+// Assert tools separately from ordinary dependencies, including their
+// entry/scenario occurrences for the pinned sources and target environment.
 func assertPublicToolScope(t *testing.T, result inventory.Result, name string, workspace bool) inventory.Result {
 	t.Helper()
 	expected := ""
@@ -29,7 +29,7 @@ func assertPublicToolScope(t *testing.T, result inventory.Result, name string, w
 		wantNodes = 4
 	case "spring-cloud-openfeign":
 		expected = "pkg:maven/org.apache.maven.wrapper/maven-wrapper@3.2.0"
-		wantNodes = 2
+		wantNodes = 1
 	}
 	components := map[string]inventory.Component{}
 	for _, component := range result.Document.Components {

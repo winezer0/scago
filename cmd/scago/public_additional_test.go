@@ -86,33 +86,31 @@ func TestPublicAdditionalProjects(t *testing.T) {
 				t.Fatalf("coverage diagnostics changed: %d want=%d", gaps, project.gaps)
 			}
 			assertSourceGraphContexts(t, doc)
-			assertAdditionalPublicSemantics(t, project.name, result)
+			assertAdditionalPublicSemantics(t, project.name, checkout, result)
 			t.Logf("commit=%s exit=%d status=%s components=%d nodes=%d relations=%d gaps=%d", project.commit, code, result.Status, len(doc.Components), len(doc.Nodes), len(doc.Relations), gaps)
 		})
 	}
 }
 
-func assertAdditionalPublicSemantics(t *testing.T, name string, result inventory.Result) {
+func assertAdditionalPublicSemantics(t *testing.T, name, checkout string, result inventory.Result) {
 	t.Helper()
 	doc := result.Document
 	scenarios := map[string]bool{}
 	for _, node := range doc.Nodes {
 		scenarios[node.Context["scenario"]] = true
 	}
-	wantScenarios := map[string]int{"gson": 16, "jackson-databind": 4, "commons-collections": 1, "netty-tcnative": 4, "spring-cloud-openfeign": 2}[name]
+	wantScenarios := map[string]int{"gson": 16, "jackson-databind": 4, "commons-collections": 1, "netty-tcnative": 4, "spring-cloud-openfeign": 1}[name]
 	if len(scenarios) != wantScenarios {
 		t.Fatalf("conditional declaration hypotheses lost: %d want=%d", len(scenarios), wantScenarios)
 	}
 	assertAdditionalExtensionProofs(t, name, result)
 	if name == "netty-tcnative" || name == "spring-cloud-openfeign" {
-		assertNativeAndBOMProject(t, name, result)
+		assertNativeAndBOMProject(t, name, checkout, result)
 		return
 	}
 	if name == "gson" {
 		node := sourceNode(t, doc, "proto/pom.xml", "gson", "2.11.0")
-		if len(node.Evidence) != 1 || node.Evidence[0].Location.Path != "gson/pom.xml" {
-			t.Fatal("proto must consume the source reactor Gson")
-		}
+		assertPublicReactorSource(t, node, checkout, "gson/pom.xml")
 		if sourceNode(t, doc, "gson/pom.xml", "truth", "1.4.2").Context["maven_scope"] != "test" || sourceNode(t, doc, "metrics/pom.xml", "jackson-databind", "2.17.0").Context["maven_scope"] != "compile" {
 			t.Fatal("inherited test management or independent module compile dependency lost")
 		}
@@ -206,6 +204,8 @@ func additionalPublicProjects() []additionalPublicProject {
 		{"jackson-databind", "091d968751ef00150d22a788fe7f45b7cdcb337a", inventory.StatusComplete, 29, 1, 120, 192, 0},
 		{"commons-collections", "cab58b3a8093a2f6b84f12783a3fb358747310f7", inventory.StatusComplete, 5, 1, 6, 5, 0},
 		{"netty-tcnative", "593db1e4ef822646ee3d209cefcfff021e3d4dba", inventory.StatusComplete, 23, 6, 592, 712, 0},
-		{"spring-cloud-openfeign", "ebd5c63de661ea839ea9ea7ddc4b90bc231ad48c", inventory.StatusComplete, 181, 5, 510, 1068, 0},
+		// v10+ no longer forks this explicit target for unused parent properties;
+		// the same 181 dependency identities occupy one scenario, not two.
+		{"spring-cloud-openfeign", "ebd5c63de661ea839ea9ea7ddc4b90bc231ad48c", inventory.StatusComplete, 181, 5, 255, 534, 0},
 	}
 }

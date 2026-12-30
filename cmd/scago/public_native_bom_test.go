@@ -6,7 +6,7 @@ import (
 	"github.com/winezer0/scago/inventory"
 )
 
-func assertNativeAndBOMProject(t *testing.T, name string, result inventory.Result) {
+func assertNativeAndBOMProject(t *testing.T, name, checkout string, result inventory.Result) {
 	t.Helper()
 	doc := result.Document
 	for _, component := range doc.Components {
@@ -17,9 +17,7 @@ func assertNativeAndBOMProject(t *testing.T, name string, result inventory.Resul
 	if name == "netty-tcnative" {
 		for _, module := range []string{"openssl-dynamic", "openssl-static", "boringssl-static", "libressl-static"} {
 			node := sourceNode(t, doc, module+"/pom.xml", "netty-tcnative-classes", "2.0.65.Final")
-			if node.Project || len(node.Evidence) != 1 || node.Evidence[0].Location.Path != "openssl-classes/pom.xml" {
-				t.Fatalf("native module failed to consume the source reactor classes: %+v", node)
-			}
+			assertPublicReactorSource(t, node, checkout, "openssl-classes/pom.xml")
 		}
 		found := false
 		for _, component := range doc.Components {
@@ -58,9 +56,7 @@ func assertNativeAndBOMProject(t *testing.T, name string, result inventory.Resul
 		}
 	}
 	consumed := sourceNode(t, doc, starter, "spring-cloud-openfeign-core", "4.1.2")
-	if consumed.Project || len(consumed.Evidence) != 1 || consumed.Evidence[0].Location.Path != core {
-		t.Fatalf("starter did not consume the source reactor core: %+v", consumed)
-	}
+	assertPublicReactorSource(t, consumed, checkout, core)
 	for _, module := range []string{core, starter, "docs/pom.xml"} {
 		sourceNode(t, doc, module, "feign-core", "13.2.1")
 		sourceNode(t, doc, module, "spring-cloud-commons", "4.1.3")

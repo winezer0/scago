@@ -13,7 +13,6 @@ import (
 	"time"
 
 	"github.com/winezer0/scago/inventory"
-	"github.com/winezer0/scago/sbom"
 )
 
 func TestPublicTargetEnvironmentProjects(t *testing.T) {
@@ -107,32 +106,7 @@ func testPublicTargetEnvironments(t *testing.T, root string, projects map[string
 						}
 						assertUnknownTargetRetainsCandidates(t, known, result.Document)
 					}
-					encoded, err := sbom.MarshalCycloneDXResult(result)
-					if err != nil {
-						t.Fatal(err)
-					}
-					if err := os.WriteFile(filepath.Join(temp, "cyclonedx.json"), encoded, 0600); err != nil {
-						t.Fatal(err)
-					}
-					parsed, err := sbom.Parse(encoded, sbom.FormatCycloneDXJSON, "", 0, 0)
-					if err != nil {
-						t.Fatal(err)
-					}
-					before, after := map[string]bool{}, map[string]bool{}
-					for _, c := range matching.Components {
-						before[c.PURL] = true
-					}
-					for _, c := range inventory.ForMatching(parsed.Document).Components {
-						after[c.PURL] = true
-					}
-					if len(before) != len(after) {
-						t.Fatalf("standard export candidate count changed: before=%d after=%d", len(before), len(after))
-					}
-					for purl := range before {
-						if !after[purl] {
-							t.Fatalf("standard export lost %s", purl)
-						}
-					}
+					assertPublicAuditViews(t, result, temp)
 					t.Logf("status=%s components=%d candidates=%d graphs=%d nodes=%d relations=%d", result.Status, len(result.Document.Components), len(matching.Components), len(result.Document.Graphs), len(result.Document.Nodes), len(result.Document.Relations))
 				})
 			}

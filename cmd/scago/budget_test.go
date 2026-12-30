@@ -62,6 +62,7 @@ func TestRemoteCLIBudgetsPersistPartialKnownComponents(t *testing.T) {
 			if saved.Status != inventory.StatusPartial || !known || !gap {
 				t.Fatalf("saved status/evidence: status=%s known=%v gap=%v", saved.Status, known, gap)
 			}
+			assertPublicAuditViews(t, saved, t.TempDir())
 			stdout.Reset()
 			stderr.Reset()
 			code = execute(context.Background(), []string{"-path", root, "-repo", server.URL, "-" + test.flag, "-1"}, &stdout, &stderr)
@@ -99,6 +100,7 @@ func TestRemoteCLIExplorationLimitsPersistCoverage(t *testing.T) {
 			if fmt.Sprint(limits.MaxCompleted) != test.limit || limits.MaxAttempts != 16 {
 				t.Fatalf("persisted limits=%+v", limits)
 			}
+			assertPublicAuditViews(t, result, t.TempDir())
 		})
 	}
 	for _, name := range []string{flagMaxScenarioAttempts, flagMaxCompletedScenarios} {
@@ -130,6 +132,7 @@ func TestRemoteCLIMetadataLimitsPreserveKnownVersion(t *testing.T) {
 			if !found {
 				t.Fatal("resource truncation reason missing from saved result")
 			}
+			assertPublicAuditViews(t, result, t.TempDir())
 			limits := result.Document.Resolution.Maven.MetadataLimits
 			if test.flag == flagMaxReadBytes && limits.MaxReadBytes != int64(len(input)) || test.flag == flagMaxRetainedMetadataBytes && limits.MaxRetainedBytes != int64(len(input)) {
 				t.Fatal("effective metadata limits not persisted")

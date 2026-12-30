@@ -1334,3 +1334,42 @@ CI 与验收工具：
 - Windows／Linux 实际 Go1.25.5 的十个相关包测试及 vet 通过；覆盖率分别为 cache82.2%、launch93.3%／87.7%、inventory89.2%、sbom90.0%、npmsource90.4%、maven93.8%、mavenrepo87.4%、mavenconfig85.6%、mavenexec87.2%、CLI85.9%／86.4%。后续新增双树字节／节点／关系限制回归，两平台 mavenexec 均为87.3%，mavenexec／CLI 测试与 vet 再次通过。
 - Python27项测试通过；原生 SDK／CLI 在两平台验证配置读取、自动 profile、默认抑制、工具回退、空格路径、任务优先级及上述共享／冲突场景。Windows 使用真实批处理启动器，Linux 使用真实 mvn 脚本；平台专属 Windows 参数测试在 Linux 不运行，Linux 进程取消／超时由十包定向回归验证。
 - 本轮执行三个公共项目及十个相关包，没有执行全仓／race，也没有重跑九项目18组全矩阵；历史矩阵证据保留。远端 CI 未运行，其他生态成熟度、发布、合并、TanSpec 分析 SDK 接入仍不在本轮验收结论内。
+
+## 2026-12-30 — 九项目十八组重新冻结与审计链验收
+
+在独立 worktree scago-maven-completion、feat/maven-analysis-completion、0450d80 上继续完成合并前验收。本轮只修改测试及实施记录，没有改变解析器、默认限制、公共 DTO、schema1.5 或 SDK 接入边界。
+
+基线与获取过程：
+- 历史585份响应及六个源码目录在原位置和已检查保留目录中均未找到。用户明确批准按测试固定提交重取源码、复用现存605份响应并补采后冻结。历史记录不删除；新快照不能证明与缺失历史快照逐字节相同。
+- 九项目仍使用 public_sources_test.go／public_additional_test.go 中的原固定提交。前三个沿用保留源码，其余六个重新获取完整、干净的固定提交；不执行项目构建、扩展或 Git hooks。Git直连及HTTP1.1直连均失败，复用已有Git HTTP代理后成功；失败与成功记录分别保留，未修改全局代理。
+- 对保留605份资源先核验SHA256及重复资源字节，再补采491份，形成1096份HTTP200响应。在线首轮有3次临时获取失败，Guava／OpenFeign明确环境如实partial；后续请求恢复后冻结。最终两轮服务器只返回冻结字节，未采集资源直接失败，无公网回退；缺失请求均为0。源码全部已跟踪文件的原始SHA256前后相同，Git状态保持干净。
+
+验收链及失败根因：
+- 新增 cmd/scago/public_audit_test.go，供真实公共项目与日常条件／限制回归共用：全量、生产、直接、直接生产四种范围分别包含／排除工具，共八种视图。每种实际保存读回scago-json，核验完整图、条件、声明、证据与覆盖；重复投影幂等，原结果不被修改。ForMatching与CycloneDX往返核验完整PURL、生态、命名空间、名称、版本，不只比较数量；生产partial不能变为完整断言。
+- Commons Collections只有测试依赖，生产范围为空。首版新增断言错误地要求sbom.Parse无错误；既有契约对空任务返回ErrNoScannableComponent／ErrEmpty并保留文档。现仅在预期匹配候选确实为空时验收这两个确定状态，仍核对空候选和覆盖信息；未修改导入契约或添加虚假组件。新增日常真实CLI测试覆盖全测试依赖、空生产范围及覆盖未知partial。
+- 原九项目附加语义测试的部分断言未随既有实现更新：f6ba1de已增加消费节点的声明／版本来源，不能再要求Evidence长度恰好1。统一检查首条消费模型引用的路径及SHA256与固定源码POM一致，继续要求依赖节点不是项目根，并保留后续声明证据，不借用发布POM。Guava、Gson、Netty和OpenFeign的消费路径均通过。
+- 原OpenFeign附加用例仍固定两个场景、510节点、1068关系和两个Wrapper实例；v10/v11实施记录已明确Linux/amd64消除无关父属性探索，现为一个场景、255节点、534关系和一个Wrapper实例（排除工具后）。181项普通依赖身份不变，固定版本、native classifier、optional不传播、BOM与生产范围断言继续通过。没有为本轮更改生产探索逻辑。
+- WSL验收脚本首轮在Windows到bash的参数传递中丢失变量，cp未执行成功，未进入测试；改为固定脚本编码传递后通过。原失败单独保留，不能记作解析器失败或重复重试原参数方式。
+
+最终结果（目录入口，包含工具候选；明确目标／全未知各一组）：
+
+| 项目 | 两组匹配候选 | 明确／未知图数 | 状态 |
+| --- | --- | --- | --- |
+| JUnit4 | 3／3 | 1／1 | complete／complete |
+| Commons Lang | 20／20 | 1／1 | complete／complete |
+| HttpCore | 22／22 | 5／5 | complete／complete |
+| Guava | 103／103 | 14／14 | complete／complete |
+| Gson | 58／58 | 112／112 | complete／complete |
+| Jackson Databind | 30／30 | 4／4 | complete／complete |
+| Commons Collections | 5／5 | 1／1 | complete／complete |
+| Netty tcnative | 24／24 | 24／24 | complete／complete |
+| Spring Cloud OpenFeign | 182／182 | 5／40 | complete／complete |
+
+- 实际Go1.25.5下，TestPublicTargetEnvironmentProjects连续两轮均通过，18份完整Result及144种范围结果跨轮仅排除document.created_at后完全相同；两轮合计288次范围／标准往返。明确目标为JDK17、Linux/amd64、JVM64、Ubuntu22.04；全未知为{}，未用宿主事实替换。
+- 同一冻结服务下，TestPublicSourceProjects与TestPublicAdditionalProjects的九个既有语义用例全部通过。单POM入口与目录入口有各自模块／组件角色边界，不能混用其数量作为等价证明。
+- 独立编译的真实CLI对全未知Gson、OpenFeign均complete；显式限定Gson为1个完成场景时，仍保留58项已知组件、7图，scago-json及CycloneDX均报告partial，退出码1。未改变默认128次尝试／16完成场景，也未以候选相同证明未探索路径完整。
+- Windows与WSL Ubuntu实际Go1.25.5的六包测试及vet通过：inventory89.2%、sbom90.0%、maven93.8%、mavenrepo87.4%、mavenconfig85.6%、CLI85.9%／86.4%。命令为go test -p=2 -mod=readonly ./inventory ./sbom ./maven ./mavenrepo ./mavenconfig ./cmd/scago -cover -count=1 -timeout=120s及同范围go vet。未执行全仓／race；生产包依赖与公开API未改变。
+
+证据根目录：C:/ISEC/Deving/scago-acceptance-20261230/maven-premerge-qegqormo。sources-accepted.json固定源码；repository/manifest.json冻结摘要；evidence/capture*及原frozen-*保留首轮失败；frozen-accepted-1／2、semantic-accepted、frozen-execution-accepted.json和final-review.json记录最终验收；standalone-cli-accepted保留真实CLI。冻结manifest的SHA256为c60ccf237df437a0a74026dfeb4401e45849946c02ad9ac4353bfcb9cad858b9。
+
+边界：本轮无解析逻辑变化，沿用上节三项目冻结旧引擎独立采集及人工差异解释，未重新采集九项目的全部旧引擎结果。没有新增比较器，也不据此承诺所有项目／生态可替代或漏洞匹配结果完全一致。未知扩展、动态模块、无法确定的版本及真正未穷尽的输入继续允许partial；静态default布局和原生未报告源码信息等既有边界不变。当前只准备合并交付；合并、推送、远端CI、发布和TanSpec分析SDK接入仍需后续决定。

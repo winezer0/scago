@@ -5,6 +5,7 @@ import (
 	"context"
 	"crypto/sha256"
 	"encoding/json"
+	"fmt"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -132,9 +133,7 @@ func TestPublicSourceProjects(t *testing.T) {
 					t.Fatal("verified source bundle capability missing")
 				}
 				node := sourceNode(t, doc, "guava-gwt/pom.xml", "guava", "33.2.1-jre")
-				if len(node.Evidence) != 1 || node.Evidence[0].Location.Path != "guava/pom.xml" {
-					t.Fatalf("reactor dependency borrowed a published POM: %+v", node)
-				}
+				assertPublicReactorSource(t, node, root, "guava/pom.xml")
 				excluded := false
 				for _, declaration := range doc.Declarations {
 					excluded = excluded || declaration.Reason == "excluded_by_path" && strings.HasPrefix(declaration.SubjectPURL, "pkg:maven/com.google.guava/guava?")
@@ -145,6 +144,24 @@ func TestPublicSourceProjects(t *testing.T) {
 			}
 			t.Logf("saved/read back CLI exit=%d status=%s projects=%d components=%d nodes=%d relations=%d gaps=%d", code, result.Status, len(modules), len(doc.Components), len(doc.Nodes), len(doc.Relations), gaps)
 		})
+	}
+}
+
+// The first reference identifies the consumed model. Later references may add
+// dependency declarations, version variables and inherited source evidence.
+func assertPublicReactorSource(t *testing.T, node inventory.Node, checkout, path string) {
+	t.Helper()
+	data, err := os.ReadFile(filepath.Join(checkout, filepath.FromSlash(path)))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if node.Project || len(node.Evidence) == 0 {
+		t.Fatalf("reactor dependency is missing its consumed model: %+v", node)
+	}
+	proof := node.Evidence[0]
+	snapshot := fmt.Sprintf("%x", sha256.Sum256(data))
+	if proof.Kind != inventory.EvidenceManifest || proof.Location == nil || proof.Location.Path != path || proof.InputSnapshot != snapshot || proof.Location.Snapshot != snapshot {
+		t.Fatalf("reactor dependency did not use the pinned source POM: %+v", node)
 	}
 }
 
