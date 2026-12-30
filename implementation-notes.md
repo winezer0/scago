@@ -1445,3 +1445,35 @@ CI 与验收工具：
 整改统一位于mavenexec的命令协议边界：runMaven为stdout／stderr各设置受限接收器（每路沿用processkit的1MiB捕获上限，超限继续排空并保持partial），运行时版本只从stdout解析，元数据警告分别检查两路。processkit原合并脱敏日志原样保留，取消／进程清理仍由原库负责；协议原文不进入公开结果。自定义Runner遵守原Invocation.Stdout／Stderr写入及返回前结束写入约定，测试Runner同步实现。没有新增公开字段、包依赖或格式版本。
 
 六类日常业务回归覆盖启动提示交错、stderr不能提供运行时事实、版本前／版本后截断、两路缺失元数据警告；修复前五个初始场景全部失败，修复后通过。实际保存读回Result，确认已知library@2及partial状态不丢失。原混合间接依赖、双树仲裁、失败后范围投影／标准候选保留测试继续通过。新增actionlint固定版本检查到Linux最低Go作业，并记录提交前同一检查命令，补齐此前只有YAML检查的缺口。
+
+### P2 同输入、独立进程的人工核查
+
+直接使用testdata/maven_projects中的11个固定依赖输入，三方共有目标为JDK17／Linux／amd64，无新增JVM位数或Linux发行版事实。每个引擎使用独立源码副本、HOME、空Maven仓库及缓存，关闭构建，显式Aliyun Central公共镜像。复用既有run_target采集边界，未使用RepositoryCapture，未新增响应冻结或比较器。两旧CLI继续使用initial-20261228的原始二进制及摘要，不接入开发中的scago解析包；原始结果分别保留schema1.0与1.5，不重标版本。
+
+| 项目 | OpenSCA组件／状态 | MurphySec组件／状态 | scago组件／状态 | 人工解释 |
+|---|---|---|---|---|
+| JUnit4 | 2／complete | 2／complete | 3／complete | 两个Hamcrest 1.3相同；新增有Wrapper配置证据的io.takari:maven-wrapper:0.2.3工具。 |
+| Commons Lang | 20／partial | 20／partial | 20／complete | PURL／版本一致；旧引擎对commons-parent的animal-sniffer文件条件及jdk9-compiler仍保留缺口，scago区分构建配置与实际图影响。 |
+| HttpCore | 22／partial | 22／partial | 22／complete | PURL／版本一致；conscrypt 2.5.2的h2直接optional compile和testing的test实例均在，reactive-streams最终1.0.4保留直接／传递路径及原始1.0.3声明。旧缺口来自父POM构建检查。 |
+| Guava | 102／partial | 104／partial | 103／complete | scago为102项外部包加Wrapper3.2.0；failureaccess1.0.2、listenablefuture9999同时作为源码根及消费实例保存在图中，按既有项目根合同归于project_components。Murphy把二者列入外部组件；OpenSCA与scago的根分类接近。tests／gwt／sources限定符一致，跨独立入口不借用futures源码替代发布描述文件。 |
+| Gson | 58／complete | 58／complete | 58／complete | 多模块的不同Guava／ASM／Auto Value版本均保留；scago有112个条件模块图。旧契约无显式Graph，Murphy重复实例表示更多，不能把节点数量当作漏依赖判断。 |
+| Jackson Databind | 29／complete | 29／complete | 30／complete | 29项依赖身份一致；scago额外Wrapper3.2.0。Byte Buddy选中1.14.13与agent1.12.19、源码继承和4个条件图均保留。 |
+| Commons Collections | 5／partial | 5／partial | 5／complete | 五项完整身份一致；旧缺口为animal-sniffer／japicmp构建检查文件条件。 |
+| Netty tcnative | 24／partial | 23／partial | 24／complete | 23项依赖一致，netty-jni-util保留sources限定符；OpenSCA和scago另观察到Wrapper3.2.0。scago六模块／四文件条件场景共24图。 |
+| Spring Cloud OpenFeign | 182／partial | 181／partial | 182／complete | 181项依赖身份一致；OpenSCA和scago有Wrapper3.2.0。linux-x86_64／osx-x86_64原生发布限定符、starter依赖和BOM选中版本保留；旧引擎仍为多项远程文件／环境条件partial。 |
+| Commons Text | 29／partial | 29／partial | 29／complete | JDK17选中GraalVM22.3.5，生产只保留commons-lang3:3.14.0；旧缺口为构建检查／release文件条件。未知JDK另由公共22组验证两组条件版本，不能以本次共有环境代替。 |
+| Maven Resolver | 67／partial | 66／partial | 66／complete | 66项身份一致；OpenSCA把嵌入远程仓库的.pom当作入口，额外生成无确定版本的演示组件c。scago保留19个pom.xml模块图、独立集成测试入口，Guice6→Guava33.1.0-jre、codec1.17.1 runtime及javax.inject provided证据完整。 |
+
+此处组件数是原始各自外部组件列表，不是整图事实总数或漏洞数。Guava项目根匹配范围差异继续存在，既有ForMatching合同会排除源码根身份；记录差异而不暗改根策略，也不声称最终漏洞清单完全相同。图与scope采用各自产物和明确POM预期人工核对，没有将旧Graph缺失转换成新schema的已知归属。本批未确认新的静态解析器漏候选；确认的命令协议缺口按前文整改，不能据此承诺所有项目或整个生态已可替代。
+
+### 最终验证和交付边界
+
+- a47bf9d的实际[远端运行52698584972](https://github.com/winezer0/scago/actions/runs/52698584972)八个作业全部成功：Windows／Linux × Go1.25.5／stable（实际stable为1.27.5）的四组十包定向测试、vet、27项Python测试，两平台合成Maven3.9.9／JDK21启动，以及两平台公共静态验收。每平台各22份明确／全未知Result均complete，实际保存读回、四种范围×工具开关及CycloneDX候选往返通过；两平台共44组、352种审计视图。公共作业显式使用Aliyun Central，不将网络失败或partial当作通过。
+- Windows原生SDK的环境工具、PATH、显式Java优先、含空格路径、任务settings优先，以及共享运行路径／冲突仲裁全部通过；CLI项目maven.config／jvm.config真实启动通过。Linux同一合成作业也通过；没有通过删除配置、静态回退或忽略未知把状态改为完整。
+- 本地实际Go1.25.5，Windows分组运行internal/mavenlaunch、mavenconfig、mavenexec和cmd/scago四包测试；WSL Linux执行go test -p=2 -mod=readonly ./internal/mavenlaunch ./mavenconfig ./mavenexec ./cmd/scago -count=1 -cover -timeout=120s，两平台同范围vet通过。mavenexec87.8%，CLI Windows85.9%／Linux86.4%。actionlint v1.7.7通过；215个依赖包核查无反向导入旧引擎／TanSpec。新增生产文件41行，现有observation295行，职责仍为命令观察；依赖树解析、共享数据合同与静态解析没有改动。
+- 初始及最终两轮三方采集合计66次独立执行有效。最终a47bf9d为干净源码构建、Go1.25.5，旧二进制摘要继续通过冻结manifest验证；两轮11项目的原始输入和所有副本摘要不变。未冻结公共响应，不能承诺跨时段的仓库字节复现或把热镜像耗时作性能结论。
+- 输入文本与三个Wrapper JAR展开内容复查未发现用户指定的私有域名／品牌标记。没有修改上游固定依赖文件、许可证或原始摘要。
+
+证据根目录为C:/ISEC/Deving/scago-acceptance-20261230/maven-p0-p3-fmjsvzeg：项目同名目录保留首轮33次采集，final-engines保留a47bf9d下33次最终原始清单、执行记录、输入摘要、候选及provenance；ci-logs保留已启动的失败作业原日志（首轮工作流语义失败无作业日志），ci-public-initial保留首轮两平台各22份通过的结果及范围导出。最终Actions的两平台public-maven产物另保存；上游操作记录与原始失败均不覆盖。项目内只保留持续测试输入及测试代码，不提交这些验收产物。
+
+P0–P3按用户授权完成后合并、推送当前分支；不发布版本、不改变两个旧解析器，也不接入TanSpec分析SDK。Go1.25.5和schema1.5的已确认兼容边界、默认静态／显式原生及未知保持partial的原则不变。未执行全仓或race，未验收多生态整体替代或漏洞数据库匹配结果。
