@@ -232,3 +232,15 @@ func parsePairedTree(t *testing.T, children, evidence string) inventory.Document
 	}
 	return inventory.Normalize(document)
 }
+
+func TestNativeReconciliationChecksConsumedProjectIdentities(t *testing.T) {
+	selected := parsePairedTree(t, `[]`, "selected")
+	detailed := parsePairedTree(t, `[{"groupId":"test","artifactId":"root","version":"1","type":"pom","scope":"compile","optional":"false"}]`, "paths")
+	result, err := inventory.NewResult(reconcileNativeTrees(selected, detailed), inventory.Execution{Status: inventory.StatusComplete})
+	if err != nil || result.Status != inventory.StatusPartial {
+		t.Fatal("an unselected same-root dependency was accepted as a proven candidate", err)
+	}
+	if len(inventory.ForMatching(result.Document).Components) != 0 {
+		t.Fatal("unverified paths invented a dependency candidate from a project root")
+	}
+}

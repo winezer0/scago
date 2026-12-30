@@ -24,8 +24,9 @@ func TestPublicCommandProjects(t *testing.T) {
 		}
 		root = publicFixtureRoot(t)
 	}
-	for _, project := range publicCommandProjects() {
-		t.Run(project.name, func(t *testing.T) {
+	for _, test := range publicCommandCases() {
+		project := test.project
+		t.Run(test.name, func(t *testing.T) {
 			ctx, cancel := context.WithTimeout(context.Background(), 8*time.Minute)
 			defer cancel()
 			source := filepath.Join(root, project.name)
@@ -45,6 +46,10 @@ func TestPublicCommandProjects(t *testing.T) {
 			}
 			if settings := os.Getenv("SCAGO_PUBLIC_MAVEN_COMMAND_SETTINGS"); settings != "" {
 				arguments = append(arguments, "-maven-settings", settings)
+			}
+			if len(test.profiles) > 0 {
+				environment := writePublicCommandEnvironment(t, directory, "command-environment.json", inventory.MavenEnvironment{Profiles: test.profiles})
+				arguments = append(arguments, "-maven-environment", environment)
 			}
 			var stdout, stderr bytes.Buffer
 			code := execute(ctx, arguments, &stdout, &stderr)
@@ -66,13 +71,14 @@ func TestPublicCommandProjects(t *testing.T) {
 				t.Fatalf("native exit=%d status=%s diagnostics=%+v evidence=%s", code, result.Status, result.AllDiagnostics(), directory)
 			}
 			view, err := result.ForScope(inventory.Scope{ExcludeTools: true})
-			if err != nil || len(view.Document.Components) != project.components {
+			if err != nil || project.components >= 0 && len(view.Document.Components) != project.components {
 				t.Fatalf("native dependencies=%d want=%d scope error=%v evidence=%s", len(view.Document.Components), project.components, err, directory)
 			}
-			assertPublicNativeIdentities(t, view.Document, project.name)
 			assertPublicNativeModules(t, result.Document, project)
 			assertSourceGraphContexts(t, result.Document)
+			assertPublicCommandCase(t, test, result)
 			assertPublicAuditViews(t, result, directory)
+			assertPublicCommandStaticTarget(t, test, source, result, directory)
 			t.Logf("commit=%s native=%s/JDK%s stored_components=%d candidates=%d dependencies=%d evidence=%s", project.commit, result.Document.Resolution.Maven.Command.MavenVersion, result.Document.Resolution.Maven.Command.JavaVersion, len(result.Document.Components), len(inventory.ForMatching(result.Document).Components), len(view.Document.Components), directory)
 		})
 	}
@@ -118,6 +124,9 @@ func assertPublicNativeModules(t *testing.T, document inventory.Document, projec
 	expected := []string{"pom.xml"}
 	if project.name == "httpcore" {
 		expected = []string{"pom.xml", "httpcore5/pom.xml", "httpcore5-h2/pom.xml", "httpcore5-reactive/pom.xml", "httpcore5-testing/pom.xml"}
+	}
+	if project.name == "spring-cloud-openfeign" {
+		expected = []string{"pom.xml", "docs/pom.xml", "spring-cloud-openfeign-core/pom.xml", "spring-cloud-openfeign-dependencies/pom.xml", "spring-cloud-starter-openfeign/pom.xml"}
 	}
 	var modules []string
 	for _, graph := range document.Graphs {

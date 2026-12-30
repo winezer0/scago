@@ -360,10 +360,14 @@ $env:SCAGO_MAVEN_COMMAND_ORACLE_HOME="C:\tools\apache-maven-3.9.9"
 $env:SCAGO_MAVEN_COMMAND_ORACLE_JAVA="C:\tools\jdk21\bin\java.exe"
 $env:SCAGO_MAVEN_COMMAND_ORACLE_REPOSITORY="C:\tasks\repository"
 $env:SCAGO_MAVEN_COMMAND_ORACLE_OUTPUT="C:\tasks\new-evidence"
-go test ./cmd/scago -run '^TestPublicCommandProjects$' -v -count=1 -timeout=20m
+go test ./cmd/scago -run '^TestPublicCommandProjects$' -v -count=1 -timeout=45m
 ```
 
-当前默认读取项目内JUnit、Commons Lang、HttpCore、Jackson Databind和Commons Collections依赖输入；可选覆盖目录须包含对应的完整固定提交。settings显式提供测试仓库路由。首次三个项目的历史命令验收见实施记录；本轮扩展到五项目，核查选中版本、模块归属及八种审计视图，普通测试不会运行Maven。`Document.Components`是事实存储分类，不等于`inventory.ForMatching`生成的候选数；例如HttpCore已消费的三个同身份源码模块也参与匹配。
+当前读取项目内JUnit、Commons Lang、HttpCore、Jackson Databind、Commons Collections、Spring Cloud OpenFeign和Commons Text依赖输入，共七项目九组场景；Commons Text分别验证JDK自动激活、显式激活和显式关闭java-11-up，选中GraalVM22.3.5或22.0.0.2。OpenFeign覆盖导入BOM、五模块、osx／linux原生classifier及共享传递路径。可选覆盖目录须包含对应完整固定提交。settings显式提供测试仓库路由，普通测试不会运行Maven。
+
+每组先执行Maven，再以其实际报告的JDK／OS及相同任务settings／profile独立执行静态CLI，两种模式共用明确的版本和关键边断言，各自保存完整结果、八种审计视图及标准候选往返；这不是跨引擎比较器。未报告的目标事实仍保持未知，不以扫描主机配置补齐。实际平台、通过情况和差异见实施记录。`Document.Components`是事实存储分类，不等于`inventory.ForMatching`生成的候选数；例如HttpCore已消费的三个同身份源码模块也参与匹配。
+
+命令解析策略`scago-maven-command/v4`以选中树校正详细路径的版本和作用域：被淘汰的compile路径不能将实际选中的test依赖提升为生产依赖，测试路径也不能提升选中版本的匹配资格。选中树报告多种作用域时分别保留；无法唯一绑定的路径仍为partial并保留已知候选。此规则按模块及含classifier／type的完整身份应用，不影响其他模块消费的版本。`TestPublicOpenFeignCommandIntegration`可在上述显式环境下运行，复用现有SDK命令采集器保存实际双树以排查问题；日常测试不启动Maven。
 
 此前两个项目的64份响应冻结回放属于历史验收，原始产物保留在外部maven-completion-command-public*；当前测试集不依赖该快照。原生与静态的目标上下文和声明证据分别表达；失败原因及验证边界见[实施记录](../implementation-notes.md)。
 
@@ -374,7 +378,7 @@ go test ./cmd/scago -run '^TestPublicCommandProjects$' -v -count=1 -timeout=20m
 | 静态有效模型、继承/BOM、profile、多入口/模块、传递图及仲裁 | 独立Go入口和CLI；项目内11项目22组环境及受控复杂图回归 | 未知扩展、动态模块、未定版本和未穷尽输入仍允许partial |
 | 同身份项目/依赖双角色 | inventory按范围内实例生成候选，保存读回和标准导出回归 | 不以源码来源默认排除消费实例；不证明实际部署 |
 | settings、镜像/凭据、代理、本地仓库及SNAPSHOT | 显式配置装配；新增离线/在线、认证镜像经代理及缺失传递元数据组合回归 | 静态只支持default布局；自动发现默认关闭；未知凭据模式不静默绕过 |
-| 原生命令 | 显式调用标准Maven；选中树校验详细树，保留路径及失败证据；五项目主动验收 | 实际JVM/OS，与静态目标分开；缺少原生证据保持未知，插件执行不构成沙箱 |
+| 原生命令 | 显式调用标准Maven；选中树校验详细树，保留路径及失败证据；主动验收入口覆盖七项目九组及同目标静态解析 | 实际JVM/OS，与静态目标分开；缺少原生证据保持未知，插件执行不构成沙箱；实际验收范围见实施记录 |
 | 标准SBOM | 普通第三方输入兼容；根/消费实例分开bom-ref，候选往返 | 不承诺恢复全部条件、声明和解析上下文；完整依据为scago-json |
 
 本表只描述Maven及公共清单能力，不代表整个多生态组件分析SDK已经可以替代旧引擎。实际命令、平台、版本和覆盖率以implementation-notes对应验收记录为准。

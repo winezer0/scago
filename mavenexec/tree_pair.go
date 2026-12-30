@@ -90,10 +90,10 @@ func sameNativeCandidates(selected, merged inventory.Document, scope inventory.S
 		return false
 	}
 	want := map[string]bool{}
-	for _, component := range left.Document.Components {
+	for _, component := range inventory.ForMatching(left.Document).Components {
 		want[component.ID] = true
 	}
-	for _, component := range right.Document.Components {
+	for _, component := range inventory.ForMatching(right.Document).Components {
 		if !want[component.ID] {
 			return false
 		}
@@ -112,12 +112,17 @@ type nativeDAGBuilder struct {
 	declarationIDs map[string]string
 	selections     map[string]string
 	observed       map[string]inventory.Component
+	scopes         map[string]nativeScopeSelection
 }
 
 func nativePathDAG(selected, detailed inventory.Document) inventory.Document {
+	scopes, valid := selectedNativeScopes(selected)
+	if !valid {
+		return unlocatedNativeSelection(selected)
+	}
 	builder := nativeDAGBuilder{document: inventory.Document{Origin: selected.Origin, Source: selected.Source, Graphs: selected.Graphs, ProjectComponents: selected.ProjectComponents},
 		components: map[string]inventory.Component{}, declarations: map[string]inventory.Declaration{}, nodes: map[string]inventory.Node{}, canonical: map[nativeOccurrenceKey]int{}, nodeIDs: map[string]string{}, declarationIDs: map[string]string{},
-		selections: nativeVersionSelections(selected, detailed), observed: map[string]inventory.Component{}}
+		selections: nativeVersionSelections(selected, detailed), observed: map[string]inventory.Component{}, scopes: scopes}
 	for _, component := range append(slices.Clone(selected.Components), selected.ProjectComponents...) {
 		component.Declarations = nil
 		builder.components[component.ID] = component
@@ -136,7 +141,9 @@ func nativePathDAG(selected, detailed inventory.Document) inventory.Document {
 		return unlocatedNativeSelection(selected)
 	}
 	for _, id := range paths {
-		builder.addNode(builder.nodes[id])
+		if !builder.addNode(builder.nodes[id]) {
+			return unlocatedNativeSelection(selected)
+		}
 	}
 	for _, relation := range detailed.Relations {
 		builder.addRelation(relation)
@@ -181,12 +188,24 @@ func selectedNativePaths(detailed inventory.Document, selections map[string]stri
 	return retained, true
 }
 
-func (builder *nativeDAGBuilder) addNode(observed inventory.Node) {
+func (builder *nativeDAGBuilder) addNode(observed inventory.Node) bool {
 	declaration := builder.declarations[observed.ID]
 	originalComponent := observed.ComponentID
 	observed.ComponentID = builder.selections[originalComponent]
 	if originalComponent != observed.ComponentID {
 		declaration.SubjectPURL = builder.observed[originalComponent].PURL
+	}
+	if !observed.Project {
+		effective, evidence, verified := builder.scopes[observed.ComponentID].forPath(declaration.EffectiveScope)
+		if !verified {
+			return false
+		}
+		// Audit eligibility is the intersection of the selected artifact scope
+		// and the observed path scope. A loser compile route cannot promote a
+		// selected test dependency; a test-only route cannot promote a winner.
+		declaration.EffectiveScope, declaration.Scope = effective, nativeScope(effective)
+		declaration.Evidence = append(slices.Clone(declaration.Evidence), evidence...)
+		observed.Evidence = append(slices.Clone(observed.Evidence), evidence...)
 	}
 	optional := nativeUnknown
 	if declaration.Optional != nil {
@@ -210,7 +229,7 @@ func (builder *nativeDAGBuilder) addNode(observed inventory.Node) {
 	}
 	builder.nodeIDs[observed.ID] = node.ID
 	if observed.Project {
-		return
+		return true
 	}
 	component := builder.components[observed.ComponentID]
 	declaration.NodeID = node.ID
@@ -224,6 +243,52 @@ func (builder *nativeDAGBuilder) addNode(observed inventory.Node) {
 			NodeID: node.ID, DeclarationIDs: []string{declaration.ID}, Original: declaration.SubjectPURL, Effective: component.PURL,
 			Context: maps.Clone(observed.Context), Evidence: append(slices.Clone(component.Evidence), observed.Evidence...)})
 	}
+	return true
+}
+
+type nativeScopeSelection struct {
+	values map[string][]inventory.Reference
+}
+
+// Scope comes from the selected tree, keyed by full physical identity, including
+// classifier/type. Multiple selected path scopes remain independent facts.
+func selectedNativeScopes(selected inventory.Document) (map[string]nativeScopeSelection, bool) {
+	scopes := map[string]nativeScopeSelection{}
+	for _, component := range append(slices.Clone(selected.Components), selected.ProjectComponents...) {
+		for _, declaration := range component.Declarations {
+			if declaration.EffectiveScope == "" {
+				continue
+			}
+			previous := scopes[component.ID]
+			if previous.values == nil {
+				previous.values = map[string][]inventory.Reference{}
+			}
+			previous.values[declaration.EffectiveScope] = append(previous.values[declaration.EffectiveScope], declaration.Evidence...)
+			scopes[component.ID] = previous
+		}
+	}
+	for _, node := range selected.Nodes {
+		if !node.Project && len(scopes[node.ComponentID].values) == 0 {
+			return nil, false
+		}
+	}
+	return scopes, true
+}
+
+func (selection nativeScopeSelection) forPath(scope string) (string, []inventory.Reference, bool) {
+	if evidence, exists := selection.values[scope]; exists {
+		return scope, evidence, true
+	}
+	if len(selection.values) != 1 {
+		return "", nil, false
+	}
+	for effective, evidence := range selection.values {
+		if nativeScope(scope) == inventory.ScopeDevelopment {
+			effective = treeScopeTest
+		}
+		return effective, evidence, true
+	}
+	return "", nil, false
 }
 
 // The native JSON already uses physical artifact extensions. Removing only the

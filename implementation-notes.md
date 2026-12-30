@@ -1544,3 +1544,59 @@ Maven README记录能力／验收边界；下一生态沿既有方案优先npm�
 python -B -m unittest discover -s scripts -p test_*.py共27项通过；gofmt与git diff --check通过。当前文档及采集版本引用同步核查；剩余1.5用于拒绝用例、历史说明、第三方CycloneDX或依赖版本，没有批量替换历史文件。未改动／删除testdata依赖输入或外部历史原始产物。
 
 本轮没有重跑上一节公共11项目22组及Windows原生五项目的网络验收，也未新增冻结响应、比较器或远端Actions运行。未执行全仓／race。结构与解析策略未变，本轮验收聚焦版本边界、保存读回及候选语义回归；保留上一轮真实项目证据，不冒称已重新生成1.6公共验收产物。仍留在独立分支，待用户确认合并；不自动推送、发布或删除工作树。
+
+## 2026-12-30 — P1真实原生复杂场景与两平台收尾
+
+用户确认继续实施。在既有独立worktree scago-maven-audit-completeness／feat/maven-audit-completeness、基线ef3dc6e上补齐上一轮P1：真实BOM、classifier、profile及Linux原生命令验收。P0／P2／P3沿用前两节的实现和证据，没有重新宣称已完成其他生态或TanSpec分析SDK接入。
+
+### 实际缺陷及整改方案
+
+首轮Windows／Linux各九组中八组通过，只有OpenFeign命令结果partial，诊断为mvn_command_paths_unverified／mvn_command_tree_unexpected。通过既有oracleCommandRunner捕获实际选中树和详细树，确认不是仓库缺失或无效项目：core模块直接commons-io:2.16.1:test胜出，详细树另有commons-fileupload:1.5:compile→commons-io:2.11.0:compile路径。旧合并只替换版本，保留淘汰路径的compile作用域，生产候选从选中树112项变成合并树113项；既有完整性保护正确地拒绝确认该图，没有丢弃已知组件。
+
+不采用忽略诊断、扩大探索限制、放宽候选校验或全局过滤commons-io的方案。整改在现有mavenexec双树合并边界内完成：
+
+- 以选中树建立含classifier／type的完整身份到作用域及证据索引，作用域和路径共同约束审计资格。淘汰compile路径不能提升选中的test依赖；测试路径也不能提升选中版本。版本仲裁和淘汰版本后代剪枝沿用原规则。
+- 选中树报告多个作用域时保留独立事实；详细路径能精确匹配时采用对应事实，只有单一选中作用域时才进行唯一校正。证据缺失或多值无法绑定继续partial，回退到已知选中候选及已证明直接边，不猜测路径。
+- 按模块单独合并。starter／docs实际消费的commons-io:2.11.0:compile继续保留；不能因core直接使用2.16.1:test而全局删除旧版本。新增真实项目断言验证core生产视图排除2.16.1，而starter生产视图仍有2.11.0。
+- 四种审计范围的双树一致性检查改用ForMatching候选入口，覆盖ProjectComponents内被消费的同身份实例；新增仅根身份被详细树错误当作依赖的拒绝回归。未新增跨引擎比较器。
+
+首版索引要求每身份仅有一种作用域，既有TestCommandAuditPersistenceScopeAndExport的合法compile／test共享实例回归因此失败。回查选中树可报告多个路径事实后改为作用域集合，不修改或弱化原断言；此尝试不再作为兜底。新表驱动回归覆盖test胜出／同版本重复compile路径、runtime／provided／system、多作用域歧义partial，检查JSON读回、生产／直接范围及CycloneDX。原双树失败恢复、物理变体、资源边界及混合路径回归继续通过。
+
+公开字段及schema1.6不变：本轮修复既有选中版本／作用域和partial保证，并未增加新的结果契约。命令解析策略升至scago-maven-command/v4以区分算法和指纹；静态策略不变。生产改动仅在mavenexec，不引入新业务包、依赖或另一套进程管理；tree_pair.go为337行，包内12份非测试Go文件，职责仍为命令采集及原生结果解释。
+
+### 持续测试与真实验收
+
+复用testdata/maven_projects原有固定提交依赖输入、清单及许可证，没有新增完整源码或公共响应快照。TestPublicCommandProjects扩展为七项目九组；每组先执行原生命令，再按实际报告的Java版本、OS name／arch／version、相同任务settings／profile独立执行静态CLI。未报告的位数、发行版、环境或文件事实保持未知。两模式共用明确POM预期，不做全量结果自动比较，不把同候选数量当成完整性证明。
+
+| 项目／场景 | 原生与同目标静态候选数 | 关键验收 |
+|---|---:|---|
+| JUnit4 | 3 | 两个Hamcrest及Wrapper |
+| Commons Lang | 20 | JUnit、JMH及发布版本源码消费实例 |
+| HttpCore | 25 | 五模块、三个被消费项目身份及H2→core路径 |
+| Jackson Databind | 30 | core／annotations2.17.2、Byte Buddy1.14.13、agent1.12.19及Wrapper |
+| Commons Collections | 5 | JUnit4.12、EasyMock4.0.2及测试依赖 |
+| Spring Cloud OpenFeign | 184 | 五模块、BOM、Feign13.2.1、Boot3.2.6、Netty原生classifier及共享传递路径 |
+| Commons Text自动／显式激活java-11-up | 各29 | GraalVM22.3.5及js→regex |
+| Commons Text显式关闭java-11-up | 28 | GraalVM22.0.0.2，激活分支版本不混入 |
+
+两个平台均为Maven3.9.9／JDK21.0.3，Windows11／amd64／10.0及WSL Ubuntu Linux／amd64／6.18.33.2-microsoft-standard-wsl2。显式匿名Aliyun Central镜像、实时公共响应；完整矩阵未指定本地仓库，不读取主机默认settings／仓库。每平台九组原生加九组静态全部complete，共36份schema1.6完整结果及288份范围结果，分别保存读回并验证标准候选往返。命令仅执行检查目标，不运行项目构建生命周期；不承诺其他Maven／JDK或所有真实项目。
+
+人工核查的差异：
+
+- OpenFeign两种结果均182份外部组件存储、184个匹配候选、五图和535条关系；原生301节点、静态256节点。原生按作用域／optional及路径实例保留更多发生位置，静态按场景共享实例；节点数不同不能视为漏组件。feign-core13.2.1、Boot3.2.6、netty-resolver-dns-native-macos:osx-x86_64及netty-transport-native-epoll:linux-x86_64均按完整身份断言；core→autoconfigure→boot与starter→boot两条共享路径均存在。原生不补造原始版本表达式、排除声明或源码位置。
+- Jackson原生一图、静态四图；后者仍对Guava发布POM中的两个JDK src.zip文件条件保留四种组合，未从扫描主机推断目标文件存在。两种结果均complete，关键选中版本断言通过；保留条件图差异，不直接混合原生与静态结果。
+- Commons Text启用java-11-up后GraalVM系列由22.0.0.2变为22.3.5，后者发布闭包包含icu4j71.1，对应29／28候选差异。两模式均验证js→regex及生产范围只保留commons-lang3:3.14.0，测试profile差异不进入生产候选。
+- HttpCore事实存储22项、匹配候选25项，差额为三个有消费实例的项目身份；OpenFeign存储182项到候选184项的差额为两个被消费项目身份，去工具后的外部存储181项与182项之差才是Wrapper。不能以Components长度代替候选数，不能将源码消费证据等同于实际部署。
+
+实际命令（均显式GOTOOLCHAIN=go1.25.5）：
+
+- 两平台：go test -p=1 -mod=readonly ./cmd/scago -run '^TestPublicCommandProjects$' -v -count=1 -timeout=45m。Windows585秒、Linux454秒通过；Linux同次还运行下述SDK采集。
+- 最后作用域集合修订和真实生产范围断言后，两平台再定向执行go test -mod=readonly ./cmd/scago -run 'TestPublicCommandProjects/spring-cloud-openfeign$' -v -count=1 -timeout=12m，Windows121秒、Linux34秒通过。Windows完整矩阵在该修订前已通过；最终代码的全部受影响包及原失败项目再次通过，不将旧二进制当成最终代码复验。Linux该次定向运行显式复用首轮SDK捕获的只读任务仓库，未变更矩阵的公共仓库前提。
+- Linux：go test -p=1 -mod=readonly ./mavenexec -run '^TestPublicOpenFeignCommandIntegration$' -v -count=1 -timeout=45m，实际SDK经mavenconfig.Prepare→mavenexec.Resolve→processkit完成原生采集，142秒通过；复用已有oracle采集器保留三次命令和双树，不维护另一套执行器。
+- 两平台最终：go test -p=2 -mod=readonly ./mavenexec ./cmd/scago -count=1 -cover -timeout=120s，以及同范围go vet -mod=readonly，通过。mavenexec覆盖率87.7%，CLI为Windows85.9%／Linux86.4%。覆盖包含日常输入摘要、破坏输入、角色／范围／标准导出及命令失败保留；未执行全仓或race。
+
+一次Linux启动脚本因嵌套shell的正则括号转义失败，未启动Go测试；改用subprocess参数数组经wsl --exec执行，保留错误日志，不将其记为解析器失败或有效验收。SDK工作区捕获仅为本次调试证据，不恢复冻结响应验收基线。
+
+证据根目录C:/ISEC/Deving/scago-acceptance-20261230/maven-native-matrix-sdwmsf5l：windows-native-initial.log／linux-native-initial.log记录最初真实失败；linux/openfeign-sdk-2978164666保存根因双树；windows-native-final.log／linux-native-final.log及windows-final／linux-final保存矩阵结果。windows-openfeign-current.log／linux-openfeign-current.log保存最终代码复验；linux-final/openfeign-sdk-1656089883保存成功SDK双树；unit-windows-final.log／unit-linux-final.log保存最终包测试。历史原始产物和固定输入均不覆盖。
+
+本轮完成P1补充范围并更新已有能力说明／TODO。合理的未知扩展、未定版本、动态模块及未穷尽分支仍允许partial；不能据本批验收宣称任意Maven项目均完整。没有修改TanSpec、MurphySec、OpenSCA或其模块引用，没有发布、远端CI、全生态SDK接入及漏洞数据库查询。本分支继续保留，合并／推送及工作树清理由用户后续决定。

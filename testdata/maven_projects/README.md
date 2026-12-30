@@ -51,7 +51,7 @@ go test -p=2 -mod=readonly ./cmd/scago -run '^(TestPublicSourceProjects|TestPubl
 ```powershell
 $env:SCAGO_PUBLIC_MAVEN_COMMAND_SOURCES=""
 $env:SCAGO_PUBLIC_MAVEN_COMMAND="1"
-go test -mod=readonly ./cmd/scago -run '^TestPublicCommandProjects$' -v -count=1 -timeout=30m
+go test -mod=readonly ./cmd/scago -run '^TestPublicCommandProjects$' -v -count=1 -timeout=45m
 ```
 
-默认复用本目录JUnit、Commons Lang、HttpCore输入，Maven／Java沿用已有环境发现逻辑。需要固定工具、仓库或保留结果时，沿用`SCAGO_MAVEN_COMMAND_ORACLE_*`及`SCAGO_PUBLIC_MAVEN_COMMAND_SETTINGS`显式配置，见[验收脚本说明](../../scripts/README.md#跨平台-maven-启动验收)。这些裁剪样本用于依赖检查，不用于业务源码构建；依赖源码内容或动态生成步骤的场景需单独验收。
+默认复用本目录JUnit、Commons Lang、HttpCore、Jackson Databind、Commons Collections、OpenFeign和Commons Text输入，共七项目九组。每组核查原生及同JDK／OS／任务配置的静态结果，涵盖BOM、classifier、profile版本切换及混合传递路径；两种结果分别保存读回和标准导出。Maven／Java沿用已有环境发现逻辑。需要固定工具、仓库或保留结果时，沿用`SCAGO_MAVEN_COMMAND_ORACLE_*`及`SCAGO_PUBLIC_MAVEN_COMMAND_SETTINGS`显式配置，见[验收脚本说明](../../scripts/README.md#跨平台-maven-启动验收)。这些裁剪样本用于依赖检查，不用于业务源码构建；依赖源码内容或动态生成步骤的场景需单独验收。

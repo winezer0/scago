@@ -100,6 +100,6 @@ Windows 使用对应绝对路径及 java.exe。测试包含项目配置、工具
 
 重复验收可显式设置 `SCAGO_MAVEN_LAUNCH_REPOSITORY` 为已完整采集的检查插件仓库；SDK 复制该只读种子并加入合成依赖，SDK 与 CLI 均离线运行。原生测试同时验证开发路径先出现的共享依赖、运行时路径恢复及冲突淘汰版本隔离；可用 `SCAGO_MAVEN_COMMAND_ORACLE_OUTPUT` 保留逐次命令和原始双树。不设置仓库时仍按首次在线验收执行，不自动读取本机 Maven 仓库。
 
-TestPublicCommandProjects 通过SCAGO_PUBLIC_MAVEN_COMMAND=1显式选择后，读取项目内固定JUnit、Commons Lang、HttpCore、Jackson Databind和Commons Collections依赖输入。SCAGO_PUBLIC_MAVEN_COMMAND_SOURCES可覆盖为原固定完整干净检出，SCAGO_MAVEN_COMMAND_ORACLE_*工具／仓库配置继续有效。断言覆盖模块归属和关键版本，不是跨引擎比较器。共有环境 JSON 只接受目标 name／arch／version，不接受独立 family 字段，避免候选读取失败后仍将采集视为对齐。
+TestPublicCommandProjects 通过SCAGO_PUBLIC_MAVEN_COMMAND=1显式选择后，读取项目内固定JUnit、Commons Lang、HttpCore、Jackson Databind、Commons Collections、OpenFeign和Commons Text依赖输入，共七项目九组。Commons Text包含JDK自动激活／显式激活／关闭profile，OpenFeign包含BOM及原生classifier。每组以实际Maven报告的JDK／OS和相同任务settings／profile独立执行静态CLI，断言选中版本、关键路径及审计往返，不新增比较器。SCAGO_PUBLIC_MAVEN_COMMAND_SOURCES可覆盖为原固定完整干净检出，SCAGO_MAVEN_COMMAND_ORACLE_*工具／仓库配置继续有效；建议测试timeout=45m。共有环境 JSON 只接受目标 name／arch／version，不接受独立 family 字段，避免候选读取失败后仍将采集视为对齐。
 
-当前收尾证据位于 C:/ISEC/Deving/scago-acceptance-20261230/maven-closeout-gj2d8atr，实际命令、失败原因与验收范围见 implementation-notes.md 最新记录。主机工具版本及显式命令环境不能等同于静态未知目标假设。
+本轮复杂原生验收证据位于 C:/ISEC/Deving/scago-acceptance-20261230/maven-native-matrix-sdwmsf5l；既有maven-closeout-gj2d8atr等历史产物继续保留。实际命令、失败原因与验收范围见 implementation-notes.md 最新记录。主机工具版本及显式命令环境不能等同于静态未知目标假设。

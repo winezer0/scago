@@ -15,7 +15,7 @@ import (
 )
 
 const (
-	nativePolicy            = "scago-maven-command/v3"
+	nativePolicy            = "scago-maven-command/v4"
 	nativeInvalidOptions    = "invalid Maven command configuration; check tool paths, supported options and project-repository consent"
 	nativePreparationFailed = "Maven command workspace could not be prepared"
 	nativeExecutionFailed   = "Maven command did not finish successfully; confirmed output was retained"
