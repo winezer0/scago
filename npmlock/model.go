@@ -5,6 +5,8 @@ package npmlock
 import (
 	"encoding/json"
 	"errors"
+
+	"github.com/winezer0/scago/internal/npmdata"
 )
 
 const (
@@ -26,7 +28,6 @@ const (
 	devDependencies       = "devDependencies"
 	optionalDependencies  = "optionalDependencies"
 	peerDependencies      = "peerDependencies"
-	aliasPrefix           = "npm:"
 	diagnosticRecord      = "npm_lock_record_invalid"
 	diagnosticIdentity    = "npm_lock_identity_unverified"
 	diagnosticLink        = "npm_lock_link_invalid"
@@ -55,25 +56,7 @@ type Options struct {
 	MaxRelations int
 }
 
-type metadata struct {
-	legacy               bool
-	Name                 string            `json:"name"`
-	Version              string            `json:"version"`
-	Resolved             string            `json:"resolved"`
-	Link                 bool              `json:"link"`
-	Dev                  bool              `json:"dev"`
-	Dependencies         map[string]string `json:"dependencies"`
-	DevDependencies      map[string]string `json:"devDependencies"`
-	OptionalDependencies map[string]string `json:"optionalDependencies"`
-	PeerDependencies     map[string]string `json:"peerDependencies"`
-	PeerMeta             map[string]struct {
-		Optional bool `json:"optional"`
-	} `json:"peerDependenciesMeta"`
-	Overrides json.RawMessage `json:"overrides"`
-	Bundled   json.RawMessage `json:"bundledDependencies"`
-	Bundle    json.RawMessage `json:"bundleDependencies"`
-	InBundle  bool            `json:"inBundle"`
-}
+type metadata = npmdata.Manifest
 
 type lockfile struct {
 	Name            string                     `json:"name"`

@@ -6,6 +6,7 @@ import (
 	"path"
 	"strings"
 
+	"github.com/winezer0/scago/internal/npmdata"
 	"github.com/winezer0/scago/inventory"
 	"github.com/winezer0/scago/npmsource"
 )
@@ -25,7 +26,7 @@ func (b *builder) load(lock lockfile) error {
 			continue
 		}
 		b.entries[key] = e
-		e.meta.legacy = b.legacy && key != ""
+		e.meta.Legacy = b.legacy && key != ""
 	}
 	root := b.entries[""]
 	if root.meta.Name == "" {
@@ -153,17 +154,7 @@ func (b *builder) find(owner *entry, name string) *entry {
 	}
 }
 
-func aliasTarget(value string) (string, string, bool) {
-	if !strings.HasPrefix(value, aliasPrefix) {
-		return "", value, false
-	}
-	value = strings.TrimPrefix(value, aliasPrefix)
-	index := strings.LastIndex(value, "@")
-	if index > 0 {
-		return value[:index], value[index+1:], true
-	}
-	return value, "*", true
-}
+func aliasTarget(value string) (string, string, bool) { return npmdata.AliasTarget(value) }
 
 func requirements(m metadata, importer bool) []requirement {
 	var out []requirement
@@ -178,21 +169,8 @@ func requirements(m metadata, importer bool) []requirement {
 
 func declaredRequirements(m metadata, importer bool) []requirement {
 	var out []requirement
-	groups := []struct {
-		kind   string
-		values map[string]string
-	}{{dependencies, m.Dependencies}, {optionalDependencies, m.OptionalDependencies}, {peerDependencies, m.PeerDependencies}}
-	if importer {
-		groups = append(groups, struct {
-			kind   string
-			values map[string]string
-		}{devDependencies, m.DevDependencies})
-	}
-	for _, group := range groups {
-		for _, name := range sortedKeys(group.values) {
-			optional := group.kind == optionalDependencies || group.kind == peerDependencies && m.PeerMeta[name].Optional
-			out = append(out, requirement{name: name, version: group.values[name], kind: group.kind, optional: optional, optionalUnknown: m.legacy})
-		}
+	for _, r := range npmdata.Declarations(m, importer) {
+		out = append(out, requirement{name: r.Name, version: r.Version, kind: r.Kind, optional: r.Optional, optionalUnknown: r.OptionalUnknown})
 	}
 	return out
 }

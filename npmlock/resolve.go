@@ -1,7 +1,6 @@
 package npmlock
 
 import (
-	"bytes"
 	"context"
 	"crypto/sha256"
 	"encoding/hex"
@@ -12,6 +11,8 @@ import (
 	"path"
 
 	"github.com/winezer0/scago/inventory"
+
+	"github.com/winezer0/scago/internal/npmdata"
 )
 
 // Resolve analyzes exactly one explicit v1/v2/v3 lockfile in sources. Associated
@@ -109,17 +110,9 @@ func (b *builder) readManifests(r *reader) error {
 }
 
 func (r *reader) readManifest(name string) (metadata, error) {
-	var m metadata
 	data, err := r.read(name)
 	if err != nil {
-		return m, err
+		return metadata{}, err
 	}
-	if bytes.Equal(bytes.TrimSpace(data), []byte("null")) {
-		return m, fmt.Errorf("%w: null manifest", ErrInput)
-	}
-	if err := validateJSON(data); err != nil {
-		return m, err
-	}
-	err = json.Unmarshal(data, &m)
-	return m, err
+	return npmdata.DecodeManifest(data, ErrInput, ErrLimit)
 }
