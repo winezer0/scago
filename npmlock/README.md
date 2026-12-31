@@ -4,6 +4,9 @@
 `inventory.Result`。它只依赖现有 `inventory`、`npmsource` 和 semver 基础能力，
 不改变 schema 1.6、Maven 入口或 CLI，也不对接 TanSpec。
 
+独立候选 [npmworkspace](../npmworkspace/README.md) 负责显式源码根的有界项目发现。
+它逐项目调用此入口，不把多个项目伪装成同一锁文件，也不改变这里的单文件解析语义。
+
 ```go
 root, err := os.OpenRoot(snapshotDirectory)
 if err != nil { return err }

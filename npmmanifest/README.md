@@ -1,6 +1,6 @@
 # npm 无锁清单声明
 
-P1 已按用户确认本地合并至 main（78e4e2b），新增提交尚未推送。源码输入以
+P1 已按用户确认合并至 main，四个后续分类提交已推送至 9d2e6f3。源码输入以
 package.json 和锁文件为主：本入口只观察声明，锁定事实由 npmlock 独立分析。
 
 `npmmanifest.Resolve(ctx, sources fs.FS, Options{Path: "package.json"})` 显式读取一份
@@ -40,3 +40,8 @@ go test -mod=readonly ./npmmanifest ./npmlock ./inventory ./npmsource ./sbom -co
 
 安装目录实验已停止，仅在独立分支保存，不作为源码扫描的必需能力。本入口不发现
 node_modules、不自动选择其他入口。安装策略、pnpm／Yarn 和 TanSpec 接入不属于 P1。
+
+多项目发现由独立候选 [npmworkspace](../npmworkspace/README.md) 编排，本入口仍仅读取
+一份文件。未展开字段的诊断以 `npm_manifest_field` 标明字段；编排层仅在有界发现和
+该清单的 workspace 匹配均完成时，解除 `workspaces` 这一项缺口，不解除 bundled 或
+未解析版本诊断。单文件入口的状态及声明语义不变。

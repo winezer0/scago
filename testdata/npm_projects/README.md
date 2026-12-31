@@ -9,6 +9,12 @@ real 的 legacyalias 安装名、@scope/pkg、workspace 链接及其开发依赖
 optional peer，以及根 overrides 观察和非根规则忽略。所有版本与 URL 都是测试数据，
 不作为真实项目、registry 响应或完整 npm 生态验收。
 
+源码发现候选 `npmworkspace/TestRepositoryFixture` 直接复用此三文件输入，对照单锁入口
+的身份、实例、关系、声明、范围状态与 JSON 回读。独立项目、缺失／坏锁、双重入口归属、
+workspace 模式、预算和链接边界使用测试内最小输入，不另复制锁图夹具。真实 v1／v3
+目录由 `SCAGO_NPM_PROJECT_ROOT` 显式提供；它们是单项目对照，不宣称真实 monorepo
+或安装器验收。详见 [源码发现边界](../../npmworkspace/README.md)。
+
 `npmlock` 的其他边界用例在测试中构造小输入：缺失必需 peer、陈旧／坏清单、冲突 alias、
 优先级保留、未知来源版本、坏／长链接、资源限额、取消及显式 FS 读取边界。
 完整 Result JSON 回读、确定性、范围投影和 matching 消费实例均由公共入口核验。

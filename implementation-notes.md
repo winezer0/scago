@@ -2118,3 +2118,81 @@ GOWORK=off，清单声明／空图／开发范围／读取预算、关系限额�
 v1有清单454候选／579实例／835关系，无清单454候选／553实例／809关系，未知仍partial。
 本次main仅修改文档，生产Go文件及go.mod／go.sum相对78e4e2b无差异，未运行全仓／race。
 新增文档提交仍只在本地，不推送、不发布、不修改其他引擎或TanSpec。
+
+### 2027-01-01：P0四提交推送，npm源码项目发现候选
+
+用户选择A后，审查并正常推送0de606d、c3b2504、78e4e2b、9d2e6f3四个已合并提交，
+origin/main从1bec240快进至9d2e6f3，不强制推送、不新增tag。后续新增提交仍先不推送。
+本轮从干净main 9d2e6f3创建独立sca-npm-source及对应worktree，代码提交06d5e35；
+暂停的sca-npm-installed 8ae2d1d及历史备份保持不变，不借用实验中的npmgraph重构。
+根及涉及目录没有AGENTS.md／AGENTS.common.md或CodeGraph索引，命令使用RTK代理。
+
+问题与选择：已有npmlock表达锁内workspace/link，npmmanifest仅读显式一份文件，
+不能自行覆盖克隆源码中的多个项目。先只展开根workspace会漏掉未由根声明引用的
+前后端项目。按用户要求只读核对OpenSCA 78c11d3的walk／javascript目录分组与
+npmProjectRoot，以及MurphySec 9d48de5的递归inspector／祖先workspace过滤／根锁
+importer读取：两者均有独立嵌套项目发现，无锁和成员选择策略不同。未修改或重跑
+它们，不能以这次源码核对声称解析等价。用户明确选择调整后的A：在显式快照根内
+有界发现，再区分独立项目与workspace成员；不读node_modules、不安装、不改CLI。
+
+新增npmworkspace.Resolve(ctx, fs.FS, Options{Root: ...})仅负责发现与组合：
+先发现候选并记录workspace声明owner，再逐项目复用npmlock或npmmanifest，最后
+用现有inventory.Merge、WithOrigin、NewResult和Analysis发布。依赖单向，不另建
+版本求解、锁图、声明转换或范围投影；schema1.6、go.mod／go.sum及CLI保持不变。
+npmlock仅导出已有安装路径Context键常量，避免组合层复制隐含字段字符串；
+npmmanifest给未探索字段诊断补上Context标识，组合层只解除已完成的workspace发现
+缺口，bundled和未解析版本缺口不解除，单文件入口仍不发现其他输入。
+
+发现使用有界分批ReadDirFile，跳过VCS和node_modules，逐段核验显式子根，不跟随
+链接或读取特殊候选文件；普通嵌套目录不因未被workspace匹配就被排除。发现项、
+输入个数、目录深度、总字节和workspace比较都有可调低的默认上限，模式另有长度／
+段数限制及动态规划匹配。支持数组、packages对象和分段*／?／字符类／**；不支持
+的模式或其他对象字段、零匹配明确partial，不通过近似匹配制造本地依赖边。
+原始字节按发现白名单只读一次并缓存，读取或关闭失败也计费；原解析器继续负责
+有界读、JSON重复键／深度校验与清理，未复制一套读取生命周期。
+
+同目录选npm-shrinkwrap优先、再package-lock，没有npm锁才观察清单；坏锁明确失败，
+同目录清单仍记录为其输入，不隐式替换成“成功的清单解析”。只有无执行错误的锁图
+确实有对应项目importer，才避免成员清单重复解析。根锁缺失、失败或未包含成员时，
+成员清单仍独立保留；缺失锁覆盖另报诊断。成员自己的锁仍独立解析，同一清单可有
+父锁和自己的锁两种选择，Analysis分别保存，绝不跨入口串图。pnpm／Yarn候选即使
+与npm锁共存也标记未支持，保留已解析npm事实，不宣称已确定包管理器或锁等价。
+仅清单不能证明选中版本；源码发现也不读取HOME、.npmrc、安装树、归档或网络。
+
+共享库存有图发布容量上限：组合按项目保守计数、原子接纳，超额项目failed并保存
+路径／摘要和错误，已接纳项目不被抹掉。不声称发布被拒项目的超额候选图。
+容量专项用现有NewResult建立一个合法满容量输入，再核验额外接纳不会使已成功图
+消失或总结果失效；不是通过暗中截边绕过公共校验。
+
+调试中直接改写聚合Document.Origin导致图的执行来源与外壳不一致，契约校验已拒绝；
+最终复用WithOrigin同步重绑图、节点、关系、声明及两层诊断，而非放宽校验。来源键
+使用组合分析器，Merge的项目路径键不会被误报为引擎ID。JSON回读按持久化字节核验，
+不把nil／空集合的内存差别当作内容丢失，也不降低公共来源／引用校验。
+
+验收：GOWORK=off、无replace，Windows Go1.25.5及Linux Go1.26.4（UID1000），执行
+go test -mod=readonly -count=1 -json -cover -timeout=5m ./npmworkspace ./npmmanifest
+./npmlock ./internal/npmdata ./inventory ./npmsource ./sbom，分别645／646项测试及
+子测试通过，零失败；包通过事件不重复计入。最后增加容量专项后对npmworkspace全包
+重新运行，两平台分别53／54项通过，覆盖率92.6%。Windows真实符号链接用例因创建
+权限跳过1项，不计为通过；Linux以非root实际运行通过，模拟FS链接用例两平台均验。
+其余相关包覆盖率：npmmanifest98.9%、npmlock95.7%、inventory88.8%、npmsource90.4%、
+sbom90.1%。internal/npmdata没有独立测试文件，默认包级显示0.0%，通过原解析入口复用；
+本轮不以默认包级数值宣称共享工具自身未被执行或达到未测的阈值。
+
+两平台相关go vet、npmworkspace／npmmanifest／npmlock及cmd/scago构建、go mod verify
+均通过。单锁入口行为与现有Maven CLI未变化；构建不替代真实命令运行。新能力覆盖
+无根清单、多个独立入口、支持与未支持模式、锁成员及双重选择、坏锁／坏清单、其他
+包管理器锁、发现／比较／字节限额、失败关闭计费、取消、路径与链接、独立图隔离、
+Result来源重绑定／JSON回读以及八种范围投影。
+
+复用testdata/npm_projects/lock-graph三文件夹具，与原锁入口的身份、实例、关系、
+声明和八种范围状态一致；没有另复制一套锁图测试数据。已有真实v3 268c45a4和公开
+真实v1 84cc05d9均显式传入，源码发现输入2项／独立项目1项，v3仍partial、510候选／
+568实例／800关系，v1仍partial、454／579／835，两平台与单锁入口对齐。原锁／清单
+真实v1专项也通过，原始552安装位置、809requires及11条根要求保留。输入保留在原
+验收目录，不复制私有源码进公共夹具；不将单项目对照称为真实monorepo验收。
+
+当前仅分类提交本地候选并更新原能力表、README及本记录；没有修改主分支、原引擎、
+TanSpec或服务，没有新推送／tag／发布。未运行全仓、race、npm安装器等价、真实
+monorepo或旧引擎新一轮采集；复杂workspace模式、pnpm／Yarn继续是明确边界。
+等待后续确认再合并与清理本次工作区，原暂停实验及真实输入继续保留。
