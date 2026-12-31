@@ -1669,3 +1669,8 @@ Python 定向验证：当前采集4项、原回放8项、Maven capture7项均通
 用户已授权完成验收、合并及必要的引擎发布。Windows、Go 1.25.5、GOWORK=off，当前分支 go test -json -mod=readonly -p=2 -count=1 -cover -timeout=15m ./... 通过：13 包、1980 项通过事件（含父测试）；Python scripts 全量 31 项通过；go vet ./... 和 go mod verify 通过。17 个原生、公网或平台条件用例在常规测试中跳过，完整清单保留在验收 summary；不将这些 skip 计为通过。已完成的公共/原生命令验收继续引用既有独立证据，本分支未修改 Go 解析逻辑，不重新混写历史冻结基线或制造重复公网采集。
 
 证据 C:/ISEC/Deving/sca-release-closeout-p5xjfgak/scago。当前改动为验收脚本与说明补强，公共结果仍为 schema 1.6；本次合并不另发 scago tag，消费方继续固定 v0.1.11。不执行整体多生态分析 SDK 接入、生产服务替换或 race 测试。
+
+
+## Current-engine release alignment (2026-12-31)
+
+MurphySec v3.22.27 is tagged from the fully tested probe-diagnostics branch. Current-engine capture defaults and current integration documentation now name v3.22.27, while OpenSCA remains v3.1.32, scago remains v0.1.11/schema1.6, and explicit version overrides remain available. Historical v3.22.26 capture records, frozen baselines and their provenance are unchanged. No scago Go parser or public contract changes are introduced; this branch requires no new scago tag. Full Python regression is rerun for the capture default change; prior full Go/vet/module verification remains applicable to unchanged Go sources.

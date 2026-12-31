@@ -18,7 +18,7 @@
 
 `scago` 是独立 Go 库，不依赖 TanSpec 的业务代码、数据库或运行中的服务。`inventory/` 定义清单契约，`sbom/` 负责标准格式转换；两包使用 packageurl-go 归一化身份。`dependencycache/` 仍只依赖 Go 标准库。扫描器将库编译进自己的 CLI 或 SDK，可以独立运行。
 
-公共清单同时承接 scago 与外部原生引擎的 SDK 结果：Document 保存事实，Result 保存状态和诊断；未声明的覆盖保持未知，Maven 上下文可选。外部 SDK 通过 NewResult 发布，各引擎负责原生映射，共享核心不导入引擎。公共清单的接口、证据边界和示例见 [inventory 契约](inventory/README.md)。已发布的 v0.1.11 提供当前 schema1.6 及 Maven 能力；OpenSCA v3.1.32、MurphySec v3.22.26 和 TanSpec main 已固定正式模块，不再使用本地 replace。该版本要求 Go1.25.5，拒绝旧内部JSON，不因补丁版本号而承诺旧契约兼容；整体多生态分析SDK接入继续暂缓。
+公共清单同时承接 scago 与外部原生引擎的 SDK 结果：Document 保存事实，Result 保存状态和诊断；未声明的覆盖保持未知，Maven 上下文可选。外部 SDK 通过 NewResult 发布，各引擎负责原生映射，共享核心不导入引擎。公共清单的接口、证据边界和示例见 [inventory 契约](inventory/README.md)。已发布的 v0.1.11 提供当前 schema1.6 及 Maven 能力；OpenSCA v3.1.32、MurphySec v3.22.27 和 TanSpec main 已固定正式模块，不再使用本地 replace。该版本要求 Go1.25.5，拒绝旧内部JSON，不因补丁版本号而承诺旧契约兼容；整体多生态分析SDK接入继续暂缓。
 
 当前结果契约新增统一归一化、状态与引用归属校验、显式审计范围投影及 JSON 保存读回。独立 CLI 的 `-format scago-json` 输出包含状态和诊断的完整 `inventory.Result`；默认 `scago-inventory-json` 继续输出 Document。Maven 的声明解析、单入口解析与目录解析使用同一结果发布逻辑；该契约交付不代表完整 Maven 替代验收已经完成。
 

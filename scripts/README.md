@@ -108,7 +108,7 @@ TestPublicCommandProjects 通过SCAGO_PUBLIC_MAVEN_COMMAND=1显式选择后，�
 
 ## 当前正式引擎的独立 Maven 采集
 
-历史冻结基线继续使用其原始 schema1.0，不被当前发布引擎替换。新增 `capture_current_engines.py` 单独采集当前 OpenSCA v3.1.32、MurphySec v3.22.26 与 scago，要求三者输出当前 schema1.6。此入口复用 `run_scans.run_target` 的进程隔离、日志限制、摘要及产物校验，不新增解析器或比较器。
+历史冻结基线继续使用其原始 schema1.0，不被当前发布引擎替换。新增 `capture_current_engines.py` 单独采集当前 OpenSCA v3.1.32、MurphySec v3.22.27 与 scago，要求三者输出当前 schema1.6。此入口复用 `run_scans.run_target` 的进程隔离、日志限制、摘要及产物校验，不新增解析器或比较器。
 
 先构建 scago CLI，并准备已审查的正式引擎二进制及共有环境文件，例如 `{"jdk":"17","os":{"name":"Linux","arch":"amd64"}}`。执行：
 

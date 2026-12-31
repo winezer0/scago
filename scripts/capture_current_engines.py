@@ -13,7 +13,7 @@ from run_scans import CaptureInput, STATUS_INVALID, digest, run_target, snapshot
 ROOT = Path(__file__).resolve().parents[1]
 FIXTURES = ROOT / "testdata/maven_projects"
 SCHEMA = "1.6"
-VERSIONS = {"opensca": "v3.1.32", "murphysec": "v3.22.26"}
+VERSIONS = {"opensca": "v3.1.32", "murphysec": "v3.22.27"}
 DEFAULT_PROJECTS = ("junit4", "httpcore", "spring-cloud-openfeign")
 
 
