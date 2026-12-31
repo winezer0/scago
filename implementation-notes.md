@@ -1662,3 +1662,10 @@ Wrapper 原因已核对 JAR 内容与原生入口：JUnit 的 Takari JAR 只有 
 Python 定向验证：当前采集4项、原回放8项、Maven capture7项均通过。旧冻结契约保持1.0，新采集拒绝1.0，合法partial保留，已有产物拒绝覆盖。新增 .gitignore 只忽略 Python __pycache__，不删除旧验收材料。更新 README/TODO 当前发布与职责摘要：正式共享契约模块已固定；整体分析 SDK 继续等待多生态成熟度，不能以仅 Maven 完成直接接入 TanSpec。未运行新的全仓/race或Linux矩阵，没有发布新tag。
 
 证据根目录 C:/ISEC/Deving/sca-reproducible-ak_182dh：current-engines 保留首次失败，current-engines-r2 保存九次有效采集；scago-targeted.jsonl/public-static 保留六组静态及最初原生目录失败；scago-native-final.jsonl/public-native 保存最终三原生和三同目标静态。原始输入、许可证、历史 schema1.0 产物保持不变。本分支的合并、推送和清理由用户确认后执行。
+
+
+## 2026-12-31：当前引擎采集分支全量验收收口
+
+用户已授权完成验收、合并及必要的引擎发布。Windows、Go 1.25.5、GOWORK=off，当前分支 go test -json -mod=readonly -p=2 -count=1 -cover -timeout=15m ./... 通过：13 包、1980 项通过事件（含父测试）；Python scripts 全量 31 项通过；go vet ./... 和 go mod verify 通过。17 个原生、公网或平台条件用例在常规测试中跳过，完整清单保留在验收 summary；不将这些 skip 计为通过。已完成的公共/原生命令验收继续引用既有独立证据，本分支未修改 Go 解析逻辑，不重新混写历史冻结基线或制造重复公网采集。
+
+证据 C:/ISEC/Deving/sca-release-closeout-p5xjfgak/scago。当前改动为验收脚本与说明补强，公共结果仍为 schema 1.6；本次合并不另发 scago tag，消费方继续固定 v0.1.11。不执行整体多生态分析 SDK 接入、生产服务替换或 race 测试。
