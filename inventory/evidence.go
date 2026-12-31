@@ -37,14 +37,23 @@ func MergeComponentEvidence(target *Component, incoming Component) {
 	target.ToolDeclarations = distinctEvidence(target.ToolDeclarations, incoming.ToolDeclarations)
 	target.SourceEngines = distinctEvidence(target.SourceEngines, incoming.SourceEngines)
 	if len(target.Declarations) > 0 {
-		target.DeclaredVersion = target.Declarations[0].Version
-		for _, declaration := range target.Declarations {
-			if declaration.Version != target.DeclaredVersion {
-				target.DeclaredVersion = ""
-				break
-			}
+		target.DeclaredVersion = commonDeclaredVersion(target.Declarations)
+	}
+}
+
+// A package summary must describe retained declarations, never resurrect syntax
+// whose owning occurrence or parent path has been removed by a projection.
+func commonDeclaredVersion(declarations []Declaration) string {
+	if len(declarations) == 0 {
+		return ""
+	}
+	version := declarations[0].Version
+	for _, declaration := range declarations[1:] {
+		if declaration.Version != version {
+			return ""
 		}
 	}
+	return version
 }
 
 func distinctEvidence[T any](left, right []T) []T {

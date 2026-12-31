@@ -31,6 +31,8 @@ func (result Result) ForScope(scope Scope) (Result, error) {
 		instantiated[node.ComponentID] = true
 	}
 	retained := scopeOccurrences(result.Document, scope)
+	result.Document.Declarations = scopeOwnedDeclarations(result.Document, scope)
+	result.Document = scopeIncomingDeclarations(result.Document, retained, scope)
 	result.Document = retainOccurrences(result.Document, retained)
 	result.Document = retainScopeComponents(result.Document, instantiated, scope)
 	result.Document.Diagnostics = scopeDiagnostics(result.Document.Diagnostics, result.Document, scope)
@@ -163,10 +165,10 @@ func scopeDiagnostics(values []Diagnostic, document Document, scope Scope) []Dia
 		for _, occurrence := range diagnostic.Occurrences {
 			keep := true
 			switch {
-			case occurrence.NodeRef != "":
-				keep = nodes[occurrence.NodeRef]
 			case occurrence.DeclarationRef != "":
 				keep = declarations[occurrence.DeclarationRef]
+			case occurrence.NodeRef != "":
+				keep = nodes[occurrence.NodeRef]
 			case occurrence.ComponentRef != "":
 				keep = components[occurrence.ComponentRef]
 			case scope.ExcludeDev && occurrence.Scope == ScopeDevelopment:

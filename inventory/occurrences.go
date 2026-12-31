@@ -144,11 +144,14 @@ func retainOccurrences(document Document, retained map[string]bool) Document {
 		}
 		return output
 	}
-	for i := range document.Components {
-		document.Components[i].Declarations = keepDeclarations(document.Components[i].Declarations)
-	}
-	for i := range document.ProjectComponents {
-		document.ProjectComponents[i].Declarations = keepDeclarations(document.ProjectComponents[i].Declarations)
+	for _, values := range [][]Component{document.Components, document.ProjectComponents} {
+		for i := range values {
+			declarations := keepDeclarations(values[i].Declarations)
+			if len(declarations) != len(values[i].Declarations) {
+				values[i].DeclaredVersion = commonDeclaredVersion(declarations)
+			}
+			values[i].Declarations = declarations
+		}
 	}
 	document.Declarations = keepDeclarations(document.Declarations)
 	declarations := map[string]bool{}
