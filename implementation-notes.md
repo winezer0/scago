@@ -1726,3 +1726,15 @@ Windows／Linux 真实 Maven3.9.9／JDK21 合成项目冷／热验收通过：�
 调试尝试保留边界：默认 static 原先增加选择诊断导致旧 CLI 安静输出断言失败，已改为默认静态保持安静，编排原因仍在独立报告中；processkit worktree 下原生命周期夹具的相对路径失效，使用现有 PROCESSKIT_LIFECYCLE_FIXTURE 指向同一项目内夹具，没有跳过或降低断言；首次最低 Go 调用继承了不同版本 GOROOT，属于工具配置错误，明确匹配 Go1.25.5 的 GOROOT 后通过；严格环境复查发现 SYSTEMROOT 的 Go 自动补入后才引入用户确认的 B 方案，未以空值或继承例外掩盖问题。
 
 processkit 新 API 尚未发布。scago/go.mod 保留正式 v0.2.4，使用忽略的本地 go.work 连接相邻 processkit-sca，提供 go.work.sca.example 供审阅复现；没有 replace。依赖正式发布、模块升级和 GOWORK=off 验收完成之前，这两个分支只能共同本地验收，不能作为可独立发布的 scago 模块交付。npm 锁文件图未实施，后续能力及多生态 SDK 接入另行确认。
+
+## 2026-12-31：合并主分支与正式依赖收口
+
+用户确认方案 A：processkit sca 合并 main 并发布 v0.3.0；scago 固定该正式版本，关闭 workspace 覆盖完成验收后合并并清理两仓本轮 sca 工作区及分支。未对接 TanSpec，未新增 scago tag。保留历史实施与验收边界；当前说明、能力对比原表及链接改为主工作区路径，移除 go.work.sca.example。
+
+processkit Windows／Linux processrunner 测试、Windows vet 通过；首轮因 worktree 默认共享夹具路径不存在失败，显式配置既有夹具后通过。90b7c6d 的现有 CI 自动运行三平台测试／vet 及 Linux race，全部通过：https://github.com/winezer0/processkit/actions/runs/52973459499 。
+
+scago 从正式 tag 下载 processkit v0.3.0，无 replace，GOWORK=off 下 Windows／Linux 的 mavenanalysis、mavenexec、mavenconfig、internal/mavenlaunch、cmd/scago 五包测试通过；Windows 相关 vet、全模块构建和 go mod verify 通过。Windows 测试含 482 项测试及子测试通过事件（另有五个包通过事件），14 项可选／平台用例跳过；不将跳过计为执行通过。Linux 未配置真实 Maven，可选集成用例跳过。
+
+Windows Maven3.9.9／JDK21 真实冷／热及项目配置／CLI 启动、JVM 私有目录验收通过；冷镜像请求539次，热运行离线零请求，源码／仓库复制字节0。首轮误选 final-junit4/native/seed（181文件）导致缺少检查插件闭包、无依赖树；改用既有 frozen-dualtree-final/seed（605文件）后完整定向验收通过，未改生产代码、超时或断言。此处验证的是显式快照／本地镜像，不是新的公网冷仓库验收。未新增 scago 全仓测试或 race、Maven4及公共项目全集验收。
+
+原主工作区同名未跟踪对比表及联调 go.work 已保存在 C:/ISEC/Deving/sca-merge-closeout-eqr45ul3；原对比表与 b283591 的提交内容相同。后续仅删除已合并、干净的本轮 worktree，再用 git branch -d 清理 sca，不删除验收产物、标签或其他仓库分支。

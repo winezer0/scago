@@ -1,14 +1,14 @@
 # scago 能力对比差异表
 
-更新：2026-12-31。scago 按 `sca` 分支候选 `cc8b3b6` 更新，基线为 `main 646e550`；本次专项核对 OpenSCA `main 78c11d3`、MurphySec `main 9d48de5` 的 Maven 配置、命令执行、回退、资源及结果发布链路。
+更新：2026-12-31。scago 按本轮 Maven 增强实现 `cc8b3b6` 更新，原基线为 `646e550`；本次专项核对 OpenSCA `main 78c11d3`、MurphySec `main 9d48de5` 的 Maven 配置、命令执行、回退、资源及结果发布链路。
 
-scago 候选依赖 processkit `sca 00f0da7`，尚未合并或发布，未对接 TanSpec。表中资源隔离结论针对引擎内置能力；调用方另设容器、环境或工作目录不等同于引擎已经提供对应契约。
+scago 使用正式 processkit v0.3.0，本轮增强合并主分支，不新增 scago 发布 tag，未对接 TanSpec。表中资源隔离结论针对引擎内置能力；调用方另设容器、环境或工作目录不等同于引擎已经提供对应契约。
 
-“是否需要优化”仅评价 scago 相对两外部引擎的功能缺口，以当前 sca 候选为准；“暂不需要”表示本次未发现需要追赶的明确差距，不代表结果完全等价或验收已覆盖所有场景。
+“是否需要优化”仅评价 scago 相对两外部引擎的功能缺口，以本轮主分支实现为准；“暂不需要”表示本次未发现需要追赶的明确差距，不代表结果完全等价或验收已覆盖所有场景。
 
 **Maven 能力对比**
 
-| 能力 | scago（sca 分支候选） | OpenSCA | MurphySec | 是否需要优化 |
+| 能力 | scago（main） | OpenSCA | MurphySec | 是否需要优化 |
 |---|---|---|---|---|
 | parent／BOM、属性、profile | 支持，并保留条件探索与来源证据 | 支持，有目标环境及条件分支 | 支持，有目标环境及条件分支 | 暂不需要：已覆盖同类核心能力，按实际差异继续回归 |
 | 传递依赖、仲裁、scope、optional、排除 | 支持 | 支持 | 支持 | 暂不需要：未发现需要追赶的明确能力缺口 |
@@ -20,14 +20,14 @@ scago 候选依赖 processkit `sca 00f0da7`，尚未合并或发布，未对接 
 | 失败回退与已知事实 | auto 在许可、工具或目标不适用时选择静态；执行失败且没有可用图／组件／声明时才回退；保留原生 partial，不拼接两模式图 | 保留可读的选中树，详细树失败时报告路径缺口；仅对无原生图的 POM 静态解析，同一任务可含不同 POM 的原生／静态结果 | 保留已采集模块和选中依赖；原生依赖映射为空才备用静态解析，不用静态图补齐已有原生映射；任务取消直接返回 | 暂不需要：已有事实保留及保守回退边界，不需照搬按 POM 混用结果 |
 | 配置与运行边界 | 默认不发现宿主配置；可显式开启发现或进程环境继承；全局 settings 发现使用所选 Maven 安装根 | 支持任务 Maven、settings、仓库、profile 和属性配置；未指定 settings 时发现宿主用户及 Maven 安装配置 | 支持任务 Maven／JDK、settings 和附加命令参数；默认发现用户及 Maven 安装配置，并按 Maven 语义处理项目 settings | 暂不需要：显式发现与继承已兼顾使用场景，保留当前默认值 |
 | 项目启动配置 | 原生读取 .mvn 文件；统一静态单 POM 入口保守支持每行一个 -P／-D，任务属性优先，未建模项报告缺口 | 原生命令在 POM 所在目录执行，启动配置交给所选 Maven；静态解析未读取 .mvn/maven.config 或 jvm.config，profile／属性由任务配置提供 | 原生命令在项目目录执行，启动配置交给所选 Maven；静态解析未读取 maven.config 或 jvm.config，支持显式附加 -P／-D 参数；另有 .mvn/settings.xml 处理 | 暂不需要：已有受限静态读取；旧引擎未提供更完整的静态支持 |
-| 命令进程环境 | 新统一入口默认完整替换，区分缺失与空值；Windows 要求显式非空 SYSTEMROOT，缺失／空值预检报错；旧低层 API／CLI 保留继承兼容 | exec.CommandContext 未设置 Env，继承宿主环境；无任务级完整环境替换选项 | processkit 继承宿主环境，仅在配置时覆盖 JAVA_HOME；无任务级完整环境替换选项 | 暂不需要：候选已支持完整替换及继承兼容，待正式依赖交付 |
+| 命令进程环境 | 新统一入口默认完整替换，区分缺失与空值；Windows 要求显式非空 SYSTEMROOT，缺失／空值预检报错；旧低层 API／CLI 保留继承兼容 | exec.CommandContext 未设置 Env，继承宿主环境；无任务级完整环境替换选项 | processkit 继承宿主环境，仅在配置时覆盖 JAVA_HOME；无任务级完整环境替换选项 | 暂不需要：已支持完整替换及继承兼容，正式依赖已交付 |
 | 基础环境装配 | 显式 PrepareEnvironment 使用批准的 PATH 目录；Windows 系统目录取自明确配置或系统 API；分析入口不自动调用，无需提权 | 可显式配置 MavenCommand，否则按宿主 PATH 查找；无独立的白名单基础环境装配 API | 可显式配置 MavenCommand／JavaHome，否则按宿主 PATH 查找；无独立的白名单基础环境装配 API | 暂不需要：已有显式装配入口，无需改为隐式读取宿主 |
-| HOME、JVM 与临时目录 | 私有 HOME／USERPROFILE、settings、TEMP／TMP／TMPDIR 及 JVM java.io.tmpdir；支持显式 HOME 快照与受控内存／证书库选项，结束后清理 | 为依赖树 JSON 创建临时目录并清理；未内建私有 HOME、JVM user.home／java.io.tmpdir 或启动配置隔离，沿用 Maven／宿主设置 | 临时目录预留唯一图文件名，图输出后按本轮文件名清理；未内建私有 HOME、JVM user.home／java.io.tmpdir 或启动配置隔离 | 暂不需要：候选已有私有资源及受控选项 |
+| HOME、JVM 与临时目录 | 私有 HOME／USERPROFILE、settings、TEMP／TMP／TMPDIR 及 JVM java.io.tmpdir；支持显式 HOME 快照与受控内存／证书库选项，结束后清理 | 为依赖树 JSON 创建临时目录并清理；未内建私有 HOME、JVM user.home／java.io.tmpdir 或启动配置隔离，沿用 Maven／宿主设置 | 临时目录预留唯一图文件名，图输出后按本轮文件名清理；未内建私有 HOME、JVM user.home／java.io.tmpdir 或启动配置隔离 | 暂不需要：已有私有资源及受控选项 |
 | 源码与仓库资源 | 默认私有副本及临时仓库，可用只读种子；可显式借用独占源码、使用持久仓库分区和内核排他租约；记录源码复核，不删除外部资源 | 本地目录输入直接在调用方源码执行；原生本地仓库可由 LocalRepository／settings 指定；无内置源码快照复核、独占借用或仓库租约 | 本地目录输入直接在调用方源码执行，图写入模块 target；原生仓库可经 settings／附加 -Dmaven.repo.local 指定；无内置源码复核、独占借用或仓库租约 | 暂不需要：已兼顾私有副本、显式借用及租约管理 |
-| 仓库缓存分区 | 租户／授权／策略、路由与凭据、环境等共同分区；无统一镜像时再按源码快照隔离；容量淘汰由调用方管理 | 静态元数据使用 dependencycache，解析缓存区分仓库／凭据上下文；原生 Maven 仓库按配置路径使用，无上述租户／源码分区及排他租约 | 静态元数据使用 dependencycache，POM 缓存区分仓库顺序及策略；原生 Maven 仓库按配置路径使用，无上述租户／源码分区及排他租约 | 暂不需要：候选已有分区与租约；容量管理继续由调用方负责 |
+| 仓库缓存分区 | 租户／授权／策略、路由与凭据、环境等共同分区；无统一镜像时再按源码快照隔离；容量淘汰由调用方管理 | 静态元数据使用 dependencycache，解析缓存区分仓库／凭据上下文；原生 Maven 仓库按配置路径使用，无上述租户／源码分区及排他租约 | 静态元数据使用 dependencycache，POM 缓存区分仓库顺序及策略；原生 Maven 仓库按配置路径使用，无上述租户／源码分区及排他租约 | 暂不需要：已有分区与租约；容量管理继续由调用方负责 |
 | 尝试记录与结果契约 | inventory schema 1.6 不变；独立 scago-maven-analysis/1 报告保存模式、许可、选择原因、每次完整 Result、资源指标并校验读回 | InventoryResult 发布共享 Result，保留任务／节点诊断和生产者错误；无独立的逐模式完整 Result 与资源指标报告 | InventoryResult 发布共享 Result，保留警告和错误；原生模块另有 ScanStrategy，无独立的逐模式完整 Result 与资源指标报告 | 暂不需要：已有共享 Result 及独立尝试报告 |
 
-三者的原生解析器都已处理“共享依赖只显示在 test 路径下”等问题。实现入口见 [scago 能力矩阵](C:/ISEC/Deving/scago/maven/README.md:374)、[sca 分支编排说明](C:/ISEC/Deving/worktrees/scago-sca/mavenanalysis/README.md)、[OpenSCA 原生解析](C:/ISEC/Deving/OpenSCA/opensca/sca/java/maven_dynamic.go:17)、[MurphySec 双图采集](C:/ISEC/Deving/murphysec/module/maven/plugin_scan.go:19)。
+三者的原生解析器都已处理“共享依赖只显示在 test 路径下”等问题。实现入口见 [scago 能力矩阵](C:/ISEC/Deving/scago/maven/README.md:374)、[Maven 编排说明](C:/ISEC/Deving/scago/mavenanalysis/README.md)、[OpenSCA 原生解析](C:/ISEC/Deving/OpenSCA/opensca/sca/java/maven_dynamic.go:17)、[MurphySec 双图采集](C:/ISEC/Deving/murphysec/module/maven/plugin_scan.go:19)。
 
 专项依据：[OpenSCA 按 POM 回退](C:/ISEC/Deving/OpenSCA/opensca/sca/java/sca.go:89)、[宿主 settings 发现](C:/ISEC/Deving/OpenSCA/opensca/sca/java/settings_loading.go:41)、[命令环境与工作目录](C:/ISEC/Deving/OpenSCA/opensca/sca/java/maven_dynamic.go:104)、[结果发布](C:/ISEC/Deving/OpenSCA/opensca/inventory.go:12)；[MurphySec 回退边界](C:/ISEC/Deving/murphysec/module/maven/maven.go:57)、[项目 settings 与参数](C:/ISEC/Deving/murphysec/module/maven/settings_inputs.go:33)、[命令环境](C:/ISEC/Deving/murphysec/module/maven/mvn_graph_cmd.go:83)、[仓库缓存键](C:/ISEC/Deving/murphysec/module/maven/repository_context.go:48)、[结果发布](C:/ISEC/Deving/murphysec/sca/inventory.go:34)。静态元数据缓存与原生 Maven 本地仓库是不同资源；原生启动配置的实际解释取决于调用方选定的 Maven 启动器，不能推定静态解析已处理同样配置。
 
@@ -58,6 +58,6 @@ scago 候选依赖 processkit `sca 00f0da7`，尚未合并或发布，未对接 
 
 历史验收：两旧引擎 npm 包、三者 Maven 定向测试及 MurphySec npm SDK 图回归通过。本次补核在 Windows、GOWORK=off 下重跑 OpenSCA java／opensca、MurphySec maven／sca 四包的相关定向测试，通过原生选中事实保留、当前轮图清理、配置优先级、缓存上下文及 Result／JSON 回读断言。命令相关测试使用受控夹具；宿主环境继承、私有资源与启动配置边界依据源码核对，本次未新增真实 Maven／跨平台运行，不重跑 npm、全仓或 race。
 
-候选验收：Windows／Linux 相关包、最低 Go 版本检查、vet 及真实 Maven／JVM 冷热缓存验收通过；Linux 以 UID 1000 运行。未执行全仓／race、Maven 4 或公共项目全集，macOS 仅交叉编译。完整记录见 [实施说明](C:/ISEC/Deving/worktrees/scago-sca/implementation-notes.md)。
+本轮实现验收：Windows／Linux 相关包、最低 Go 版本检查、vet 及真实 Maven／JVM 冷热缓存验收通过；Linux 以 UID 1000 运行。未执行全仓／race、Maven 4 或公共项目全集，macOS 仅交叉编译。完整记录见 [实施说明](C:/ISEC/Deving/scago/implementation-notes.md)。
 
-交付状态：两个 `sca` 分支保留供审阅，未合并、推送或发布；processkit 正式发布并完成 scago 模块升级、GOWORK=off 验收前，须使用本地 Go workspace 联调。TanSpec 接入等待用户后续改造完成后另行确认。
+交付状态：processkit v0.3.0 已发布；scago 升级正式模块并完成 GOWORK=off 定向验收后合并主分支，本轮临时工作区及 sca 分支清理。scago 未新增发布 tag；TanSpec 接入等待用户后续改造完成后另行确认。

@@ -8,7 +8,7 @@ require (
 	github.com/magiconair/properties v1.19.0
 	github.com/package-url/packageurl-go v0.1.3
 	github.com/shyim/go-version v0.0.0-20260726121354-c0841a28db20
-	github.com/winezer0/processkit v0.2.4
+	github.com/winezer0/processkit v0.3.0
 )
 
 require (

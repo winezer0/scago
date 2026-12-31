@@ -1,9 +1,9 @@
 # scago
 
-`sca` 分支候选新增 [Maven 统一编排入口](mavenanalysis/README.md)，支持显式
-static/native/auto 策略、完整环境替换及受控源码／仓库复用。该能力依赖未发布的
-processkit `sca` 分支，须使用文档中的本地 workspace；尚未合并或发布，**未接入
-TanSpec**。以下已发布能力和历史验收不因此扩大。
+新增 [Maven 统一编排入口](mavenanalysis/README.md)，支持显式 static/native/auto
+策略、完整环境替换及受控源码／仓库复用。依赖正式 processkit v0.3.0，无需本地
+workspace 或 replace；本轮合并不新增 scago 发布 tag，**未接入 TanSpec**。
+以下已发布能力和历史验收不因此扩大。
 
 为 SCA 扫描引擎提供可复用的 Go 基础能力。提供公共组件清单、身份与来源证据、SBOM 转换和 Maven 远程依赖元数据缓存，供 OpenSCA、MurphySec 和 TanSpec 共用。
 

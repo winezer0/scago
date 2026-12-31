@@ -1,16 +1,13 @@
-# Maven 分析编排（sca 分支候选）
+# Maven 分析编排
 
 `mavenanalysis` 统一 SDK／CLI 的模式选择、配置装配和尝试记录；静态语义仍在
 `maven`，命令观察仍在 `mavenexec`。本轮不接入 TanSpec，不修改旧引擎。
 
-## 本地依赖与入口
+## 模块依赖与入口
 
-本分支依赖 processkit `sca` 分支新增的 `Invocation.ReplaceEnvironment`，
-尚未发布。`go.mod` 保留现有正式版本，不添加 `replace`。将两个独立工作区
-放在相邻目录 `scago-sca`／`processkit-sca`，在前者执行
-`go work init . ../processkit-sca`；也可将根目录的 `go.work.sca.example`
-复制为 `go.work`。本地 workspace 文件不提交。processkit 正式发布、更新模块
-依赖并完成 `GOWORK=off` 验收之前，本分支不能单独发布。
+`go.mod` 固定正式 processkit v0.3.0，使用 `Invocation.ReplaceEnvironment`。
+不需要本地 processkit 工作区或 `replace`；可用 `GOWORK=off` 独立下载、构建及验收。
+历史联调 workspace 示例已移除。模块依赖就绪不代表本轮新增了 scago 发布 tag。
 
 `Analyze(ctx, sources, config, options)` 用 `mavenconfig.Prepare` 装配并关闭资源。
 `Options.Resolve` 此时须为零，领域参数放入 `config.Resolve`。
