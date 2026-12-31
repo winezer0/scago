@@ -2040,3 +2040,55 @@ git worktree remove移除C:/ISEC/Deving/worktrees/scago-npm-hardening，再用gi
 历史候选与验收记录不回写。仅文档发生变化，受测源码与244679d相同，复用此前两平台
 全仓、vet、构建、模块校验、Python及真实v1／v3验收，不将文档检查称为新一轮测试。
 未修改TanSpec、旧引擎或模块依赖，未更新已安装CLI或运行服务。
+
+### 2027-01-01：分类历史推送与npm无锁P1候选
+
+用户明确选择A推送三个已验收分类提交：a1f7f7a、ca3d49d、1bec240。本机Git正常
+推送origin/main成功，远端96e506e→1bec240，不强制推送、不新增tag。此前重组历史
+的最终文件树保持不变，旧历史备份分支保留；该推送不包含本轮后续候选。
+
+P1基线1bec240，独立工作区C:/ISEC/Deving/worktrees/scago-npm-manifest，分支
+sca-npm-manifest。根及涉及子目录未发现AGENTS规范或CodeGraph索引；遵守RTK规则。
+无锁问题不是缺少版本求解器，而是清单语法不能当作已选中安装事实。采用独立显式
+npmmanifest.Resolve(context.Context, fs.FS, Options)入口，返回现有inventory.Result，
+不让npmlock.Resolve隐式回退，不用清单构造虚假的锁文件，不执行npm安装或源码脚本。
+
+先通读显式读取、JSON校验、字段／声明解析、来源身份、连边与独立声明、诊断归属、
+范围投影及SBOM消费链路。将npmlock既有读取／深度与重复键校验、字段模型、alias和
+有序声明提取到internal/npmdata，两入口复用；锁入口继续保留自身预算累计和输入摘要。
+Legacy字段仅用于内部v1转换，json忽略且由转换器赋值。公共inventory、schema1.6、
+模块依赖、旧入口签名和CLI不变，依赖方向不反转。
+
+P1仅读取指定清单，普通／开发／optional／peer四类原始要求绑定项目owner保存为独立
+声明。alias分别保留声明名与版本无关的真实SubjectPURL；Optional反映清单声明，
+optional优先级覆盖后原要求仍保留，override仅沿用既有规则观察。即使精确要求也不
+建立依赖选中版本、安装节点或边；可读项目自身的身份独立保存为ProjectComponent。
+未解析要求为partial，诊断随声明／范围投影；只剩已排除开发声明时生产视图可complete。
+未探索workspace／bundled闭包另报覆盖缺口。没有依赖要求的有效空清单可complete。
+
+输入复用16MiB和JSON深度64上限，默认200000项原始声明，选项只能调低。到达声明
+预算后保留有界已处理声明，返回ErrLimit及partial，不能将其视作已完整读出所有声明；
+取消在读前后和处理边界生效，自定义阻塞FS仍由调用方负责。只读显式fs.FS，不访问
+.npmrc、锁文件、node_modules、归档或网络；真实FS的符号链接约束仍由os.Root.FS提供。
+
+首轮测试复现两项验收假设错误，均未修改公共行为：空集合回读前后reflect.DeepEqual
+有差异，但实际JSON字节一致，改为严格对比持久化JSON并继续Validate；现有SBOM读取器
+对只有项目、无可匹配依赖的输入返回ErrNoScannableComponent，测试显式确认这一边界
+并核验保留的生产者partial诊断，不制造依赖节点来使SBOM读取成功。完整声明审计仍
+使用Result JSON，未宣称标准SBOM能无损保存所有独立声明。
+
+最终Windows Go1.25.5／Linux Go1.26.4（UID1000），GOWORK=off，显式提供真实v3目录：
+npmmanifest、npmlock、inventory、npmsource、sbom及internal/npmdata相关包共各593项
+测试及子测试通过事件，零失败／跳过。npmmanifest覆盖率98.9%，npmlock95.7%；共享
+工具自身没有独立测试文件，另以-coverpkg=./internal/npmdata对两个入口插桩，锁入口
+验收覆盖共享工具92.1%、清单入口88.2%，不把默认包级0.0%误认为未被入口调用。
+两平台相关vet、构建（含cmd/scago）和go mod verify通过，未引入replace或工作区覆盖。
+
+真实v3项目清单33条原始要求全部保留，清单结果partial、0个依赖安装节点；其锁图仍
+partial、510候选／568实例／800关系，限额1保留510候选，直接视图complete且33候选。
+公开真实v1项目清单11条原始要求全部保留；锁入口另复验有清单454候选／579实例／
+835关系、无清单454候选／553实例／809关系，552个安装位置和809项requires保留。
+同一清单与锁表结果是不同观察契约，未据数量接近宣称已验证实际安装或两旧引擎等价。
+
+本轮补齐P1，不实施node_modules读取、安装策略、pnpm／Yarn、旧引擎修改或TanSpec接入；
+未运行全仓、race或Maven外部验收。候选保留独立分支，验收后待用户确认合并／清理。

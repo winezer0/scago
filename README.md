@@ -2,8 +2,9 @@
 
 主分支已收口 [npmlock](npmlock/README.md) 的显式 package-lock v1／v2／v3 静态图、
 workspace／alias／路径作用域、要求核验分类及共享 Result 输出。
-v1缺失根声明及peer／optional元数据保持partial；本轮仅本地合并，未发布，不接入TanSpec。
-无锁、pnpm、Yarn及安装行为不在本轮范围。新增 npm 验收见
+v1缺失根声明及peer／optional元数据保持partial；锁图已合并并推送，未新增tag，不接入TanSpec。
+独立候选分支新增 [无锁清单声明入口](npmmanifest/README.md)，复用公共结果契约，
+不推断已安装版本；尚未合并。node_modules、pnpm、Yarn及安装行为不在本轮范围。新增 npm 验收见
 [项目内夹具](testdata/npm_projects/README.md)，不改变下述 Maven 交付边界。
 
 新增 [Maven 统一编排入口](mavenanalysis/README.md)，支持显式 static/native/auto
