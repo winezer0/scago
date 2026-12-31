@@ -1674,3 +1674,27 @@ Python 定向验证：当前采集4项、原回放8项、Maven capture7项均通
 ## Current-engine release alignment (2026-12-31)
 
 MurphySec v3.22.27 is tagged from the fully tested probe-diagnostics branch. Current-engine capture defaults and current integration documentation now name v3.22.27, while OpenSCA remains v3.1.32, scago remains v0.1.11/schema1.6, and explicit version overrides remain available. Historical v3.22.26 capture records, frozen baselines and their provenance are unchanged. No scago Go parser or public contract changes are introduced; this branch requires no new scago tag. Full Python regression is rerun for the capture default change; prior full Go/vet/module verification remains applicable to unchanged Go sources.
+
+## 2026-12-31：Maven 与两原生引擎交付收尾
+
+按用户“先完成 Maven 和 MurphySec／OpenSCA 收尾”的指示，暂停 npm 开发。在36e3675创建独立 docs/maven-delivery-closeout 工作区，仅更新现有 TODO 和本记录。根因是多轮交付完成后，首页仍写 MurphySec v3.22.26、引用旧章节，部分已发布／已合并事项仍标待办；不重写历史验收，也不据此修改解析器、公共结构或 schema。
+
+核对远端 main、正式 tag 解引用及发布记录：OpenSCA v3.1.32=3c3885b169fa90c72710107d91b3add0b8ebc6e9，MurphySec v3.22.27=41060425b9e6a17322efe85ba69f808b5fa79bc1；scago v0.1.11=e13ec49eb58e1a422a70361c318a9f2c33a3ce3f，36e3675相较该 tag 的全部 Go 文件、go.mod／go.sum 没有变化。TanSpec main 80f75240 已从正式模块消费这三个版本，无 replace；scago 继续承担公共数据与工具库职责，未作为独立分析 SDK 接入。
+
+四仓已完成的全量结果继续引用 C:/ISEC/Deving/sca-release-closeout-p5xjfgak 的逐仓 summary：scago 13包／1980项、OpenSCA 34包／1099项、MurphySec 73包／1145项、TanSpec 61包／4031项通过事件（含父／子测试）。对应 vet、模块校验及正式 SDK／CLI 六阶段58项验收均通过。保留各自提交、平台、skip 清单和 seeded／cold 边界；本轮文档修订不重跑未变的 Go 全仓，不宣称已执行 race 或所有可选集成测试。
+
+此前三项目独立静态采集使用 MurphySec v3.22.26，因此本轮另以正式 v3.22.27 补采，旧记录不覆盖。Go1.25.5、GOWORK=off 构建36e3675的 scago CLI，调用 scripts/capture_current_engines.py；显式传入两正式 CLI、环境文件和 https://maven.aliyun.com/repository/central/。目标 JDK17／Linux／amd64，执行宿主为 Windows，build=off；目标信息不是读取扫描宿主而来。每次使用输入副本、私有 HOME／仓库和实时公共响应，不新增冻结服务或完整源码依赖。九次执行全部产出合法 schema1.6，输入摘要未变。
+
+| 项目 | OpenSCA v3.1.32 外部事实 | MurphySec v3.22.27 外部事实 | scago 外部事实 | 人工核查 |
+|---|---:|---:|---:|---|
+| JUnit4 | 2 | 2 | 3 | 两项 Hamcrest 1.3 一致；scago另保留 Takari Wrapper 0.2.3 |
+| HttpCore | 22 | 22 | 22 | 22项普通外部 PURL／版本一致；根／消费实例及图表示继续独立 |
+| OpenFeign | 182 | 181 | 182 | 181项普通外部 PURL／版本一致；OpenSCA／scago另识别 Apache Wrapper 3.2.0 |
+
+Wrapper 差异沿用原输入及实现证据：Takari JAR仅含 pom.properties，OpenSCA归档路径读取 pom.xml；Apache Wrapper同时提供两者；MurphySec目录发现不扫描该隐藏 JAR。临时分组查看普通依赖只是解释差异，没有从输出或漏洞候选中删除工具。全部外部事实都有具体版本，但这不证明任意项目均无缺失。
+
+JUnit三引擎采集状态 complete；HttpCore和OpenFeign两旧引擎为 partial／退出1，scago为 complete／退出0。前者分别有2项和16项覆盖相关 profile 未知诊断，涉及 animal-sniffer、graal、include-jdk-misc、JDK及目标文件；scago按已有实际字段影响追踪处理图中性条件。原始事实与诊断均保留，不将合法 partial 当采集失败，也不将 captured 当等价证明。路径和实例数不同，不据身份相同宣称图或最终漏洞结果完全一致。
+
+本轮产物 C:/ISEC/Deving/maven-delivery-closeout-a1xu0_66/current-engines，report.json记录版本、二进制 SHA256、输入摘要、九次执行参数／退出码和输出摘要；各执行保留原始清单和日志。可持续测试输入仍位于仓库 testdata/maven_projects，脚本复用既有项目清单校验。两旧引擎各自补记原生双树／探测诊断修复和正式交付状态；本轮不修改生产代码、不另发 tag、不升级 schema，不更新已安装 CLI 或运行服务。三个文档分支等待审阅合并。
+
+本轮定向验证：python -X utf8 -m unittest discover -s scripts -p test_capture_current_engines.py -v，4项全部通过；三个收尾工作区 git diff --check、修改文件范围及 UTF-8 检查通过。另核对 scago v0.1.11→当前main、MurphySec全量受测954d912→当前main、TanSpec全量受测377a9d71→当前main 的全部 Go文件／go.mod／go.sum 均无差异，确认引用原全量结果的适用范围；没有把文档收尾称为一次新的 Go 全量验收。
