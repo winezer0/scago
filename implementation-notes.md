@@ -1738,3 +1738,305 @@ scago 从正式 tag 下载 processkit v0.3.0，无 replace，GOWORK=off 下 Wind
 Windows Maven3.9.9／JDK21 真实冷／热及项目配置／CLI 启动、JVM 私有目录验收通过；冷镜像请求539次，热运行离线零请求，源码／仓库复制字节0。首轮误选 final-junit4/native/seed（181文件）导致缺少检查插件闭包、无依赖树；改用既有 frozen-dualtree-final/seed（605文件）后完整定向验收通过，未改生产代码、超时或断言。此处验证的是显式快照／本地镜像，不是新的公网冷仓库验收。未新增 scago 全仓测试或 race、Maven4及公共项目全集验收。
 
 原主工作区同名未跟踪对比表及联调 go.work 已保存在 C:/ISEC/Deving/sca-merge-closeout-eqr45ul3；原对比表与 b283591 的提交内容相同。后续仅删除已合并、干净的本轮 worktree，再用 git branch -d 清理 sca，不删除验收产物、标签或其他仓库分支。
+
+## 2026-12-31：sca-npm 独立分支的 v2／v3 静态锁图
+
+基线 main 96e506ee04fa5d21c5fc5f0c6a46fb0d7b1ef955；工作区
+C:/ISEC/Deving/worktrees/scago-npm，分支 sca-npm。按已确认 P0–P3 实施，
+不改两个外部引擎，不对接 TanSpec，不合并／发布，不实现 v1／无锁／安装／pnpm／Yarn。
+
+新包 npmlock 的职责是读取显式 fs.FS 快照及单一锁表，建立安装实例、声明和关系；
+公开入口 Resolve(context.Context, fs.FS, Options) 返回完整 inventory.Result 与错误。
+依赖方向 npmlock → inventory／npmsource／既有 semver，公共核心不反向导入新包，
+go.mod／go.sum、schema 1.6 和 Maven／CLI 契约不变。没有复用带宿主目录读取的来源
+Resolver，只复用其 npm 身份与来源判定，保持本轮锁快照边界。
+
+v2／v3 以 packages 为准，不合并 v2 兼容树；按祖先安装路径查找，循环保留闭环边。
+项目与 workspace 的消费角色分开，按 runtime／development 分别展开，不能用包级
+dev 标志抹掉生产路径。optional 覆盖普通／开发声明但保留未传播记录，peer 仍独立核验；
+缺失 optional／optional peer 不降低覆盖，必需项缺失则 partial，不补造安装结果。
+override 只观察。冲突的推导 alias 不任取第一个真实名，身份保持未知。
+未知项目根只作容器，不根据文件夹名制造 npm 可匹配身份。
+
+读取不遍历目录、不读 .npmrc／node_modules 清单、不访问网络、不执行命令。
+本地 importer 的清单可选，存在时做一致性和规则观察，不重新求值 workspace glob。
+fs.FS 的符号链接约束由调用方所有，示例使用 os.Root.FS；不承诺任意自定义 FS 的
+阻塞读取可由 context 强行中断。字节／包数／要求数及 JSON 深度限制统一在 Options／
+读取／遍历链路；长链接按已解析后缀记忆化，避免递归及重复平方级遍历。
+
+调试与修正：最初 matching 断言误把项目展示身份与消费组件共同计数，改为核验
+ForMatching 的实际消费候选；匿名项目根不当作缺失第三方身份。共享核心会归并
+同一对实例的关系，因此 optional 与 peer 保留在同一关系的两个 DeclarationIDs，
+不以关系数量判定丢失声明。开发缺失依赖诊断原绑定项目节点，导致排除开发时仍保留；
+改为给“尚无目标实例”的诊断标明声明作用域，已安装的身份／范围缺口仍绑定实际实例，
+复用公共投影且未改 inventory。最终复查另核验 file: 声明与锁表规范目标一致；
+无项目路径的记录保留未知作用域，不标为已确认 runtime。
+
+三引擎独立采集使用各自模块编译外部 SDK 调用程序，build=off／offline，四组输入
+为 v2、v3、lock-only、缺失 peer。保留全部原始输出，不以候选补齐旧引擎结果。
+scago 与 MurphySec 均能发布合法 Result；scago 真实 alias 为 real@2.1.0，
+MurphySec 为 legacyalias@2.1.0。OpenSCA 前三组映射后发布报 missing declaration，
+只保留 unvalidated-document 作为排查产物，不能计为合法结果或绕过验证后返回；
+其缺失 peer 小输入发布成功。复合图原始映射另有 workspace 清单的版本未知声明。
+本轮没有定位该外部发布缺陷的全部根因，不扩大为跨仓修复。完整场景与差异解释
+见 testdata/npm_projects/README.md，采集源码／产物 C:/ISEC/Deving/scago-npm-acceptance-m4c_22if。
+
+定向验收 Windows Go1.25.5、Linux Go1.26.4（UID1000），GOWORK=off，
+go test -mod=readonly ./npmlock ./inventory ./npmsource -count=1 -cover -json：
+两平台各 364 项测试及子测试通过事件、零跳过，覆盖率94.2%／88.3%／90.4%；
+相关 vet、Windows npmlock 构建通过。原差异表在既有 npm 行更新，并区分主分支
+Maven 和本轮 npm 候选。不运行全仓、race、实际 npm 安装或公共项目全集。
+
+### npm 限额事实保留与缺失项范围投影修正
+
+用户复核发现两个实际缺陷：MaxRelations=1 时 build 在 drain 报错后提前返回，
+尚未访问的锁记录及原始要求没有进入输出；缺失项诊断只标记 scope，DirectOnly
+移除其声明 owner 后无法识别归属，仍把无关传递缺口计入 partial。修复前的 v2／v3
+合成回归均能重现；原有“限额保留事实”测试仅检查 a，未证明 b／c 被保留。
+
+采用分离解析事实与关系展开的方案，而非放大预算或补造根边。记录当前要求游标，
+预算耗尽后停止目标查找和连边，保留已解析的有效锁身份、安装消费实例、未展开声明
+及其 owner／原始表达式；标记未传播及 npm_lock_relation_limit。输入字节／锁记录
+上限仍约束保留工作，取消仍停止后续处理。尚无核验路径的记录保持未知直接性／作用域。
+已消耗预算的声明不重复，workspace 的来源根与消费角色继续分开。
+
+缺失诊断改为绑定独立声明，不把项目 owner 当作缺失目标。inventory 依据既有 owner
+语义同步投影独立声明的 scope 和路径；诊断同时有声明／节点引用时优先判断声明。
+直接视图删除非项目已知依赖 owner 的要求，未知 owner／路径保守保留；根声明缺失
+仍 partial，开发缺口随 ExcludeDev 消失。只修正公共投影行为，不新增 schema／公共
+字段、不改变 Maven 解析逻辑或 go.mod／go.sum，不修改旧引擎或 TanSpec。
+
+验收：Windows Go1.25.5、Linux Go1.26.4（UID1000），GOWORK=off，npmlock／
+inventory／npmsource／sbom 分别 75／299／23／104 项测试及子测试通过事件，各平台
+合计501项、零跳过；覆盖率分别94.1%／88.5%／90.4%／90.1%。相关 vet、npmlock／
+CLI 构建通过。Maven／CLI 的 workspace 范围、Wrapper 范围、未解析声明、生产共享
+后代和工具格式投影定向回归通过。新增检查覆盖限额前后正常图、孤立记录队列、
+workspace 消费身份、必需／optional／peer 缺失、生产开发共享路径、八种范围、
+WithOrigin 重绑定、两层诊断与 JSON 回读；原始 Result 不被视图修改。
+
+用户真实项目由本机 Git 获取，干净快照 268c45a4761b6f1c4f8c7c2edf7c5295b5d1aa94，
+221个跟踪文件、v3 锁表568条。原始输入及旧引擎采集仅留在独立验收目录，未提交源码、
+清单或私有地址。两平台复验常规结果仍为510匹配候选、568实例、800关系、801声明，
+与修复前的身份集合及安装路径关系完全一致；MaxRelations=1 仍保留上述全部身份和
+声明，仅建立1关系且返回 ErrLimit／partial，修复前仅保留1候选。直接视图保持
+complete、33候选／34实例／42关系；16个完整／限额范围 JSON 和两次来源重绑定通过。
+真实项目完整结果原有范围未核验等覆盖缺口仍为 partial，不以修复消除合理告警。
+
+调试记录：新增共享契约测试最初缺少 OriginalRef，WithOrigin 后实例身份碰撞；
+补齐各实例原生引用后，另排除了夹具自身无路径实例产生的额外未知直接性告警，
+并为两层诊断设置不同代码以避免公共去重。未修改生产身份规则或降低投影断言。
+当前仍为 sca-npm 独立分支；不合并、推送、发布，不执行全仓／race 或 npm 安装。
+
+### npm P0／P1：声明归属专项与持续快照验收
+
+在1b08b84的干净 sca-npm 工作区继续用户已确认的P0／P1；不进入合并、v1或无锁能力。
+核查并通过新增用例复现三处遗漏：清单一致性比较先应用optional优先级，导致被覆盖
+原始要求变化漏报；共享安装目标同时直接／传递可达时，传递范围诊断因目标仍在而
+残留；bundled覆盖缺口在读表阶段无实例归属，传递目标移除后仍残留。
+
+声明读取分为原始要求与生效展开，清单比较使用原始要求；待来源摘要和项目节点建立
+后再绑定清单观察，新增／改变／删除项均保留比较证据及声明scope。身份变化仍绑定
+项目根，清单要求不改变锁表选中版本。inventory按显式Relation.DeclarationIDs定位
+父边，范围内还有独立父边则保留声明；仅在被排除父边出现的声明／诊断／决策一起
+移除。DirectOnly移除已知传递父边，未知路径／未定位父边仍保守保留。bundled诊断
+与身份缺口一起在实例观察阶段绑定。末轮回读检查另复现旧DeclaredVersion摘要恢复
+已移除声明的问题；父边／实例过滤同步重算摘要，复用既有合并摘要规则，空声明清空
+摘要，不绕过JSON规范化或修改选中版本。公共API、schema1.6、go.mod／go.sum不变。
+
+持续验收复用Go测试入口：加入retention、direct-missing、direct-range、shadowed-manifest四组合成
+最小夹具，和既有lock-graph共同在v2／v3执行同一快照断言。外部快照显式使用
+SCAGO_NPM_PROJECT_ROOT，可选相对入口SCAGO_NPM_PROJECT_LOCK；未配置则明确
+跳过。验收不获取仓库、不安装依赖、不落盘报告、不将私有源码或原始清单写入公共
+夹具。核验候选、安装角色、原始语法集合在预算前后不丢失，不把展开路径数量当作
+原始声明数量；另核验重复解析、八范围、JSON、WithOrigin及原结果不被投影修改。
+
+Windows Go1.25.5／Linux Go1.26.4（UID1000），GOWORK=off，显式提供既有真实项目
+快照：npmlock107、inventory308、npmsource23、sbom104项测试及子测试通过事件，
+各平台合计542、零失败／跳过。覆盖率分别94.9%／88.8%／90.4%／90.1%；相关vet和
+npmlock／CLI构建通过。Maven／CLI的workspace、Wrapper、原始声明、共享后代及
+工具格式范围定向回归通过。真实完整图保持510候选／568实例／800关系；限额1仍
+保留510候选、1关系并partial；直接视图complete、33候选，关系42→33，差异是9条
+直接组件间的传递父边被排除，完整图未改写。原有合理partial不被消除。
+
+本轮验证的是四包及相关消费路径，未执行scago全仓／race、npm安装器或旧引擎新一轮
+验收；旧引擎合成图发布异常仍单独保留。v1、无锁、pnpm、Yarn及TanSpec接入未实施。
+
+### npm 合并前全仓验收与交付收口
+
+受测源码32b4020；Windows Go1.25.5、Linux Go1.26.4（UID1000），GOWORK=off，
+显式提供既有真实 npm 快照，go test -mod=readonly -p=2 ./... -count=1 -timeout=10m
+分别15包／2138项、15包／2135项测试及子测试通过事件，零失败。两平台go vet、
+go build ./...和go mod verify通过。Windows有19项skip，涵盖未配置的Maven外部输入、
+真实JVM和链接权限；Linux同样未配置可选Maven原生命令／公网／oracle输入，不将skip
+算作执行通过。本次没有运行race或npm安装。Linux首次Git预检不能识别Windows
+worktree指针，显式指定其Git元数据目录后继续，未修改.git或源码来绕过测试。
+
+独立基线回读复验通过：完整图partial、510候选／568实例／800关系／801声明，身份
+集合及安装路径与旧快照一致；MaxRelations=1保持510候选和801声明、1关系且partial；
+直接视图complete、33候选／34实例／33关系。16范围JSON及两次来源重绑定通过。
+源码、真实项目及主工作区均干净；go.mod／go.sum相对main未变。
+
+用户批准下一步方案后先收口已验收成果，后续增强在新的独立分支实施；不发布scago
+tag，不接入TanSpec，不修改旧引擎。能力对比沿用原表，历史验收范围保留。
+
+### npm P0 收口与 P1 版本要求分类、标准格式消费验收
+
+按用户批准的优先级先完成P0：本地main快进到739db31，旧sca-npm分支和worktree
+清理，私有验收输入保留；未推送或发布。清理首次因当前命令占用旧工作目录，Git已
+注销工作区但剩空目录；切换目录后仅删除核实为空的目录，未使用强制／递归删除。
+后续工作在新sca-npm-hardening分支，未改公共inventory、旧引擎或TanSpec。
+
+P1根因是要求核验仅返回bool，支持的范围不满足与无法解析的表达式被同一诊断描述，
+使用方无法直接区分。先用公共入口用例复现缺少分类；正常caret／tilde／OR／hyphen／
+比较组合、0.x和预发布范围均已正确，无需再写semver或override求解器。复用原核验
+逻辑返回明确失败原因，原diagnostic代码与声明／实例归属保持不变；Context增加原因、
+原始要求和选中版本。分类包括版本不符、表达式不支持、版本未知、身份冲突和链接
+目标未核验。未知保持partial，锁选中身份不变，同名override不是已生效证据。
+
+复用既有快照验证器，新增requirement-checks最小输入，六组在v2／v3复验；完整与
+限额结果的八种视图均调用既有CycloneDX Result编码及Parse回读，核验matching PURL
+集合和partial生产者声明。标准格式不声称保存所有声明、路径和决策；完整Result
+JSON、来源重绑定和原结果不变仍单独验证，没有在测试里重写转换器。
+
+Windows Go1.25.5／Linux Go1.26.4（UID1000），GOWORK=off，显式真实快照：
+npmlock137、inventory308、npmsource23、sbom104，合计各572项测试及子测试通过，
+零失败／跳过；覆盖率95.2%／88.8%／90.4%／90.1%；相关vet、构建及模块校验通过。
+真实项目仍510候选／568实例／800关系；18项要求缺口为17项版本不符、1项latest
+不支持核验，完整仍partial；限额1仍510候选，直接视图complete、33候选／33关系。
+本轮不重跑全仓／race或可选Maven外部验收，引用收口前全仓时明确受测源码范围。
+
+下一项v1尚未实施：其顶层安装记录包含提升的传递包，不能当成根的直接声明；缺少
+package.json时的输入和覆盖契约须先明确。保持现有v2／v3行为，暂不扩大到无锁、
+安装、pnpm／Yarn、旧引擎问题修复或TanSpec接入。
+
+### npm v1：按选择A保留lock-only事实
+
+继续在sca-npm-hardening，基线865df8a干净，根目录无AGENTS文件和CodeGraph索引。
+用户明确选择A：v1缺少package.json时不拒绝整个分析，保留安装记录与可验证关系，
+直接性及作用域未知。v1的dependencies是物理嵌套，顶层包含提升传递包，不能当根
+声明；requires缺少完整peer／optional信息，不能用dev或目标optional标志反推声明。
+
+新增v1输入转换，按受限安装记录展开为既有安装表，requires进入唯一的祖先查找／
+图构建器；不复制仲裁、身份、声明、范围或SBOM实现。根清单通过共用读取器读取
+一次，根要求使用manifest来源；根身份仍优先锁头，清单不改选中版本。无清单、
+坏清单保留锁事实并报告根覆盖未知，坏清单另返回错误；未知requires optional为nil。
+v1实例的peer／optional元数据缺口单独归属到实例，仍partial；不是完整安装器恢复。
+非法v1不能借输入中的packages注入第二套图。包、字节、JSON深度、取消及关系预算
+复用既有边界；到达转换包限额时保留已经受限收集的事实，不承诺保留限额外记录。
+
+项目内legacy夹具保存同一布局的v1／v3，测试内复用版本转换得到v2，覆盖提升、
+嵌套多版本、循环、生产／开发共享路径；v1与v2／v3的候选及安装关系一致，因元数据
+差异不强求complete状态一致。完整／关系限额的八范围、JSON、CycloneDX及来源重绑
+复用现有快照验收；另验证alias、作用域包、坏记录／清单、显式子目录读取及包限额。
+有清单v1合成图为5候选／7实例／8关系；无清单5候选／6实例／5关系，所有非项目
+节点直接性／scope未知，无伪造根边。原v1拒绝用例改为真正非法的null依赖表。
+
+最终Windows Go1.25.5／Linux Go1.26.4（UID1000），GOWORK=off，显式真实v3快照：
+npmlock142、inventory308、npmsource23、sbom104，共各577项通过事件，零失败／跳过；
+覆盖率95.1%／88.8%／90.4%／90.1%；相关vet、构建和模块校验通过。Maven／CLI
+workspace、Wrapper、原始声明、共享后代和标准格式的受控定向回归通过。真实v3仍
+510候选／568实例／800关系，限额仍510候选，直接视图complete、33候选／33关系，
+范围缺口仍17项版本不符和1项latest未知。公共inventory、API、schema和模块依赖未改。
+
+未跑全仓／race或真实Maven外部环境，未验真实v1或执行npm安装。无锁、pnpm／Yarn
+及完整分析SDK仍未交付；本候选留在独立分支，不合并、推送、发布或接入TanSpec。
+
+### 2027-01-01：真实v1来源与完整性专项收口
+
+在sca-npm-hardening继续，基线a8948f9。已检查的本地输入只有用户项目的浅克隆v3，
+没有可溯源的真实v1；用户选择A，允许本机Git获取公开项目固定历史提交，不扩大
+私有项目历史读取。NodeGoat v1.3和Juice Shop v9.0.0未包含所需原始npm锁表，记录为
+选源未命中，没有据此生成锁文件或将其算作解析失败／验收通过。
+
+最终输入为公开应用示例ironhack-dev-squad-127/notes-express-file-upload，固定提交
+84cc05d9c6aed0269a5b32804d95af30e9a853d4，2019-04-18，原有package-lock v1。
+来源、Git blob及SHA256、复现命令在testdata/npm_projects/README.md维护；输入保留于
+C:/ISEC/Deving/acceptance-artifacts/express-upload-v1-8yek32t_，未进入公共夹具。
+Git工作副本干净；原始blob与Windows换行转换后的工作副本分别核对，不把换行差异
+当作解析改写。不执行npm安装、项目脚本、归档下载或registry请求。
+
+专项复用既有快照验证器、范围投影和SBOM入口。新增仅用于测试的原始事实核对：
+独立遍历v1嵌套记录，逐个核验安装位置、已知具体版本和requires原文；不在测试中
+另写祖先查找或版本仲裁器。外部入口识别v1后，另以只读FS隐藏根清单，再执行同一
+完整／限额及八范围验收。默认legacy合成用例也调用原始事实核对，避免仅外部验收
+启用时才覆盖。新增元数据诊断与保留实例对应、排除开发路径、已知空图及未知根空图
+的覆盖断言；JSON回读不改变覆盖，未知不被误判complete。
+
+实际输入552个安装位置、809项requires、454个包名／版本全部保留。带清单结果
+partial、454候选／579实例／835关系；MaxRelations=1保留全部候选、安装事实和声明，
+仅1关系且partial；直接视图partial、11候选／11关系。66个原始bundled记录对应66条
+闭包未知诊断，另有578条按展开实例归属的v1元数据未知诊断；展开实例数不是原始
+安装位置数，没有以重复路径数量替代原始事实核对。不存在要求核验失败诊断。
+
+隐藏清单后partial、454候选／553实例／809关系，原始安装／requires仍全部保留；
+根直接性及scope未知，没有根依赖边。DirectOnly保守保留全部454个未知路径候选及
+809条关系，与有清单的11个已知直接候选不同；这是既有未知事实保留契约，不把
+顶层提升记录当直接声明。本轮没有发现新的生产解析缺陷，不改解析器或公共结构。
+
+Windows Go1.25.5／Linux Go1.26.4（UID1000），GOWORK=off，显式提供公开真实v1：
+npmlock各147项测试及子测试通过事件，零失败／跳过，覆盖率94.9%，相关vet通过。
+另用最终测试入口复验用户原始v3：partial、510候选／568实例／800关系；限额仍510
+候选，直接视图complete、33候选／33关系。要求缺口仍17项版本不符、1项latest不支持。
+测试输出保留诊断组计数；未生成新的报告文件，不变更真实快照或正式依赖。
+
+能力差异沿用原表更新。已有全仓／四包结果仍只适用于其记载的源码阶段，本轮未执行
+全仓／race、npm安装器、公共项目全集、两旧引擎新一轮对比或Maven外部验收；无锁、
+pnpm／Yarn仍未实施。候选保留独立分支，不合并、推送、发布或对接TanSpec。
+
+### 2027-01-01：sca-npm-hardening合并前审查与全仓验收
+
+用户批准先审查候选、完成Windows／Linux全仓验收，再提交合并结论确认。本轮受测
+源码244679d27466a6a314c8a4a37792f19c0c985220，目标main仍为739db318de1f536ef61d49cc685c18af29c82536，
+main是候选祖先，可本地快进合并；主工作区原有领先origin/main的4个提交保持不动。
+本轮不修改生产代码，不合并／清理，不推送、发布或对接TanSpec。
+
+差异审查覆盖显式入口、JSON读取／限额、v1安装表转换、清单读取、祖先查找／连边、
+版本要求核验、诊断归属、关系预算保留、范围投影、完整JSON及CycloneDX消费。v1只
+转换输入，后续复用原图构建；分类复用原semver，未建立另一套安装器或版本求解器。
+坏清单仍返回错误并保留锁事实；未知根、peer／optional及bundled闭包继续partial。
+相对main的inventory、go.mod／go.sum无差异，schema1.6及调用入口签名不变。
+审查未发现新的发布阻塞；已有无锁、pnpm／Yarn和整体SDK成熟度缺口继续保留。
+
+GOWORK=off，显式启用用户真实v3快照，执行go test -mod=readonly -p=2 ./... -count=1
+-json -timeout=10m：Windows Go1.25.5为15包／2178项，Linux Go1.26.4（UID1000）为
+15包／2175项测试及子测试通过事件，零失败；包通过事件不重复计入测试数。
+两平台go vet -mod=readonly -p=2 ./...、go build -mod=readonly -p=2 ./...、go mod verify
+全部通过；Python unittest discover -s scripts -p test_*.py各31项通过。
+Linux显式指定Windows worktree的Git元数据及源码目录，并复用现有模块缓存，GOPROXY=off，
+未改.git、模块依赖或测试断言；没有通过临时workspace或replace替代正式模块。
+
+Windows有19项skip，Linux有17项skip，不计为执行通过。两平台共有的未配置外部验收
+包括cmd/scago的NativeCommandCLIIntegration、StandardMavenCLIStartupIntegration、
+PublicAdditionalProjects、PublicCommandProjects、PublicCompletionProjects、PublicRepository、
+PublicSourceProjects、PublicTargetEnvironmentProjects、PublicWorkspaceProjects、PublicRelocation；
+mavenanalysis的UnifiedNativeProductionResources；mavenexec的NativeCommandIntegration、
+NativeEffectivePOMOracle、ExplicitJVMOptionPaths、StandardMavenProjectConfigurationIntegration、
+NativePluginTreeOracle、PublicOpenFeignCommandIntegration。以上名称均带Test前缀。
+Windows另跳过internal/mavenlaunch的TestWindowsJavaArgumentsIntegration（未配置JDK），
+以及cmd/scago的TestSourceLimitsAndLinkContainment（当前账户无符号链接创建权限）；
+Linux相应文件系统边界测试已实际运行。未新增race、真实Maven／JVM或公网验收。
+
+最终源码另在两平台复验公开真实v1，TestProjectSnapshotAcceptance通过：有清单454
+候选／579实例／835关系，无清单454候选／553实例／809关系；552个安装位置和809项
+requires均保留。MaxRelations=1仍保留全部候选和原始声明，八范围／JSON／CycloneDX
+及来源重绑定通过；状态和66项bundled、578项v1元数据诊断与前轮一致。全仓中的
+既有v3验收也通过。两份外部项目Git工作副本干净，主工作区未修改。
+
+本轮只将审查及实际验收补入既有实施记录和能力表，不另生成报告。下一步推荐用户
+确认后仅在本地快进合并，随后核对已合并、工作区干净及未跟踪内容，再清理本次
+sca-npm-hardening工作区和分支；保留真实输入、验收目录及既有主分支提交。
+发布／推送、安装器等价、旧引擎新一轮实测及TanSpec接入不包含在该合并建议中。
+
+### 2027-01-01：用户确认A，本地合并与清理完成
+
+合并前复查main 739db318与sca-npm-hardening d7449c21均干净，后者没有未跟踪或忽略文件；
+main为候选祖先。按用户选择A，以git merge --ff-only本地快进main至d7449c21，未推送
+或发布。随后核对提交已包含、工作区干净及解析后的绝对路径仅指向本次工作区，使用
+git worktree remove移除C:/ISEC/Deving/worktrees/scago-npm-hardening，再用git branch -d
+删除已合并分支，没有使用force或递归删除，也未处理其他分支／验收目录。
+
+公开真实v1快照84cc05d9与用户真实v3快照268c45a4均保留在原验收目录，Git状态干净。
+原主分支的4个本地提交保留。合并后同步README和原能力表的当前状态，本节记录收尾；
+历史候选与验收记录不回写。仅文档发生变化，受测源码与244679d相同，复用此前两平台
+全仓、vet、构建、模块校验、Python及真实v1／v3验收，不将文档检查称为新一轮测试。
+未修改TanSpec、旧引擎或模块依赖，未更新已安装CLI或运行服务。

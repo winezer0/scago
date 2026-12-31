@@ -1,5 +1,11 @@
 # scago
 
+主分支已收口 [npmlock](npmlock/README.md) 的显式 package-lock v1／v2／v3 静态图、
+workspace／alias／路径作用域、要求核验分类及共享 Result 输出。
+v1缺失根声明及peer／optional元数据保持partial；本轮仅本地合并，未发布，不接入TanSpec。
+无锁、pnpm、Yarn及安装行为不在本轮范围。新增 npm 验收见
+[项目内夹具](testdata/npm_projects/README.md)，不改变下述 Maven 交付边界。
+
 新增 [Maven 统一编排入口](mavenanalysis/README.md)，支持显式 static/native/auto
 策略、完整环境替换及受控源码／仓库复用。依赖正式 processkit v0.3.0，无需本地
 workspace 或 replace；本轮合并不新增 scago 发布 tag，**未接入 TanSpec**。

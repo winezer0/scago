@@ -1,10 +1,10 @@
 # scago 能力对比差异表
 
-更新：2026-12-31。scago 按本轮 Maven 增强实现 `cc8b3b6` 更新，原基线为 `646e550`；本次专项核对 OpenSCA `main 78c11d3`、MurphySec `main 9d48de5` 的 Maven 配置、命令执行、回退、资源及结果发布链路。
+更新：2027-01-01。Maven 对比沿用 scago 增强实现 `cc8b3b6`，原基线为 `646e550`；专项核对 OpenSCA `main 78c11d3`、MurphySec `main 9d48de5` 的 Maven 配置、命令执行、回退、资源及结果发布链路。npm 增强已按用户确认本地合并至 main，受测源码为 `244679d`。
 
 scago 使用正式 processkit v0.3.0，本轮增强合并主分支，不新增 scago 发布 tag，未对接 TanSpec。表中资源隔离结论针对引擎内置能力；调用方另设容器、环境或工作目录不等同于引擎已经提供对应契约。
 
-“是否需要优化”仅评价 scago 相对两外部引擎的功能缺口，以本轮主分支实现为准；“暂不需要”表示本次未发现需要追赶的明确差距，不代表结果完全等价或验收已覆盖所有场景。
+“是否需要优化”仅评价 scago 相对两外部引擎的功能缺口。Maven 依据 main 已合并实现；npm v1／v2／v3、分类诊断及增强快照回归均已收口到本地 main，两平台全仓和真实 v1／v3 验收通过，跳过边界见末尾记录。“暂不需要”表示本次未发现需要追赶的明确差距，不代表结果完全等价或验收已覆盖所有场景。
 
 **Maven 能力对比**
 
@@ -33,31 +33,59 @@ scago 使用正式 processkit v0.3.0，本轮增强合并主分支，不新增 s
 
 **npm 能力对比**
 
-| 能力 | scago | OpenSCA | MurphySec | 是否需要优化 |
+| 能力 | scago（main，npm v1／v2／v3） | OpenSCA | MurphySec | 是否需要优化 |
 |---|---|---|---|---|
-| package-lock v1／v2／v3 | 尚无解析器 | 支持 | 支持 | 需要：补齐锁文件解析器及三种格式的差异验收 |
-| 仅有锁文件、缺少 package.json | 尚无入口 | 支持 | 支持 | 需要：支持锁文件独立入口，不依赖清单存在 |
-| workspace／link | 尚无锁文件图 | 保留 workspace 项目及依赖 | 纳入 workspace 依赖 | 需要：构建 workspace、链接目标及其依赖关系 |
-| 嵌套安装、提升、多版本 | 尚无锁文件图 | 按安装路径查找和区分 | 按安装路径区分实例，已有 SDK 回归 | 需要：按安装路径解析依赖并区分不同实例 |
-| 共享后代、循环引用 | 只有公共图契约 | 有图遍历实现 | 有专门的共享图、循环及不同安装实例回归 | 需要：在 npm 图中落实共享实例、循环处理及路径验收 |
-| alias | 尚无完整解析 | 使用锁记录中的真实包名 | 当前保留安装别名 | 需要：分别保存声明名、真实组件名和安装路径 |
-| optional／peer | 只有部分公共支撑 | 区分 optional peer，并报告缺失的非 optional peer | 处理 optional／peer，但允许未安装 peer 被跳过 | 需要：建模 optional peer，并明确缺失依赖的覆盖诊断 |
+| package-lock v1／v2／v3 | 主分支支持v1／v2／v3；v1安装树及requires复用同一图；公开固定提交的真实v1保留验收通过，peer／optional元数据缺口保持partial | 支持 | 支持 | 暂不需要：已补v1安装图和真实输入验收；不将元数据未知计为完整，更广npm版本继续验收 |
+| 仅有锁文件、缺少 package.json | 支持显式锁文件入口；v1缺少清单时保留事实及可验证关系，根直接性／范围未知，不制造根边；真实v1隐藏清单复验通过，v2／v3清单一致性规则不变 | 支持 | 支持 | 暂不需要：已有lock-only路径；未知保持partial，DirectOnly保留未知路径事实；清单损坏也保留已知事实 |
+| workspace／link | 按锁表保留本地项目／消费实例；链接链只在锁表解析，不重算 workspace glob | 保留 workspace 项目及依赖 | 纳入 workspace 依赖 | 暂不需要：已覆盖锁表内 workspace／link；真实输入差异继续回归 |
+| 嵌套安装、提升、多版本 | 按安装路径及祖先 node_modules 查找，保留不同版本和消费路径 | 按安装路径查找和区分 | 按安装路径区分实例，已有 SDK 回归 | 暂不需要：已覆盖嵌套、提升、作用域包和多版本 |
+| 共享后代、循环引用 | 按安装路径及作用域建实例，保留生产共享后代和闭环边；范围投影按父边保留声明／诊断；关系限额保留已知事实 | 有图遍历实现 | 有专门的共享图、循环及不同安装实例回归 | 暂不需要：已补共享直接／传递实例、范围和限额保留回归；旧引擎发布异常单独保留 |
+| alias | 保存声明名、真实组件名及安装路径；缺失真实名时仅作一致推导，冲突保持未知 | 使用锁记录中的真实包名 | 当前保留安装别名 | 暂不需要：已处理两引擎身份差异，不照搬安装别名身份 |
+| optional／peer | optional 优先级保留原声明；optional peer 信息与必需 peer 缺口分别记录，缺失诊断随声明 owner／范围投影 | 区分 optional peer，并报告缺失的非 optional peer | 处理 optional／peer，但允许未安装 peer 被跳过 | 暂不需要：已补开发／直接范围归属及共享路径回归 |
 | 无锁文件 | 来源身份工具可复用 | 从 node_modules／项目清单取事实；未解析版本保留声明 | 可按构建策略执行 `npm i --package-lock-only`；失败后保留清单声明 | 需要：补清单及 node_modules 事实读取，保留未解析声明；安装行为须由显式策略控制 |
-| overrides | 提供规则观察工具 | 使用共享工具记录规则 | 使用共享工具记录规则 | 需要接入：npm 解析入口复用规则观察工具；保持未核验语义，不另写规则求解器 |
+| overrides | 主分支复用公共规则观察，并区分版本不符／表达式不支持等诊断；不声称规则改变选中版本或证明原要求满足 | 使用共享工具记录规则 | 使用共享工具记录规则 | 暂不需要：观察能力已接入；分类增强用于说明缺口，不将规则观察升级为已生效证明 |
 
 两个旧引擎的 overrides 都保留为**未核验规则**，没有证明规则实际改变了选中版本。scago 的 `npmsource` 则负责来源身份及受限本地归档读取，不会自行安装或解析依赖图。
 
-这里有两个需要单独验收的差异：
+本轮以同输入独立采集核验两个差异，旧引擎解析器保持不变：
 
 - **alias 身份不同**：OpenSCA 将 `safe-lodash → lodash` 发布为真实包身份；MurphySec 当前测试明确保留 `string-width-cjs` 等别名。应分别保存声明名、真实组件名和安装路径。[OpenSCA 测试](C:/ISEC/Deving/OpenSCA/opensca/sca/javascript/lockfile_test.go:116)、[MurphySec 实现](C:/ISEC/Deving/murphysec/module/npm/lockfile_v3.go:111)。
 - **peer 覆盖判断不同**：OpenSCA 读取 `peerDependenciesMeta.optional`；MurphySec 当前锁模型没有该字段，缺失 peer 可被跳过。两者不能直接视为相同覆盖语义。
 
 另外，两旧引擎已有独立的 pnpm、Yarn 实现；这些能力应与 npm package-lock 分开统计。
 
-据此，前面的增强建议需要收紧为：**优先补 scago 的 npm 锁文件图，吸收两旧引擎已验证的场景，同时重新统一 alias、peer、workspace 和缺失依赖的语义。** Maven 继续针对明确缺口增强；现有三者共享 Result 契约，并不代表解析能力和结果已经等价。
+主分支已实现 npm v1／v2／v3 锁文件图，具体语义与边界见 [npmlock](../npmlock/README.md)。无锁、pnpm、Yarn 仍未实施。Maven 继续针对明确缺口增强；现有三者共享 Result 契约，并不代表解析能力和结果已经等价。
 
 历史验收：两旧引擎 npm 包、三者 Maven 定向测试及 MurphySec npm SDK 图回归通过。本次补核在 Windows、GOWORK=off 下重跑 OpenSCA java／opensca、MurphySec maven／sca 四包的相关定向测试，通过原生选中事实保留、当前轮图清理、配置优先级、缓存上下文及 Result／JSON 回读断言。命令相关测试使用受控夹具；宿主环境继承、私有资源与启动配置边界依据源码核对，本次未新增真实 Maven／跨平台运行，不重跑 npm、全仓或 race。
 
 本轮实现验收：Windows／Linux 相关包、最低 Go 版本检查、vet 及真实 Maven／JVM 冷热缓存验收通过；Linux 以 UID 1000 运行。未执行全仓／race、Maven 4 或公共项目全集，macOS 仅交叉编译。完整记录见 [实施说明](C:/ISEC/Deving/scago/implementation-notes.md)。
 
 交付状态：processkit v0.3.0 已发布；scago 升级正式模块并完成 GOWORK=off 定向验收后合并主分支，本轮临时工作区及 sca 分支清理。scago 未新增发布 tag；TanSpec 接入等待用户后续改造完成后另行确认。
+
+npm 候选验收：Windows Go1.25.5／Linux Go1.26.4（UID1000），npmlock、inventory、
+npmsource 各 364 项测试及子测试通过事件、零跳过；对应覆盖率 94.2%／88.3%／90.4%，
+两平台相关 vet 和 Windows npmlock 构建通过。该轮公共核心未改动，完整 Result 的 JSON
+回读、八种范围投影及 matching 消费实例已验；不执行全仓／race，不修改旧引擎或 TanSpec。
+
+后续缺陷修正：关系预算与锁事实保留分开；inventory 沿用 schema 1.6，补充独立声明的 owner／scope 投影及诊断声明引用优先。Windows Go1.25.5／Linux Go1.26.4 四个相关包各 501 项测试及子测试通过、零跳过，相关 vet／构建通过；Maven／CLI 相关范围回归通过。用户提供的真实锁快照复验：常规 510 候选／800 关系不变，MaxRelations=1 保留全部 510 候选和 801 声明、仅 1 关系且 partial；直接视图 complete、33 候选。原始项目留在独立验收目录，未纳入公共夹具。
+
+P0／P1 专项补核：修正共享直接目标的传递声明／范围诊断残留、bundled 诊断归属、optional 覆盖前的清单差异漏报，以及旧 DeclaredVersion 摘要在 JSON 规范化时恢复已排除声明；未知归属告警继续保留。Windows／Linux 四相关包各平台合计542项测试及子测试通过、零跳过，含显式真实快照验收；相关 vet、构建及 Maven／CLI 范围回归通过。完整图仍为510候选／800关系；直接视图为33候选／33关系，移除原视图中的9条已知传递父边。默认夹具和可选真实目录复用项目内验收入口，未提供真实目录时明确跳过，不计为通过。
+
+同一合成输入的 v2／v3、lock-only 和缺失 peer 四组，分别使用三个独立 SDK 采集。
+OpenSCA 在前三组的 Result 发布阶段因关系引用缺失声明被拒绝，保留未校验映射与日志，
+不能计为合法结果通过或宣称三方图等价；缺失 peer 小输入可正常发布。具体身份、
+workspace 未知版本、实例和状态差异见 [输入与验收记录](../testdata/npm_projects/README.md)。
+这是新发现的外部引擎遗留问题，本轮不扩大修复范围；scago 候选与 MurphySec 的
+采集结果已通过共享契约校验。npm 本轮收口不新增发布 tag，也不接入 TanSpec。
+
+合并前全仓验收（32b4020）：Windows Go1.25.5 为15包／2138项，Linux Go1.26.4（UID1000）为15包／2135项测试及子测试通过事件，零失败；两平台 vet、构建和模块校验通过，GOWORK=off。真实 npm 快照已显式启用。可选 Maven 原生命令／公网／oracle 等未配置输入的用例及 Windows 链接权限用例有跳过，不计为通过；未运行 race 或 npm 安装。原真实项目身份、安装路径及801条声明保持不变。
+
+sca-npm-hardening 候选：复用既有 semver，诊断代码／公共 API／schema 均不变；Context 增加要求核验分类、原始表达式与已知选中版本。真实快照18项范围缺口确认为17项 version_mismatch、1项 constraint_unsupported（latest）；17项涉及的包名也出现在 overrides 中，但不能据此证明规则应用，整体仍 partial。六组 v2／v3 快照均覆盖完整／限额、八范围、JSON 及 CycloneDX 回读；保留标准格式不能替代完整审计的边界。Windows／Linux四相关包各572项测试及子测试通过、零跳过；相关vet、构建、模块校验通过，npmlock覆盖率95.2%。本候选未重跑全仓／race或可选Maven外部验收，未对接TanSpec。
+
+后续v1候选按用户选择A实施：缺少清单保留锁事实及可验证关系，根直接性和范围未知；不把顶层提升记录或dev标志当根声明。v1／v2／v3等价合成安装图身份及关系一致；v1缺少peer／optional元数据，状态保留partial。两平台四相关包各577项测试及子测试通过、零失败／跳过，npmlock覆盖率95.1%；相关vet、构建、模块校验及受控Maven／CLI范围回归通过。既有真实v3项目仍510候选／568实例／800关系，直接视图complete、33候选／33关系。未验真实v1项目、npm安装器、可选Maven外部环境或全仓／race；整体独立分析SDK成熟度仍未达标，不发布新tag或接入TanSpec。
+
+2027-01-01补齐真实v1专项：本机Git获取公开应用示例的固定历史提交，来源及摘要见[验收输入](../testdata/npm_projects/README.md#公开-v1-固定提交验收2027-01-01)。552个原始安装位置、809项requires逐项保留核对通过；有／无清单均454候选，关系限额1不丢失已知事实。已知空图可complete，缺少清单的空图仍partial；元数据缺口随范围内实例保留。Windows／Linux npmlock各147项通过、零失败／跳过，覆盖率94.9%，相关vet通过；原真实v3复验不变。本轮仅补测试和现有文档，未重跑全仓／race或安装器，不据此宣称两旧引擎等价；候选仍待合并验收，不对接TanSpec。
+
+候选244679d合并前收口：差异审查未发现新增阻塞，公共inventory／schema1.6／模块依赖未变。Windows Go1.25.5全仓15包／2178项、Linux Go1.26.4（UID1000）15包／2175项测试及子测试通过，零失败；两平台vet、构建、模块校验及Python各31项通过，显式真实v3参与全仓，真实v1另在两平台复验通过。Windows19项、Linux17项可选外部／平台用例跳过，具体名称和原因见实施记录，不计为通过。未运行race、真实Maven新一轮或安装器等价验收；本轮仅更新既有文档，等待用户确认本地合并与清理，不推送／发布或对接TanSpec。
+
+用户确认A后已本地快进合并至d7449c2，并清理本次sca-npm-hardening分支及工作区；真实输入保留。当前能力已在原表更新，历史候选记录保留。合并后仅同步交付文档，未改受测代码，未推送／发布或对接TanSpec。
