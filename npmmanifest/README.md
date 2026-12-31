@@ -1,5 +1,8 @@
 # npm 无锁清单声明
 
+P1 已按用户确认本地合并至 main（78e4e2b），新增提交尚未推送。源码输入以
+package.json 和锁文件为主：本入口只观察声明，锁定事实由 npmlock 独立分析。
+
 `npmmanifest.Resolve(ctx, sources fs.FS, Options{Path: "package.json"})` 显式读取一份
 稳定清单，返回完整 `inventory.Result`。此入口独立于 `npmlock.Resolve`，不会在锁文件
 失败时隐式切换模式，也不会检查锁是否存在。由调用方选择入口并约束文件系统，真实
@@ -35,4 +38,5 @@ go test -mod=readonly ./npmmanifest ./npmlock ./inventory ./npmsource ./sbom -co
 未配置时该外部用例明确跳过。测试覆盖原始声明保留、优先级、八种范围、JSON、来源
 重绑定、确定性、限额、取消及读取边界；不会获取仓库或安装依赖。
 
-`node_modules` 读取、安装策略、pnpm／Yarn 和 TanSpec 接入不属于 P1。
+安装目录实验已停止，仅在独立分支保存，不作为源码扫描的必需能力。本入口不发现
+node_modules、不自动选择其他入口。安装策略、pnpm／Yarn 和 TanSpec 接入不属于 P1。
