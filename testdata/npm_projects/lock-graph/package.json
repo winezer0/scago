@@ -1,0 +1,9 @@
+{
+  "name":"npmlock-fixture", "version":"1.0.0", "workspaces":["packages/*"],
+  "dependencies":{"a":"^1.0.0","b":"^1.0.0","legacyalias":"npm:real@^2.0.0","@scope/pkg":"^3.0.0","ws":"file:packages/ws","optional":"old"},
+  "devDependencies":{"tool":"^1.0.0"},
+  "optionalDependencies":{"optional":"^1.0.0"},
+  "peerDependencies":{"shared":"^1.0.0","optional-peer":"^1.0.0"},
+  "peerDependenciesMeta":{"optional-peer":{"optional":true}},
+  "overrides":{"shared":"^1.0.0"}
+}

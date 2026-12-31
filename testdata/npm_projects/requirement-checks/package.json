@@ -1,0 +1,1 @@
+{"name":"requirement-checks","version":"1.0.0","dependencies":{"a":"*"},"devDependencies":{"tool":"^2"},"optionalDependencies":{"absent":"*"},"overrides":{"upgraded":"2.0.0"}}

@@ -1,0 +1,6 @@
+{"name":"legacy-fixture","version":"1.0.0","lockfileVersion":1,"requires":true,"dependencies":{
+  "a":{"version":"1.0.0","requires":{"shared":"^1","b":"^1"}},
+  "b":{"version":"1.0.0","requires":{"shared":"^2","a":"^1"},"dependencies":{"shared":{"version":"2.0.0"}}},
+  "shared":{"version":"1.0.0"},
+  "tool":{"version":"1.0.0","dev":true,"requires":{"shared":"^1"}}
+}}

@@ -1,0 +1,5 @@
+{
+  "name":"ws", "version":"1.0.0",
+  "dependencies":{"wsleaf":"^1.0.0"}, "devDependencies":{"wsdev":"^1.0.0"},
+  "overrides":{"wsleaf":"^9.0.0"}
+}
