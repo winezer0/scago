@@ -23,6 +23,10 @@ const (
 	DefaultMaxBytes        = 16 << 20
 	DefaultMaxDeclarations = 200000
 	analyzer               = "scago-npm-manifest"
+	// DiagnosticCoverageUnverified identifies unexpanded manifest metadata.
+	DiagnosticCoverageUnverified = "npm_manifest_coverage_unverified"
+	// ContextUnverifiedField names the manifest field whose closure is unknown.
+	ContextUnverifiedField = "npm_manifest_field"
 )
 
 var (
@@ -112,7 +116,8 @@ func Resolve(ctx context.Context, sources fs.FS, options Options) (inventory.Res
 	}{{"workspaces", m.Workspaces}, {"bundledDependencies", m.Bundled}, {"bundleDependencies", m.Bundle}} {
 		v := strings.TrimSpace(string(item.raw))
 		if v != "" && v != "null" && v != "false" && v != "[]" && v != "{}" {
-			issue("npm_manifest_coverage_unverified", item.name+" retained in the explicit input; its closure was not explored.", nil)
+			issue(DiagnosticCoverageUnverified, item.name+" retained in the explicit input; its closure was not explored.", nil)
+			doc.Diagnostics[len(doc.Diagnostics)-1].Context = map[string]string{ContextUnverifiedField: item.name}
 		}
 	}
 	var workErr error

@@ -41,6 +41,10 @@ const (
 	reasonMismatch        = "npm_manifest_not_reconciled"
 )
 
+// ContextInstallPath identifies the lock-relative installation/importer path
+// on an occurrence. The root importer has an empty value.
+const ContextInstallPath = contextInstall
+
 var (
 	ErrInput   = errors.New("invalid npm lock input")
 	ErrLimit   = errors.New("npm lock input limit exceeded")
