@@ -39,6 +39,11 @@ func (workspace *commandWorkspace) observe(ctx context.Context, observation obse
 		return document, nil, false, fmt.Errorf(nativePreparationFailed)
 	}
 	defer root.Close()
+	projectRoot, err := os.OpenRoot(workspace.project)
+	if err != nil {
+		return document, nil, false, fmt.Errorf(nativePreparationFailed)
+	}
+	defer projectRoot.Close()
 	effective, effectiveErr := readCommandFile(root, observation.suffix+effectiveFileSuffix, maximumEffectiveBytes)
 	models, modelErr := readEffectiveProjects(ctx, effective)
 	complete := effectiveErr == nil && modelErr == nil
@@ -86,7 +91,7 @@ func (workspace *commandWorkspace) observe(ctx context.Context, observation obse
 			document.Diagnostics = append(document.Diagnostics, treeDiagnostic(treeLimited, treeLimitedText, observation.entry))
 			break
 		}
-		data, err := readCommandFile(root, filepath.ToSlash(filepath.Join(projectDirectory, filepath.FromSlash(name))), maximum)
+		data, err := readCommandFile(projectRoot, name, maximum)
 		if err != nil {
 			complete = false
 			code, text := nativeTreeReadCode, nativeTreeReadText
@@ -107,7 +112,7 @@ func (workspace *commandWorkspace) observe(ctx context.Context, observation obse
 		}
 		pathObservation := observation
 		pathObservation.limits = limits
-		tree, consumed, err := readPairedPaths(ctx, root, tree, nativePathInput{name: name, module: module, maximum: maximum, observation: pathObservation})
+		tree, consumed, err := readPairedPaths(ctx, projectRoot, tree, nativePathInput{name: name, module: module, maximum: maximum, observation: pathObservation})
 		if err != nil {
 			return document, nil, false, err
 		}

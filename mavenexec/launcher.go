@@ -25,23 +25,36 @@ const (
 )
 
 var launcherVariables = []string{mavenlaunch.ArgsVariable, mavenlaunch.OptionsVariable, mavenlaunch.ProjectDirectoryVariable, mavenlaunch.BaseDirectoryVariable, mavenlaunch.SkipRCVariable, mavenlaunch.JavaToolOptionsVariable, "JDK_JAVA_OPTIONS", "_JAVA_OPTIONS"}
-var reservedCommandProperties = []string{"user.home", "maven.home", "maven.repo.local", "maven.multiModuleProjectDirectory", "classworlds.conf", "maven.ext.class.path", "output", "outputFile", "outputType", "appendOutput", "includes", "excludes", "scope", "skip", "artifact", "verbose", "style.color"}
+var reservedCommandProperties = []string{"user.home", "java.io.tmpdir", "maven.home", "maven.repo.local", "maven.multiModuleProjectDirectory", "classworlds.conf", "maven.ext.class.path", "output", "outputFile", "outputType", "appendOutput", "includes", "excludes", "scope", "skip", "artifact", "verbose", "style.color"}
 
 // Freeze inherited values once, using processkit's platform name normalization.
 // Explicit overrides win; only the resulting fingerprint is published. Callers
 // must keep the process environment stable while an analysis is in flight.
 func commandEnvironment(overrides map[string]string) (map[string]string, error) {
-	base, err := mavenlaunch.Environment(overrides)
+	return executionEnvironment(Options{Environment: overrides})
+}
+
+func executionEnvironment(options Options) (map[string]string, error) {
+	base, err := mavenlaunch.CaptureEnvironment(options.Environment, !options.IsolatedEnvironment)
 	if err != nil {
 		return nil, fmt.Errorf(nativeInvalidOptions)
 	}
 	for _, key := range launcherVariables {
-		base[key] = ""
+		if options.IsolatedEnvironment {
+			delete(base, key)
+		} else {
+			base[key] = ""
+		}
 	}
 	return base, nil
 }
 
 func validateCommandEnvironment(options Options) error {
+	for _, option := range options.JVMOptions {
+		if !validJVMOption(option) {
+			return fmt.Errorf(nativeInvalidOptions)
+		}
+	}
 	environment := options.Resolve.Environment.Clone()
 	environment.Profiles, environment.Properties = nil, nil
 	if !reflect.DeepEqual(environment, inventory.MavenEnvironment{}) {
@@ -73,7 +86,9 @@ func (workspace *commandWorkspace) invocation(options Options, entry string) pro
 		}
 	}
 	for _, key := range launcherVariables {
-		environment[key] = ""
+		if !options.IsolatedEnvironment {
+			environment[key] = ""
+		}
 	}
 	// Disable host RC files and implicit settings/cache discovery while preserving
 	// the project's Maven/JVM configuration. The JVM parses this option itself;
@@ -81,9 +96,28 @@ func (workspace *commandWorkspace) invocation(options Options, entry string) pro
 	environment[mavenlaunch.SkipRCVariable] = "1"
 	environment[mavenlaunch.BaseDirectoryVariable] = workspace.multiModuleRoot(entry)
 	environment[mavenlaunch.JavaToolOptionsVariable] = `-Duser.home="` + workspace.home + `"`
+	environment[mavenlaunch.JavaToolOptionsVariable] += ` -Djava.io.tmpdir="` + workspace.temporary + `"`
+	for _, option := range options.JVMOptions {
+		// JVM tokenization preserves backslashes literally; Go string escaping
+		// would double Windows trust-store paths. Embedded quotes are rejected.
+		environment[mavenlaunch.JavaToolOptionsVariable] += ` "` + option + `"`
+	}
 	environment[mavenlaunch.HomeVariable], environment[mavenlaunch.UserProfileVariable] = workspace.home, workspace.home
+	environment["TEMP"], environment["TMP"], environment["TMPDIR"] = workspace.temporary, workspace.temporary, workspace.temporary
 	return processrunner.Invocation{Name: mavenCommandName, Binary: workspace.executable, Args: arguments, Directory: filepath.Dir(filepath.Join(workspace.project, filepath.FromSlash(entry))),
-		Environment: environment, CaptureBytes: processrunner.DefaultCaptureBytes, LogBytes: processrunner.DefaultCaptureBytes, HideWindow: true}
+		Environment: environment, ReplaceEnvironment: true, CaptureBytes: processrunner.DefaultCaptureBytes, LogBytes: processrunner.DefaultCaptureBytes, HideWindow: true}
+}
+
+func validJVMOption(option string) bool {
+	if strings.ContainsAny(option, "\x00\r\n\"") {
+		return false
+	}
+	for _, prefix := range []string{"-Xmx", "-Xms", "-XX:MaxRAMPercentage=", "-Djavax.net.ssl.trustStore=", "-Djavax.net.ssl.trustStorePassword=", "-Djavax.net.ssl.trustStoreType="} {
+		if value, ok := strings.CutPrefix(option, prefix); ok && value != "" {
+			return true
+		}
+	}
+	return false
 }
 
 func (workspace *commandWorkspace) multiModuleRoot(entry string) string {

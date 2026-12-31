@@ -14,6 +14,7 @@ import (
 
 	"github.com/winezer0/scago/inventory"
 	"github.com/winezer0/scago/maven"
+	"github.com/winezer0/scago/mavenanalysis"
 	"github.com/winezer0/scago/sbom"
 )
 
@@ -47,7 +48,7 @@ func execute(ctx context.Context, args []string, stdout, stderr io.Writer) int {
 	flags.SetOutput(stderr)
 	input := flags.String("path", "", "project directory (discovers Maven entries) or one POM file; resolves dependencies without builds")
 	output := flags.String("out", "", "new output file; empty writes stdout; existing files are never overwritten")
-	format := flags.String("format", inventory.FormatJSON, inventory.FormatJSON+", "+inventory.FormatResultJSON+" or "+sbom.FormatCycloneDXJSON)
+	format := flags.String("format", inventory.FormatJSON, inventory.FormatJSON+", "+inventory.FormatResultJSON+", "+mavenanalysis.FormatJSON+" or "+sbom.FormatCycloneDXJSON)
 	limit := flags.Int("max-bytes", maven.DefaultMaxBytes, "maximum POM bytes (at most 64 MiB)")
 	var scope inventory.Scope
 	flags.BoolVar(&scope.ExcludeTools, "exclude-tools", false, "exclude explicitly classified build-tool occurrences")
@@ -61,13 +62,13 @@ func execute(ctx context.Context, args []string, stdout, stderr io.Writer) int {
 		}
 		return exitFailure
 	}
-	if *input == "" || flags.NArg() != 0 || *limit <= 0 || *limit > maxInputBytes || (*format != inventory.FormatJSON && *format != inventory.FormatResultJSON && *format != sbom.FormatCycloneDXJSON) {
+	if *input == "" || flags.NArg() != 0 || *limit <= 0 || *limit > maxInputBytes || (*format != inventory.FormatJSON && *format != inventory.FormatResultJSON && *format != mavenanalysis.FormatJSON && *format != sbom.FormatCycloneDXJSON) {
 		fmt.Fprintln(stderr, "invalid path, arguments, byte limit or output format")
 		return exitFailure
 	}
 	ctx, cancel := context.WithTimeout(ctx, remote.timeout)
 	defer cancel()
-	options, cleanup, err := remote.options(ctx)
+	options, cleanup, err := remote.options(ctx, command.home)
 	if err != nil {
 		fmt.Fprintln(stderr, "invalid Maven configuration:", err)
 		return exitFailure
@@ -85,7 +86,16 @@ func execute(ctx context.Context, args []string, stdout, stderr io.Writer) int {
 	defer inputSource.root.Close()
 	options.Options = maven.Options{MaxBytes: *limit, Path: inputSource.path}
 	options.Workspace = inputSource.path == "."
-	result, err := command.resolve(ctx, rootedSource{inputSource.root}, options)
+	var sources fs.FS = rootedSource{inputSource.root}
+	if command.useSourceDirectory {
+		if inputSource.path != "." {
+			fmt.Fprintln(stderr, "borrowed source execution requires a directory -path")
+			return exitFailure
+		}
+		command.directory, sources = inputSource.root.Name(), nil
+	}
+	report, err := command.analyze(ctx, sources, options)
+	result := report.Result
 	if err != nil {
 		fmt.Fprintln(stderr, "scan POM:", err)
 		return exitFailure
@@ -98,7 +108,10 @@ func execute(ctx context.Context, args []string, stdout, stderr io.Writer) int {
 		}
 	}
 	var encoded []byte
-	if *format == inventory.FormatResultJSON {
+	if *format == mavenanalysis.FormatJSON {
+		report.Result = result
+		encoded, err = json.Marshal(report)
+	} else if *format == inventory.FormatResultJSON {
 		encoded, err = json.Marshal(result)
 	} else if *format == sbom.FormatCycloneDXJSON {
 		encoded, err = sbom.MarshalCycloneDXResult(result)

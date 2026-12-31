@@ -21,7 +21,7 @@ func readPairedPaths(ctx context.Context, root *os.Root, selected inventory.Docu
 		selected.Diagnostics = append(selected.Diagnostics, treeDiagnostic(treeLimited, treeLimitedText, input.module))
 		return unlocatedNativeSelection(selected), 0, nil
 	}
-	data, readErr := readCommandFile(root, filepath.ToSlash(filepath.Join(projectDirectory, filepath.FromSlash(input.name+pathsFileSuffix))), input.maximum)
+	data, readErr := readCommandFile(root, input.name+pathsFileSuffix, input.maximum)
 	if readErr != nil {
 		code, text := nativeTreeReadCode, nativeTreeReadText
 		if errors.Is(readErr, errTreeLimit) {

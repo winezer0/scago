@@ -11,6 +11,7 @@ import (
 	"io/fs"
 	"maps"
 	"os"
+	pathpkg "path"
 	"path/filepath"
 	"regexp"
 	"slices"
@@ -54,6 +55,7 @@ func (workspace *commandWorkspace) resolve(ctx, commandCtx context.Context, opti
 			return inventory.Result{}, err
 		}
 		suffix := fmt.Sprintf("%s%s-%d.json", treeFileSuffix, workspace.token, index)
+		workspace.outputSuffixes = append(workspace.outputSuffixes, suffix)
 		outcome, runErr := workspace.inspect(commandCtx, options, entry, suffix)
 		if outcome.ExitCode != 0 || runErr != nil || outcome.State != processrunner.StateSuccess {
 			command.ExitCode = outcome.ExitCode
@@ -145,7 +147,7 @@ func (workspace *commandWorkspace) context(options Options, command *inventory.M
 		return inventory.Origin{}, nil, fmt.Errorf(nativeInvalidOptions)
 	}
 	resolution := &inventory.ResolutionContext{Policy: nativePolicy, SourcePath: path, Limits: options.Resolve.Limits.Defaults(),
-		Maven: &inventory.MavenResolutionContext{Mode: inventory.MavenModeCommand, Command: command, Workspace: options.Resolve.Workspace, AllowProjectRepositories: true, Offline: options.Resolve.Repository.Offline, HasLocalSource: options.Resolve.Repository.LocalRepository != nil, HasRemoteSource: !options.Resolve.Repository.Offline}}
+		Maven: &inventory.MavenResolutionContext{Mode: inventory.MavenModeCommand, Command: command, Workspace: options.Resolve.Workspace, AllowProjectRepositories: true, Offline: options.Resolve.Repository.Offline, HasLocalSource: options.Resolve.Repository.LocalRepository != nil || options.Cache != nil, HasRemoteSource: !options.Resolve.Repository.Offline}}
 	resolution.Maven.Environment.Profiles = slices.Clone(options.Resolve.Environment.Profiles)
 	resolution.Maven.PropertyNames = slices.Sorted(maps.Keys(options.Resolve.Environment.Properties))
 	if settings := options.Resolve.Settings; settings != nil {
@@ -155,16 +157,21 @@ func (workspace *commandWorkspace) context(options Options, command *inventory.M
 		}
 	}
 	config, err := json.Marshal(struct {
-		Context     *inventory.ResolutionContext
-		Properties  map[string]string
-		Environment map[string]string
-		Routing     any
-		Settings    any
-		Home        string
-		Timeout     int64
-		Bytes       int64
-		Depth       int
-	}{resolution, options.Resolve.Environment.Properties, options.Environment, options.Resolve.Repository.Settings, options.Resolve.Settings, options.MavenHome, int64(options.Timeout), options.MaxTreeBytes, options.MaxTreeDepth})
+		Context        *inventory.ResolutionContext
+		Properties     map[string]string
+		Environment    map[string]string
+		Routing        any
+		Settings       any
+		Home           string
+		Timeout        int64
+		Bytes          int64
+		Depth          int
+		Isolated       bool
+		JVMOptions     []string
+		SourceMode     string
+		CacheNamespace string
+		HomeFiles      map[string]string
+	}{resolution, options.Resolve.Environment.Properties, options.Environment, options.Resolve.Repository.Settings, options.Resolve.Settings, options.MavenHome, int64(options.Timeout), options.MaxTreeBytes, options.MaxTreeDepth, options.IsolatedEnvironment, options.JVMOptions, workspace.metrics.SourceMode, workspace.metrics.RepositoryNamespace, workspace.homeSources})
 	if err != nil {
 		return inventory.Origin{}, nil, fmt.Errorf(nativeInvalidOptions)
 	}
@@ -185,6 +192,13 @@ func (workspace *commandWorkspace) context(options Options, command *inventory.M
 	}
 	if origin.ConfigFingerprint == "" {
 		origin.ConfigFingerprint = resolution.Fingerprint
+	}
+	workspace.metrics.InputSnapshot = origin.InputSnapshot
+	workspace.metrics.ConfigurationDigests = map[string]string{}
+	for name, digest := range workspace.sources {
+		if pathpkg.Base(pathpkg.Dir(name)) == ".mvn" {
+			workspace.metrics.ConfigurationDigests[name] = digest
+		}
 	}
 	return origin, resolution, nil
 }

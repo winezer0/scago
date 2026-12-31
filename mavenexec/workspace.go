@@ -12,6 +12,7 @@ import (
 	"os"
 	"path/filepath"
 	"strings"
+	"time"
 
 	"github.com/winezer0/scago/internal/mavenlaunch"
 	"github.com/winezer0/scago/inventory"
@@ -37,10 +38,17 @@ const (
 
 type commandWorkspace struct {
 	root, project, repository, home, token string
+	temporary                              string
 	executable                             string
 	sources                                map[string]string
 	original                               fs.FS
 	diagnostics                            []inventory.Diagnostic
+	releases                               []func() error
+	metrics                                ResourceObservation
+	started                                time.Time
+	outputSuffixes                         []string
+	credentialNamespace                    string
+	homeSources                            map[string]string
 }
 
 func newCommandWorkspace(ctx context.Context, source fs.FS, options Options) (*commandWorkspace, error) {
@@ -53,7 +61,11 @@ func newCommandWorkspace(ctx context.Context, source fs.FS, options Options) (*c
 		return nil, fmt.Errorf(nativePreparationFailed)
 	}
 	workspace := &commandWorkspace{root: root, project: filepath.Join(root, projectDirectory), repository: filepath.Join(root, cacheDirectory), home: filepath.Join(root, homeDirectory), sources: map[string]string{}, token: rand.Text(), original: source, executable: executable}
-	if err = workspace.prepare(ctx, source, options); err != nil {
+	workspace.temporary = filepath.Join(root, "tmp")
+	if err = workspace.borrow(ctx, options); err == nil {
+		err = workspace.prepare(ctx, source, options)
+	}
+	if err != nil {
 		if cleanupErr := workspace.close(); cleanupErr != nil {
 			return nil, fmt.Errorf(nativePreparationFailed)
 		}
@@ -66,13 +78,27 @@ func newCommandWorkspace(ctx context.Context, source fs.FS, options Options) (*c
 }
 
 func (workspace *commandWorkspace) prepare(ctx context.Context, source fs.FS, options Options) error {
-	for _, directory := range []string{workspace.project, workspace.repository, workspace.home} {
+	for _, directory := range []string{workspace.project, workspace.repository, workspace.home, workspace.temporary} {
 		if err := os.MkdirAll(directory, 0700); err != nil {
 			return err
 		}
 	}
-	if err := workspace.copy(ctx, source, workspace.project); err != nil {
-		return err
+	if options.WorkDirectory == "" {
+		if err := workspace.copy(ctx, source, workspace.project); err != nil {
+			return err
+		}
+	} else {
+		var err error
+		workspace.sources, err = sourceSnapshot(ctx, source)
+		if err != nil {
+			return err
+		}
+	}
+	if options.HomeFiles != nil {
+		workspace.homeSources = map[string]string{}
+		if err := workspace.copy(ctx, options.HomeFiles, workspace.home); err != nil {
+			return err
+		}
 	}
 	if local := options.Resolve.Repository.LocalRepository; local != nil {
 		if err := local.Validate(); err != nil {
@@ -81,6 +107,9 @@ func (workspace *commandWorkspace) prepare(ctx context.Context, source fs.FS, op
 		if err := workspace.copy(ctx, local.FS, workspace.repository); err != nil {
 			return err
 		}
+	}
+	if err := workspace.prepareCache(ctx, options); err != nil {
+		return err
 	}
 	document := mavenrepo.SettingsDocument{}
 	if options.Resolve.Settings != nil {
@@ -93,7 +122,11 @@ func (workspace *commandWorkspace) prepare(ctx context.Context, source fs.FS, op
 		offline := true
 		document.Offline = &offline
 	}
-	data, err := document.NativeXML(mavenrepo.NativeSettingsOptions{Routing: options.Resolve.Repository.Settings, LocalRepository: workspace.repository, CredentialNamespace: workspace.token})
+	namespace := workspace.token
+	if workspace.credentialNamespace != "" {
+		namespace = workspace.credentialNamespace
+	}
+	data, err := document.NativeXML(mavenrepo.NativeSettingsOptions{Routing: options.Resolve.Repository.Settings, LocalRepository: workspace.repository, CredentialNamespace: namespace})
 	if err != nil {
 		return err
 	}
@@ -109,7 +142,7 @@ func (workspace *commandWorkspace) copy(ctx context.Context, source fs.FS, desti
 			return err
 		}
 		if walkErr != nil {
-			workspace.omitted(name, destination == workspace.repository)
+			workspace.omittedInput(name, destination)
 			return nil
 		}
 		if !fs.ValidPath(name) || strings.ContainsAny(name, "\\:") {
@@ -118,20 +151,38 @@ func (workspace *commandWorkspace) copy(ctx context.Context, source fs.FS, desti
 		if item.IsDir() {
 			return os.MkdirAll(filepath.Join(destination, filepath.FromSlash(name)), 0700)
 		}
+		if destination == workspace.project && name == ".scago-workspace.lock" {
+			return nil
+		}
 		if !item.Type().IsRegular() {
-			workspace.omitted(name, destination == workspace.repository)
+			workspace.omittedInput(name, destination)
 			return nil
 		}
 		digest, err := copyCommandFile(ctx, source, name, filepath.Join(destination, filepath.FromSlash(name)))
 		if err != nil {
-			workspace.omitted(name, destination == workspace.repository)
+			workspace.omittedInput(name, destination)
 			return nil
 		}
 		if destination == workspace.project {
 			workspace.sources[name] = digest
 		}
+		if destination == workspace.home {
+			workspace.homeSources[name] = digest
+		}
+		workspace.metrics.CopiedFiles++
+		if info, err := item.Info(); err == nil {
+			workspace.metrics.CopiedBytes += info.Size()
+		}
 		return nil
 	})
+}
+
+func (workspace *commandWorkspace) omittedInput(name, destination string) {
+	if destination == workspace.home {
+		workspace.diagnostics = append(workspace.diagnostics, treeDiagnostic("mvn_command_home_input_omitted", "An explicitly supplied private HOME input could not be copied; its effects remain unknown.", name))
+		return
+	}
+	workspace.omitted(name, destination == workspace.repository)
 }
 
 func copyCommandFile(ctx context.Context, source fs.FS, name, destination string) (string, error) {
@@ -168,4 +219,34 @@ func (workspace *commandWorkspace) omitted(name string, cache bool) {
 	workspace.diagnostics = append(workspace.diagnostics, diagnostic)
 }
 
-func (workspace *commandWorkspace) close() error { return os.RemoveAll(workspace.root) }
+func (workspace *commandWorkspace) close() error {
+	var cleanup error
+	if workspace.metrics.SourceMode == "borrowed" {
+		root, err := os.OpenRoot(workspace.project)
+		if err == nil {
+			err = fs.WalkDir(root.FS(), ".", func(name string, item fs.DirEntry, walkErr error) error {
+				if walkErr != nil {
+					return walkErr
+				}
+				if item.IsDir() {
+					return nil
+				}
+				for _, suffix := range workspace.outputSuffixes {
+					if strings.HasSuffix(name, suffix) || strings.HasSuffix(name, suffix+pathsFileSuffix) {
+						return root.Remove(filepath.FromSlash(name))
+					}
+				}
+				return nil
+			})
+			err = errors.Join(err, root.Close())
+		}
+		cleanup = errors.Join(cleanup, err)
+	}
+	cleanup = errors.Join(cleanup, os.RemoveAll(workspace.root))
+	for i := len(workspace.releases) - 1; i >= 0; i-- {
+		cleanup = errors.Join(cleanup, workspace.releases[i]())
+	}
+	workspace.releases = nil
+	workspace.metrics.DurationNanos = int64(time.Since(workspace.started))
+	return cleanup
+}

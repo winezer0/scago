@@ -6,8 +6,9 @@ import (
 	"slices"
 )
 
-// NativeSettingsOptions supplies task-owned output paths and a fresh, unguessable
-// credential namespace. XML contains secrets and must be stored privately.
+// NativeSettingsOptions supplies task-owned output paths and an unguessable
+// credential namespace. Reuse is allowed only inside the same leased routing /
+// authorization domain. XML contains secrets and must be stored privately.
 type NativeSettingsOptions struct {
 	Routing             Settings
 	LocalRepository     string

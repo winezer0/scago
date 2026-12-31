@@ -87,7 +87,7 @@ func bindRemoteFlags(flags *flag.FlagSet) *remoteFlags {
 
 // options delegates configuration and resource ownership to the SDK composition
 // package. Host discovery is controlled only by the explicit discovery flag.
-func (flags *remoteFlags) options(ctx context.Context) (maven.ResolveOptions, func() error, error) {
+func (flags *remoteFlags) options(ctx context.Context, selectedMavenHome ...string) (maven.ResolveOptions, func() error, error) {
 	options := maven.ResolveOptions{AllowProjectRepositories: flags.projectRepositories, MaxModels: flags.maxModels, MaxModelDepth: flags.maxModelDepth, MaxGraphDepth: flags.maxGraphDepth, Limits: flags.limits}
 	options.Exploration = flags.exploration
 	options.MetadataLimits = flags.metadataLimits
@@ -109,8 +109,13 @@ func (flags *remoteFlags) options(ctx context.Context) (maven.ResolveOptions, fu
 		options.Environment = environment
 	}
 	options.Repository = maven.Repository{Settings: settings, Offline: flags.offline, AttemptTimeout: flags.requestTimeout}
+	var mavenHome string
+	if len(selectedMavenHome) > 0 {
+		mavenHome = selectedMavenHome[0]
+	}
 	session, err := mavenconfig.Prepare(ctx, mavenconfig.Config{
 		Resolve: options, UserSettings: flags.settings, GlobalSettings: flags.globalSettings, ProjectSettings: flags.projectSettings, LocalRepository: flags.localRepository, DiscoverHost: flags.discoverHost,
+		MavenHome: mavenHome,
 	})
 	if err != nil {
 		return options, nil, err

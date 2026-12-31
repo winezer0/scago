@@ -29,6 +29,7 @@ const commandInactivePOM = `<project><groupId>test</groupId><artifactId>inactive
 const commandVersionOutput = "Apache Maven 3.9.9 (revision)\nJava version: 21.0.7, vendor: test\nOS name: \"windows 11\", version: \"10.0\", arch: \"amd64\", family: \"windows\"\n"
 
 type fixtureCommandRunner struct {
+	calls                                    int
 	failDirectory                            string
 	t                                        *testing.T
 	paths                                    []string
@@ -42,6 +43,14 @@ type fixtureCommandRunner struct {
 
 func (runner *fixtureCommandRunner) Run(ctx context.Context, invocation processrunner.Invocation, _ processrunner.RunOptions) (processrunner.Result, error) {
 	runner.t.Helper()
+	runner.calls++
+	temporary := invocation.Environment["TEMP"]
+	if temporary == "" || temporary != invocation.Environment["TMP"] || temporary != invocation.Environment["TMPDIR"] || filepath.Dir(temporary) != filepath.Dir(invocation.Environment["HOME"]) {
+		runner.t.Fatal("temporary directory is not private to the command workspace")
+	}
+	if info, err := os.Stat(temporary); err != nil || !info.IsDir() {
+		runner.t.Fatal("private temporary directory is unavailable")
+	}
 	invocation.Args = commandArguments(runner.t, invocation)
 	if invocation.Args[len(invocation.Args)-1] == versionArgument {
 		if invocation.Stdout != nil {

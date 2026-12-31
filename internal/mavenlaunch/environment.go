@@ -17,10 +17,18 @@ const invalidEnvironment = "invalid Maven execution environment"
 // Windows drive-current-directory pseudo-variables are not ordinary overrides.
 // Callers must keep the process environment stable while capturing it.
 func Environment(overrides map[string]string) (map[string]string, error) {
+	return CaptureEnvironment(overrides, true)
+}
+
+// CaptureEnvironment optionally excludes all host values. Name normalization and
+// validation are identical for both policies; callers supply runtime variables.
+func CaptureEnvironment(overrides map[string]string, inherit bool) (map[string]string, error) {
 	var inherited, explicit []string
-	for _, entry := range os.Environ() {
-		if !strings.HasPrefix(entry, "=") {
-			inherited = append(inherited, entry)
+	if inherit {
+		for _, entry := range os.Environ() {
+			if !strings.HasPrefix(entry, "=") {
+				inherited = append(inherited, entry)
+			}
 		}
 	}
 	for _, name := range slices.Sorted(maps.Keys(overrides)) {

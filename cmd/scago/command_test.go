@@ -13,7 +13,42 @@ import (
 
 	"github.com/winezer0/scago/inventory"
 	"github.com/winezer0/scago/maven"
+	"github.com/winezer0/scago/mavenanalysis"
 )
+
+func TestUnifiedCLISelectionAndReport(t *testing.T) {
+	directory := t.TempDir()
+	if err := os.WriteFile(filepath.Join(directory, "pom.xml"), []byte(`<project><groupId>example</groupId><artifactId>root</artifactId><version>1</version></project>`), 0600); err != nil {
+		t.Fatal(err)
+	}
+	for _, test := range []struct {
+		name, reason string
+		args         []string
+	}{
+		{"default", "static_requested", nil},
+		{"auto denied", "execution_not_permitted", []string{"-maven-mode", "auto"}},
+		{"auto tools absent", "tools_unavailable", []string{"-maven-mode", "auto", "-allow-maven-execution", "-allow-project-repositories"}},
+	} {
+		t.Run(test.name, func(t *testing.T) {
+			var stdout, stderr bytes.Buffer
+			args := append([]string{"-path", directory, "-maven-offline", "-format", mavenanalysis.FormatJSON, "-direct-only"}, test.args...)
+			if code := execute(t.Context(), args, &stdout, &stderr); code != exitEmpty {
+				t.Fatalf("code=%d stderr=%s", code, stderr.String())
+			}
+			var report mavenanalysis.Report
+			if err := json.Unmarshal(stdout.Bytes(), &report); err != nil {
+				t.Fatal(err)
+			}
+			if report.Reason != test.reason || report.SelectedMode != mavenanalysis.Static || len(report.Attempts) != 1 || report.Result.Scope == nil {
+				t.Fatalf("report=%+v", report)
+			}
+		})
+	}
+	var stdout, stderr bytes.Buffer
+	if code := execute(t.Context(), []string{"-path", directory, "-maven-mode", "native", "-maven-offline"}, &stdout, &stderr); code != exitFailure || stdout.Len() != 0 {
+		t.Fatalf("unpermitted native execution: %d %s", code, stderr.String())
+	}
+}
 
 func TestCommandFlagsRemainExplicitAndStaticByDefault(t *testing.T) {
 	flags := flag.NewFlagSet("test", flag.ContinueOnError)

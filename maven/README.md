@@ -373,6 +373,10 @@ go test ./cmd/scago -run '^TestPublicCommandProjects$' -v -count=1 -timeout=45m
 
 ### 能力与验收边界
 
+`sca` 分支另有 [mavenanalysis 编排层](../mavenanalysis/README.md)：统一模式选择和
+尝试报告，保留本包及 `mavenexec` 的独立语义。新的默认静态／显式环境、借用源码、
+持久仓库和本地 processkit 分支依赖均以该说明为准；这些候选能力尚未发布。
+
 | 能力 | 实现与验收 | 保留边界 |
 |---|---|---|
 | 静态有效模型、继承/BOM、profile、多入口/模块、传递图及仲裁 | 独立Go入口和CLI；项目内11项目22组环境及受控复杂图回归 | 未知扩展、动态模块、未定版本和未穷尽输入仍允许partial |

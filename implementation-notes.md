@@ -1704,3 +1704,25 @@ JUnit三引擎采集状态 complete；HttpCore和OpenFeign两旧引擎为 partia
 完整 Result 的来源重绑定统一在 Result.WithOrigin，同时更新 Document 和 Result 层诊断引用；schema 1.6 字段不变。
 
 仅本地四仓 Go workspace 联调；正式模块版本、发布和 GOWORK=off 验收尚未完成。
+
+## 2026-12-31：sca 分支 Maven 生产编排与完整环境替换
+
+本轮按用户确认在 scago／processkit 各自的 sca 独立工作区实施，基线分别为 646e5506085c1aef0551775591a9c266aa9b3d9b／72cc7b4632bef0827b5a119fc02408d3de6a28ea。原主工作区代码不变；能力差异表按明确要求同步到原 scago/TODO 路径。暂不合并、推送、发布，也不修改或对接 TanSpec。
+
+原问题分为两层：scago 已有静态和原生领域能力，但缺少统一执行许可、尝试与选择记录、可复用的命令资源策略；processkit 只有继承加覆盖，无法让普通变量真正缺失。将变量置空会改变 Maven profile 的激活语义，因此采用用户确认的共享进程契约增强，没有在 scago 中另建进程管理。processkit Invocation.ReplaceEnvironment 默认 false，保留既有继承；开启时由完整 map 决定子环境，Linux／macOS guardian 使用同一策略。Unix 允许空环境。
+
+复查 Go 的 Windows os/exec 发现，未提供 SYSTEMROOT 时会自动补入宿主值。仅设置非 nil 的 Env 仍不构成完整替换。用户选择 B：processkit 严格校验，scago 提供显式基础装配。共享 ValidateEnvironment 在 Windows 替换模式要求非空 SYSTEMROOT，并拒绝大小写重复键；启动及 scago 原生预检共同调用。普通变量的缺失／空值仍有区别，默认继承兼容行为不变。必需环境错误在执行前返回，不转换成原生失败或 auto 回退。
+
+mavenexec.PrepareEnvironment(EnvironmentOptions) 只在调用方明确调用时装配。Windows 使用显式 SystemRoot 或 GetSystemWindowsDirectory 系统 API，生成 SYSTEMROOT／WINDIR／COMSPEC；批准的绝对工具目录排在系统命令目录前。Unix 不增加隐式 PATH。函数不读取宿主 PATH／SYSTEMROOT、HOME 或 Maven settings，不创建文件、不修改进程环境。命令工作区另建 HOME 和临时目录，设置 HOME／USERPROFILE、TEMP／TMP／TMPDIR 及 JVM user.home／java.io.tmpdir；结束后清理。现有选定工具和借用资源保持调用方所有，普通用户读写权限即可，不调用提权能力。可信项目仍可执行代码，私有目录不是安全沙箱。
+
+新增 mavenanalysis 编排层及独立 scago-maven-analysis/1 报告，统一 static／native／auto、执行许可、配置装配和每次完整 Result；默认 static，旧低层 API／旧 CLI 原生开关保持兼容。auto 对不适用目标／许可／工具选择静态；只有执行失败且没有可用原生图、组件、声明时才回退。保留原生 partial、取消和配置错误，不拼接两模式图。统一静态入口保守读取单 POM 最近的每行一个 -P／-D；未建模 JVM／运行属性及其他输入保留覆盖缺口。领域 Maven 算法和 inventory schema1.6 不升级。
+
+原生默认仍复制源码；显式 WorkDirectory 借用调用方独占的可丢弃源码，记录摘要及复核。可选持久仓库按租户／授权／策略、路由和凭据、环境及 HOME 等输入分区；无统一镜像时再按源码快照隔离。分区和借用源码使用内核排他文件锁，取消／失败释放，进程退出自动回收；不猜测 PID 或删除锁文件，不删除调用方源码／缓存。稳定私有随机凭据盐避免热缓存的仓库别名变化。复制量、耗时和配置摘要进入独立资源记录。容量淘汰由调用平台负责，未实现 overlay／reflink。
+
+针对性验证：Windows／Linux 的 processrunner 包测试，以及 scago 的 mavenanalysis、mavenexec、mavenconfig、internal/mavenlaunch、cmd/scago 相关包测试通过；Windows 最低 Go1.25.5 相关包测试、相关 go vet 通过。真实子进程对比完整环境，验证普通变量缺失／空值、Windows 大小写和必需变量校验、默认继承兼容。scago 验证显式装配忽略伪造宿主 PATH／SYSTEMROOT、批准目录和显式配置优先、无共享可变 map、私有目录清理及错误不回退。
+
+Windows／Linux 真实 Maven3.9.9／JDK21 合成项目冷／热验收通过：每平台冷镜像请求539次，热运行离线零请求，借用源码及持久仓库复制字节0；项目配置和 JVM 事实生效，宿主变量未激活 profile，源码未变，完整尝试报告可读回。真实 JVM 确认带空格／反斜杠证书路径、私有 user.home／java.io.tmpdir。Linux 以 UID1000 普通用户运行，无 sudo／提权；不据此声称已使用专门的 Windows 受限账户验收。Darwin/amd64 的 processrunner 与 mavenanalysis 交叉编译通过，未做 macOS 运行时验收。没有执行全仓、race、Maven4或公共项目全集，不将未配置的可选集成测试跳过计为执行通过。
+
+调试尝试保留边界：默认 static 原先增加选择诊断导致旧 CLI 安静输出断言失败，已改为默认静态保持安静，编排原因仍在独立报告中；processkit worktree 下原生命周期夹具的相对路径失效，使用现有 PROCESSKIT_LIFECYCLE_FIXTURE 指向同一项目内夹具，没有跳过或降低断言；首次最低 Go 调用继承了不同版本 GOROOT，属于工具配置错误，明确匹配 Go1.25.5 的 GOROOT 后通过；严格环境复查发现 SYSTEMROOT 的 Go 自动补入后才引入用户确认的 B 方案，未以空值或继承例外掩盖问题。
+
+processkit 新 API 尚未发布。scago/go.mod 保留正式 v0.2.4，使用忽略的本地 go.work 连接相邻 processkit-sca，提供 go.work.sca.example 供审阅复现；没有 replace。依赖正式发布、模块升级和 GOWORK=off 验收完成之前，这两个分支只能共同本地验收，不能作为可独立发布的 scago 模块交付。npm 锁文件图未实施，后续能力及多生态 SDK 接入另行确认。
