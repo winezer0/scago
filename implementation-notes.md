@@ -1698,3 +1698,9 @@ JUnit三引擎采集状态 complete；HttpCore和OpenFeign两旧引擎为 partia
 本轮产物 C:/ISEC/Deving/maven-delivery-closeout-a1xu0_66/current-engines，report.json记录版本、二进制 SHA256、输入摘要、九次执行参数／退出码和输出摘要；各执行保留原始清单和日志。可持续测试输入仍位于仓库 testdata/maven_projects，脚本复用既有项目清单校验。两旧引擎各自补记原生双树／探测诊断修复和正式交付状态；本轮不修改生产代码、不另发 tag、不升级 schema，不更新已安装 CLI 或运行服务。三个文档分支等待审阅合并。
 
 本轮定向验证：python -X utf8 -m unittest discover -s scripts -p test_capture_current_engines.py -v，4项全部通过；三个收尾工作区 git diff --check、修改文件范围及 UTF-8 检查通过。另核对 scago v0.1.11→当前main、MurphySec全量受测954d912→当前main、TanSpec全量受测377a9d71→当前main 的全部 Go文件／go.mod／go.sum 均无差异，确认引用原全量结果的适用范围；没有把文档收尾称为一次新的 Go 全量验收。
+
+## 2026-12-31 公共结果链路实施分支
+
+完整 Result 的来源重绑定统一在 Result.WithOrigin，同时更新 Document 和 Result 层诊断引用；schema 1.6 字段不变。
+
+仅本地四仓 Go workspace 联调；正式模块版本、发布和 GOWORK=off 验收尚未完成。

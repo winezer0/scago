@@ -4,7 +4,28 @@ package inventory
 // Producer tool declarations remain untouched. Occurrences are namespaced to avoid
 // collisions between CLI and SDK variants using the same native record IDs.
 func WithOrigin(document Document, origin Origin) Document {
+	document, _ = rebindOrigin(document, origin, nil)
+	return document
+}
+
+// WithOrigin binds the complete result to its actual host execution, including
+// references in result-level diagnostics. It owns all returned collections and
+// preserves the producer's status and scope. Invalid input is rejected.
+func (result Result) WithOrigin(origin Origin) (Result, error) {
+	result, err := result.Normalize()
+	if err != nil {
+		return Result{}, err
+	}
+	result.Document, result.Diagnostics = rebindOrigin(result.Document, origin, result.Diagnostics)
+	result.Origin = origin
+	return result.Normalize()
+}
+
+func rebindOrigin(document Document, origin Origin, taskDiagnostics []Diagnostic) (Document, []Diagnostic) {
 	document = Normalize(document)
+	documentDiagnosticCount := len(document.Diagnostics)
+	owned := ownDocument(Document{Diagnostics: taskDiagnostics})
+	document.Diagnostics = append(document.Diagnostics, owned.Diagnostics...)
 	document.Origin = origin
 	graphIDs := make(map[string]string, len(document.Graphs))
 	for i := range document.Graphs {
@@ -125,7 +146,9 @@ func WithOrigin(document Document, origin Origin) Document {
 			occurrence.Evidence = bindReferences(occurrence.Evidence, origin)
 		}
 	}
-	return document
+	taskDiagnostics = document.Diagnostics[documentDiagnosticCount:]
+	document.Diagnostics = document.Diagnostics[:documentDiagnosticCount]
+	return document, taskDiagnostics
 }
 
 func bindReferences(references []Reference, origin Origin) []Reference {
