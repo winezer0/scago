@@ -2411,3 +2411,54 @@ TestActualFilesystemSymlink、TestNativeRelativeLinks 因权限跳过，Linux �
 本轮未执行全仓、race、npm 安装器或旧引擎新一轮采集；未修改 TanSpec、CLI、领域包、
 schema、go.mod 或 go.sum。原能力表就地更新坏锁声明保留能力；分类提交仅留在本地
 独立分支，未合并、推送或发布，原实验分支与已有成果保持。
+
+### 2027-01-01：外部消费契约与 npm 候选审查收口
+
+在 sca-npm-source、9d9f13d 基线上实施已确认的 P0／P1，P2 本地合并及清理仍等待
+用户确认。外部包示例改为先编码完整 inventory.Result，再处理独立的扫描错误；新增
+正常、坏锁和混合项目消费测试，保存到输入快照外并回读，核验原错误身份、失败项目、
+全部原始声明、已知组件、来源重绑定及八种范围。坏锁不产生依赖选中版本，正常项目
+不被其他项目失败抹掉；没有增加公共 API、结果类型或另一套解析器。
+
+候选相对 main 的原44文件差异覆盖源码发现、共享图、安装观察、托管目录入口及坏锁
+声明保留。核查入口、读取预算、来源选择、项目归属、图聚合、诊断和消费链路；原锁
+解析迁移的 legacy／manifest／packages／read／requirements 文件除包名外一致，共享图
+安装分支以 installed 区分，原锁路径保留。inventory、schema、go.mod／go.sum、Maven
+生产代码和 CLI 未改变。来源顺序仍为 shrinkwrap、package-lock、已有安装、纯声明；
+坏锁不读取低优先来源，声明另行保留。审查未发现下面问题以外的新增阻塞，不据此
+宣称所有 npm 布局均已覆盖。
+
+审查在 Linux 原生 FIFO 上复现真实阻塞：node_modules/a/package.json 为 FIFO 时，
+Analyze 的100ms context 到期仍未返回，外围2秒保护终止测试进程；正常目录及时返回。
+根因为安装路径虽完成链接核验，最终目标没有在 Open 前检查类型。受控 FS 的九组
+特殊类型及链接目标检查也在修复前复现了不安全 Open。用户确认 A 后统一修改既有
+路径核验：用同一次、同一预算内的 Lstat 检查最终清单为普通文件，安装表及包路径为
+目录；链接解析后检查最终目标。拒绝 FIFO、socket、设备等特殊输入，沿用覆盖诊断，
+保留其他已知事实；不增加元数据读取次数、进程层、宿主发现或宽松回退。
+
+新增受控 FS 回归覆盖特殊清单、根清单、根／嵌套安装表、错误目录类型及特殊链接目标；
+Linux 测试创建真实 FIFO，使用禁止 Open 的包装保证回归本身不阻塞。另外以未包装的
+原生目录运行两个公开入口（Analyze、npminstalled.Resolve），正常及六类 FIFO／链接
+场景共14组均及时返回，实测每组约0.43至1.18ms；异常为 partial，其他已知组件保留，
+结果契约校验通过。覆盖缺口不保证返回非空 error，仍须同时检查 Result.Status 和诊断。
+测试进程的外围超时仅用于安全复现，不属于产品实现；所有临时输入已自动清理。
+
+最终 GOWORK=off、GOPROXY=off、无 replace，执行 go test -mod=readonly -p=2 -cover
+-json -count=1 -timeout=5m；范围为 npmworkspace、npminstalled、npmlock、npmmanifest、
+internal/npmgraph、internal/npmdata、inventory、npmsource、sbom。Windows Go1.25.5／
+Linux Go1.26.4，分别729／736项测试及子测试通过事件，零失败，包级通过不重复计数。
+Windows TestActualFilesystemSymlink、TestNativeRelativeLinks 因权限跳过，Linux 均
+实际通过且零跳过。npmworkspace 覆盖率92.8%，npminstalled／npmlock 均100.0%；共享
+核心经公开入口运行，不以自身测试文件的默认覆盖率代表所有调用覆盖率。两平台相关
+go vet、构建（含 cmd/scago）及 go mod verify 均通过。
+
+两平台额外各40项受控 Maven／CLI 对照通过，零失败／跳过，覆盖静态默认、显式命令
+选择、配置优先级、非法环境、范围、JSON 和文件回读；不是新一轮真实 Maven／JVM
+或公网 oracle 验收。显式真实 v3 仍510身份／568实例／800关系；安装仍636位置／602
+身份／792实例／1828关系；monorepo 仍17输入／12入口／750身份／906实例／1598关系。
+上述输入摘要及合理 partial 原因不变；Linux 读取同一 Windows 安装树，不能当作 Linux
+原生安装验收。未运行全仓、race、安装器等价、复杂真实链接布局或旧引擎新一轮采集。
+
+本轮更新原能力表已有安装行及既有 README，不新增重复对比表。成果分类提交在本地
+候选，尚未合并、推送或发布，不修改／接入 TanSpec。暂停的安装实验、历史备份和
+已有真实输入保留；复杂样本、pnpm／Yarn 等后续范围不在本轮扩大。

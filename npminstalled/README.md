@@ -41,6 +41,9 @@ result, err := npminstalled.Resolve(ctx, root.FS(), npminstalled.Options{
 
 - 输入必须实现 `fs.ReadLinkFS`，以便逐级 `Lstat`／`ReadLink`；目录文件必须支持有界
   `fs.ReadDirFile.ReadDir(n)`。缺少核验能力会返回错误，不隐式跟随宿主链接。
+- 打开前核验最终目标类型：清单必须为普通文件，安装表及包路径必须为目录；链接目标
+  同样检查。FIFO、socket、设备等特殊文件不打开，保留覆盖诊断和其他已确认事实。
+  此检查复用原有计量内的 Lstat，不额外读取宿主路径或放宽预算。
 - 跟随可验证的快照内相对链接，实例分别记录 `npm_install_path`、`npm_real_path`、
   `npm_manifest_path`。Windows 相对链接分隔符先规范化，再检查越界；绝对／盘符路径、
   越界、断链、环及无法核验的路径报告覆盖缺口，不读取外部目标。

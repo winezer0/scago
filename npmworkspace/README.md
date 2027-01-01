@@ -34,6 +34,22 @@ result, scanErr := npmworkspace.Resolve(ctx, root.FS(), npmworkspace.Options{
 四个领域入口 `npmlock.Resolve`、`npmmanifest.Resolve`、`npminstalled.Resolve` 和本包
 `Resolve` 的原签名及必填路径规则不变；托管入口不绕过链接检查或将声明当成安装版本。
 
+调用方应先保存完整结果，再分别处理扫描与保存错误。例如输出流由调用方管理：
+
+```go
+func analyzeAndSave(ctx context.Context, directory string, out io.Writer) (inventory.Result, error) {
+    result, scanErr := npmworkspace.Analyze(ctx, directory, npmworkspace.Options{})
+    saveErr := json.NewEncoder(out).Encode(result)
+    return result, errors.Join(scanErr, saveErr)
+}
+```
+
+以上示例另需导入 `context`、`encoding/json`、`errors`、`io`、`inventory` 和
+`npmworkspace`。`scanErr != nil` 不等于结果为空；保留 Result JSON 才能在回读时核查
+失败项目、已知组件与未解析声明。将输出保存到独立于输入快照的位置。输出流的持久化
+保证及关闭由调用方负责，成功编码不等于已完成持久化。可执行外部包示例与消费测试
+覆盖正常、坏锁和混合项目，分别检查扫描错误、保存／回读、来源重绑定及八种范围。
+
 发现与选择：
 
 - 发现 `package.json`、`package-lock.json`、`npm-shrinkwrap.json`，也记录
@@ -75,6 +91,8 @@ result, scanErr := npmworkspace.Resolve(ctx, root.FS(), npmworkspace.Options{
   绝对、断链、环及无法核验的安装链接报告缺口，不读取外部目标。显式子根逐段拒绝链接，
   子根装配保留链接核验接口。调用方仍须提供受约束 FS 并保持快照稳定，
   防止并发替换路径；任意阻塞 FS 不能通过 context 强制中断。
+  安装适配器在打开前核验最终清单为普通文件、安装表及包路径为目录；特殊文件与
+  指向特殊文件的链接不会打开，其他已确认组件继续保留。
 - 原始字节只读取一次并缓存；读取或关闭失败已经消耗的字节仍计入预算。溢出最多
   额外读取一个用于判定的字节；缓存读取不重复扣除。原解析器独立限制继续有效。
   安装清单共享文件缓存／字节预算；目录名称、链接文本及路径检查也计入整次预算，
