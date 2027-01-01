@@ -24,7 +24,7 @@ func depth(name string) int {
 }
 
 func excluded(name string) bool {
-	return name == "node_modules" || name == ".git" || name == ".hg" || name == ".svn"
+	return name == ".git" || name == ".hg" || name == ".svn"
 }
 
 func otherLock(name string) bool { return name == "yarn.lock" || name == "pnpm-lock.yaml" }
@@ -95,14 +95,18 @@ func confinedSub(ctx context.Context, source fs.FS, root string, budget int) (fs
 			parent = path.Join(parent, part)
 		}
 	}
-	return fs.Sub(source, root)
+	sub, err := fs.Sub(source, root)
+	if links, ok := source.(fs.ReadLinkFS); ok && err == nil {
+		return rootedLinks{FS: sub, links: links, root: root}, nil
+	}
+	return sub, err
 }
 
 func (s *scan) discover() {
-	remaining := s.options.MaxEntries
+	remaining := &s.remainingEntries
 	var walk func(string)
 	walk = func(dir string) {
-		entries, err := directory(s.ctx, s.files.source, dir, &remaining)
+		entries, err := directory(s.ctx, s.files.source, dir, remaining)
 		if err != nil {
 			s.analysis.DiscoveryComplete = false
 			s.issue(diagnosticDiscovery, dir, err.Error(), err)
@@ -119,6 +123,17 @@ func (s *scan) discover() {
 				s.gap(name, ErrInput)
 				continue
 			}
+			// Keep installations as one candidate; the installed adapter owns
+			// their bounded traversal and link checks, never source discovery.
+			if entry.Name() == modulesName {
+				if len(s.inputs) == s.options.MaxInputs {
+					s.gap(name, ErrLimit)
+					return
+				}
+				s.installations[name] = true
+				s.inputs[name] = &inventory.AnalysisInput{Path: name, Role: inventory.InputUnselected, Reason: "installed_snapshot"}
+				continue
+			}
 			if entry.Type()&fs.ModeSymlink != 0 {
 				s.gap(name, fmt.Errorf("%w: symlink not followed", ErrInput))
 				continue
@@ -128,7 +143,7 @@ func (s *scan) discover() {
 					s.gap(name, ErrLimit)
 					continue
 				}
-				if remaining > 0 {
+				if *remaining > 0 {
 					walk(name)
 				} else {
 					s.gap(name, ErrLimit)

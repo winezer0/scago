@@ -37,6 +37,7 @@ const (
 	reasonCovered             = "lock_importer"
 	reasonUnsupported         = "unsupported_package_manager"
 	reasonShadowed            = "npm_shrinkwrap_precedence"
+	modulesName               = "node_modules"
 )
 
 var (
@@ -46,8 +47,9 @@ var (
 
 // Options selects a directory in the caller-owned snapshot. Root is mandatory;
 // use "." for its root. Positive limits may only reduce these defaults. Entries
-// counts all directory entries, Inputs counts candidate files, and Bytes bounds
-// unique bytes read across projects. Parser limits remain independently enforced.
+// counts directory entries and installed path checks, Inputs counts candidate
+// files/installation roots. Bytes bounds cached file reads and installed
+// directory/link text across projects. Parser limits remain enforced separately.
 type Options struct {
 	Root                                      string
 	MaxEntries, MaxInputs, MaxDepth, MaxBytes int
@@ -77,21 +79,25 @@ func (o Options) defaults() (Options, error) {
 }
 
 type scan struct {
-	ctx             context.Context
-	options         Options
-	files           *snapshot
-	inputs          map[string]*inventory.AnalysisInput
-	manifests       map[string]npmdata.Manifest
-	results         inventory.Results
-	analysis        inventory.Analysis
-	diagnostics     []inventory.Diagnostic
-	errs            []error
-	workspaceGaps   map[string]bool
-	workspaceChecks int
+	ctx              context.Context
+	options          Options
+	files            *snapshot
+	inputs           map[string]*inventory.AnalysisInput
+	manifests        map[string]npmdata.Manifest
+	results          inventory.Results
+	analysis         inventory.Analysis
+	diagnostics      []inventory.Diagnostic
+	errs             []error
+	workspaceGaps    map[string]bool
+	workspaceChecks  int
+	installations    map[string]bool
+	remainingEntries int
 }
 
-// Resolve discovers package.json and npm lockfiles under Root, excluding VCS and
-// node_modules directories. Symlinks and special files are never followed. Use a
+// Resolve discovers package.json and npm lockfiles under Root, excluding VCS.
+// Locks take precedence; without a lock, existing node_modules are observed.
+// Installed links require fs.ReadLinkFS and are confined to the selected root;
+// other source symlinks and special files are not followed. Use a
 // confined FS (for example os.Root.FS) and keep the source snapshot stable; the
 // caller owns it. All output paths are relative to Root. Discovery and reads are
 // bounded and cancellation-aware; arbitrary blocking FS calls cannot be aborted.
@@ -114,6 +120,8 @@ func Resolve(ctx context.Context, sources fs.FS, options Options) (inventory.Res
 		return failure(err)
 	}
 	s := &scan{ctx: ctx, options: o, inputs: map[string]*inventory.AnalysisInput{}, manifests: map[string]npmdata.Manifest{}, workspaceGaps: map[string]bool{}, results: inventory.Results{}, analysis: inventory.Analysis{Mode: inventory.AnalysisWorkspace, Root: o.Root, DiscoveryComplete: true}}
+	s.installations = map[string]bool{}
+	s.remainingEntries = o.MaxEntries
 	s.files = &snapshot{source: sources, allowed: map[string]bool{}, data: map[string][]byte{}, failures: map[string]error{}, remaining: o.MaxBytes, ctx: ctx}
 	s.discover()
 	s.observeManifests()
@@ -186,6 +194,7 @@ func (s *scan) resolveProjects() {
 			for _, entry := range entries {
 				s.attach(name, entry)
 			}
+			s.selectInstallation(name, entries[0], false)
 			continue
 		}
 		for _, owner := range s.inputs[name].Owners {
@@ -196,8 +205,15 @@ func (s *scan) resolveProjects() {
 				}
 			}
 		}
-		r, err := npmmanifest.Resolve(s.ctx, s.files, npmmanifest.Options{Path: name})
-		if err == nil && s.analysis.DiscoveryComplete && !s.workspaceGaps[name] {
+		installed := s.installations[path.Join(path.Dir(name), modulesName)]
+		var r inventory.Result
+		var err error
+		if installed {
+			r, err = s.resolveInstalled(name)
+		} else {
+			r, err = npmmanifest.Resolve(s.ctx, s.files, npmmanifest.Options{Path: name})
+		}
+		if !installed && err == nil && s.analysis.DiscoveryComplete && !s.workspaceGaps[name] {
 			// Only the workspace discovery gap has been discharged. Bundled
 			// metadata and unresolved version diagnostics remain authoritative.
 			r.Document.Diagnostics = slices.DeleteFunc(r.Document.Diagnostics, func(d inventory.Diagnostic) bool {
@@ -206,6 +222,32 @@ func (s *scan) resolveProjects() {
 			r, err = inventory.NewResult(r.Document, inventory.Execution{Status: inventory.StatusComplete})
 		}
 		s.addProject(name, r, err)
+		if installed {
+			s.selectInstallation(name, name, true)
+		}
+	}
+	// A detached installation still contains facts even if its root manifest is
+	// absent. An adjacent lock remains authoritative, including when it is bad.
+	for _, name := range s.names() {
+		if !s.installations[name] || s.inputs[name].Role != inventory.InputUnselected {
+			continue
+		}
+		manifest := path.Join(path.Dir(name), manifestName)
+		if entries := covered[manifest]; len(entries) > 0 {
+			s.selectInstallation(manifest, entries[0], false)
+			continue
+		}
+		lock := path.Join(path.Dir(name), shrinkwrapName)
+		if _, ok := s.results[lock]; !ok {
+			lock = path.Join(path.Dir(name), lockName)
+		}
+		if _, ok := s.results[lock]; ok {
+			s.selectInstallation(manifest, lock, false)
+			continue
+		}
+		r, err := s.resolveInstalled(manifest)
+		s.addProject(name, r, err)
+		s.inputs[name].Snapshot = r.Document.Origin.InputFingerprint
 	}
 }
 
@@ -278,6 +320,13 @@ func (s *scan) publish() (inventory.Result, error) {
 	hash := sha256.New()
 	for _, input := range s.analysis.Inputs {
 		fmt.Fprintf(hash, "%d:%s:%s:%s;", len(input.Path), input.Path, input.Role, input.Snapshot)
+	}
+	// Installation fingerprints include observed directory listings, links and
+	// manifests, not just the source-discovery input paths.
+	for _, name := range s.names() {
+		if r, ok := s.results[name]; ok {
+			fmt.Fprintf(hash, "%d:%s:%s;", len(name), name, r.Document.Origin.InputFingerprint)
+		}
 	}
 	origin := inventory.Origin{Kind: inventory.OriginAnalyzer, AnalyzerID: analyzer, AnalyzerVersion: inventory.ModuleVersion("github.com/winezer0/scago"), InputFingerprint: hex.EncodeToString(hash.Sum(nil))}
 	doc = inventory.WithOrigin(doc, origin)

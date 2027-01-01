@@ -25,6 +25,15 @@ func (s *snapshot) Open(name string) (fs.File, error) {
 	if !npmdata.SafePath(name) || !s.allowed[name] {
 		return nil, &fs.PathError{Op: "open", Path: name, Err: fs.ErrNotExist}
 	}
+	return s.openObserved(name)
+}
+
+// Installed reads reach this only after the installed adapter verified every
+// path component. Source parsers remain restricted to the discovery whitelist.
+func (s *snapshot) openObserved(name string) (fs.File, error) {
+	if !npmdata.SafePath(name) {
+		return nil, ErrInput
+	}
 	if err := s.ctx.Err(); err != nil {
 		return nil, err
 	}
@@ -38,7 +47,7 @@ func (s *snapshot) Open(name string) (fs.File, error) {
 			return nil, ErrLimit
 		}
 		var err error
-		data, err = npmdata.Read(s.ctx, byteBudgetFS{s.source, &s.remaining}, name, s.remaining, ErrInput, ErrLimit)
+		data, err = npmdata.Read(s.ctx, npmdata.BudgetFS{FS: s.source, Remaining: &s.remaining}, name, s.remaining, ErrInput, ErrLimit)
 		if err != nil {
 			s.failures[name] = err
 			return nil, err
@@ -46,33 +55,6 @@ func (s *snapshot) Open(name string) (fs.File, error) {
 		s.data[name] = data
 	}
 	return &snapshotFile{Reader: bytes.NewReader(data), name: name, size: int64(len(data))}, nil
-}
-
-// Charge bytes even if reading or closing fails. The shared reader still owns
-// bounded I/O and cleanup; this wrapper only meters actual reads (plus its one
-// overflow sentinel) rather than letting failed inputs bypass the total budget.
-type byteBudgetFS struct {
-	fs.FS
-	remaining *int
-}
-
-func (s byteBudgetFS) Open(name string) (fs.File, error) {
-	f, err := s.FS.Open(name)
-	if err != nil {
-		return nil, err
-	}
-	return &byteBudgetFile{File: f, remaining: s.remaining}, nil
-}
-
-type byteBudgetFile struct {
-	fs.File
-	remaining *int
-}
-
-func (f *byteBudgetFile) Read(p []byte) (int, error) {
-	n, err := f.File.Read(p)
-	*f.remaining -= min(n, *f.remaining)
-	return n, err
 }
 
 type snapshotFile struct {

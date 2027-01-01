@@ -179,12 +179,12 @@ func TestScopeKeepsOnlyOwnedGaps(t *testing.T) {
 }
 
 func TestExplicitSubrootAndExcludedTrees(t *testing.T) {
-	source := snapshotOf(map[string]string{"repo/app/package-lock.json": independentLock, "outside/package.json": "{", "repo/node_modules/a/package.json": "{", "repo/.git/package.json": "{", "repo/.svn/package.json": "{", "repo/.hg/package.json": "{"})
+	source := snapshotOf(map[string]string{"repo/package-lock.json": independentLock, "outside/package.json": "{", "repo/node_modules/a/package.json": "{", "repo/.git/package.json": "{", "repo/.svn/package.json": "{", "repo/.hg/package.json": "{"})
 	r, err := verified(t, source, Options{Root: "repo"})
-	if err != nil || r.Status != inventory.StatusComplete || len(r.Document.Analysis.Inputs) != 1 {
+	if err != nil || r.Status != inventory.StatusComplete || len(r.Document.Analysis.Inputs) != 2 || inputByPath(t, r, "node_modules").Role != inventory.InputExcluded {
 		t.Fatalf("%s %v %+v", r.Status, err, r.Document.Analysis)
 	}
-	if inputByPath(t, r, "app/package-lock.json").Snapshot == "" {
+	if inputByPath(t, r, "package-lock.json").Snapshot == "" {
 		t.Fatal("missing input fingerprint")
 	}
 }
