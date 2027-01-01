@@ -8,6 +8,7 @@ import (
 	"io/fs"
 	"os"
 	"path/filepath"
+	"reflect"
 	"testing"
 	"testing/fstest"
 
@@ -236,6 +237,10 @@ func TestActualFilesystemSymlink(t *testing.T) {
 	r, err := verified(t, confined.FS(), Options{Root: "."})
 	if !errors.Is(err, ErrInput) || r.Status != inventory.StatusPartial || len(r.Document.Analysis.Inputs) != 1 || len(r.Document.Declarations) != 0 {
 		t.Fatalf("%s %v %+v", r.Status, err, r.Document.Analysis)
+	}
+	managed, managedErr := Analyze(context.Background(), root, Options{})
+	if !errors.Is(managedErr, ErrInput) || !reflect.DeepEqual(managed, r) {
+		t.Fatal("managed source link containment changed", managedErr)
 	}
 }
 

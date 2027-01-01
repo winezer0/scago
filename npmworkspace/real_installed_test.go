@@ -96,6 +96,10 @@ func TestExternalInstalledSnapshot(t *testing.T) {
 	if err != nil || locked.Status != lockBaseline.Status || !reflect.DeepEqual(graphFacts(t, locked, lockName), graphFacts(t, lockBaseline, lockName)) {
 		t.Fatal("real lock graph changed", err)
 	}
+	managed, err := Analyze(context.Background(), dir, Options{})
+	if err != nil || !reflect.DeepEqual(locked, managed) {
+		t.Fatal("managed directory changed the real source selection", err)
+	}
 	after, _, _ := installedSnapshotFacts(t, source)
 	if !reflect.DeepEqual(before, after) {
 		t.Fatal("input snapshot changed during acceptance")

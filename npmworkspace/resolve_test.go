@@ -29,8 +29,14 @@ func snapshotOf(inputs map[string]string) fstest.MapFS {
 func verified(t *testing.T, source fs.FS, options Options) (inventory.Result, error) {
 	t.Helper()
 	r, err := Resolve(context.Background(), source, options)
+	verifyPublished(t, r)
+	return r, err
+}
+
+func verifyPublished(t *testing.T, r inventory.Result) {
+	t.Helper()
 	if e := r.Validate(); e != nil {
-		t.Fatalf("invalid result: %v (resolve: %v)", e, err)
+		t.Fatalf("invalid result: %v", e)
 	}
 	data, e := json.Marshal(r)
 	if e != nil {
@@ -57,7 +63,6 @@ func verified(t *testing.T, source fs.FS, options Options) (inventory.Result, er
 			t.Fatal(e)
 		}
 	}
-	return r, err
 }
 
 func inputByPath(t *testing.T, r inventory.Result, name string) inventory.AnalysisInput {

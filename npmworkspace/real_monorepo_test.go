@@ -111,9 +111,9 @@ func TestExternalMonorepoSnapshot(t *testing.T) {
 			t.Fatalf("manifest neither selected nor retained: %s", name)
 		}
 	}
-	again, err := Resolve(context.Background(), source, Options{Root: "."})
+	again, err := Analyze(context.Background(), dir, Options{})
 	if err != nil || !reflect.DeepEqual(r, again) {
-		t.Fatal("monorepo result is nondeterministic", err)
+		t.Fatal("managed monorepo differs from the borrowed snapshot", err)
 	}
 	if !reflect.DeepEqual(before, monorepoInputs(t, source)) {
 		t.Fatal("monorepo inputs changed during acceptance")

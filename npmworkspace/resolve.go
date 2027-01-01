@@ -45,8 +45,8 @@ var (
 	ErrLimit = errors.New("npm source snapshot limit exceeded")
 )
 
-// Options selects a directory in the caller-owned snapshot. Root is mandatory;
-// use "." for its root. Positive limits may only reduce these defaults. Entries
+// Options selects a directory in the snapshot. Resolve requires Root explicitly;
+// Analyze defaults an empty Root to ".". Positive limits may only reduce defaults. Entries
 // counts directory entries and installed path checks, Inputs counts candidate
 // files/installation roots. Bytes bounds cached file reads and installed
 // directory/link text across projects. Parser limits remain enforced separately.
@@ -104,6 +104,7 @@ type scan struct {
 // Bad locks do not silently fall back. Failed entries preserve other projects;
 // the returned error accompanies a validated partial/failed Result. Discovery
 // includes independent nested projects, even without a repository-root manifest.
+// Use Analyze when the library should open and close a native directory instead.
 func Resolve(ctx context.Context, sources fs.FS, options Options) (inventory.Result, error) {
 	if ctx == nil {
 		ctx = context.Background()

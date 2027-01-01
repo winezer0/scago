@@ -216,6 +216,10 @@ func TestNativeInstalledSourceMatchesExplicitAdapter(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
+	managed, err := Analyze(context.Background(), root, Options{Root: "repo"})
+	if err != nil || !reflect.DeepEqual(managed, r) {
+		t.Fatal("managed installation differs from the borrowed snapshot", err)
+	}
 	sub, err := os.OpenRoot(filepath.Join(root, "repo"))
 	if err != nil {
 		t.Fatal(err)
@@ -232,5 +236,9 @@ func TestNativeInstalledSourceMatchesExplicitAdapter(t *testing.T) {
 	r, err = verified(t, confined.FS(), Options{Root: "repo"})
 	if err != nil || r.Status != inventory.StatusPartial || len(purls(r)) != 0 || len(r.Document.Declarations) == 0 {
 		t.Fatal("bad installation hidden", err)
+	}
+	managed, err = Analyze(context.Background(), root, Options{Root: "repo"})
+	if err != nil || !reflect.DeepEqual(managed, r) {
+		t.Fatal("managed installation concealed broken metadata", err)
 	}
 }
