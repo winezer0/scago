@@ -4,12 +4,12 @@
 workspace／alias／路径作用域、要求核验分类及共享 Result 输出。
 v1缺失根声明及peer／optional元数据保持partial；锁图已合并并推送，未新增tag，不接入TanSpec。
 主分支已合并并推送 [无锁清单声明入口](npmmanifest/README.md)（9d2e6f3），复用公共结果契约，
-不推断已安装版本。主分支源码输入仍为 package.json 和 package-lock，不通过安装生成
-锁文件。安装目录能力已按方案 C 复用到下述源码候选，原实验分支保留；不混称已合并
-或已发布能力。pnpm／Yarn 锁仍未支持。新增 npm 验收见
+不推断已安装版本。源码项目发现及方案 C 安装读取已本地合并至 main（3dcca71），
+尚未推送或发布；不通过安装生成锁文件，原安装实验分支保留。pnpm／Yarn 锁仍未支持。
+新增 npm 验收见
 [项目内夹具](testdata/npm_projects/README.md)，不改变下述 Maven 交付边界。
 
-独立候选分支 `sca-npm-source` 新增 [npm 源码项目发现](npmworkspace/README.md)：
+主分支提供 [npm 源码项目发现](npmworkspace/README.md)：
 在显式快照根内有界发现独立嵌套项目，记录 workspace 归属，复用锁图／安装快照／清单入口。
 普通调用方可直接使用 `npmworkspace.Analyze(ctx, directory, npmworkspace.Options{})`，
 库托管目录打开和关闭；高级调用方继续提供稳定 FS 给 `Resolve`，来源选择共用原实现。
@@ -17,7 +17,8 @@ v1缺失根声明及peer／optional元数据保持partial；锁图已合并并�
 损坏锁保留失败，可读清单另作独立声明入口，不回退到其他锁或安装版本；
 不执行安装或 build；[npminstalled](npminstalled/README.md) 仍可显式单独调用。
 只有可用锁结果确实包含的成员才避免重复解析；未覆盖成员保留独立清单。
-候选未合并或推送，不改变 Maven CLI、公共 schema 或 TanSpec 接入边界。
+本次候选工作区及 `sca-npm-source` 分支已清理；未推送或发布，不改变 Maven CLI、公共
+schema 或 TanSpec 接入边界。
 
 新增 [Maven 统一编排入口](mavenanalysis/README.md)，支持显式 static/native/auto
 策略、完整环境替换及受控源码／仓库复用。依赖正式 processkit v0.3.0，无需本地

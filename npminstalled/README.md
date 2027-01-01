@@ -1,9 +1,9 @@
 # 显式 npm 安装快照
 
-状态：2027-01-01，按用户选择方案 C，复用原安装目录实验到 `sca-npm-source` 源码候选。
+状态：2027-01-01，按用户选择方案 C 复用原安装目录实验，已本地合并至 main（3dcca71）。
 Git 克隆源码通常不含 node_modules，已有目录也可能与锁不一致；编排入口默认优先锁，
 无锁时才读取已有安装，仍没有安装目录则保留清单。原 `sca-npm-installed` 分支保留。
-本能力尚未合并、推送或发布，不接入 TanSpec。
+本次源码候选分支及工作区已清理，尚未推送或发布，不接入 TanSpec。
 
 `npminstalled.Resolve` 观察调用方指定的项目清单及其同级 `node_modules`，返回现有
 `inventory.Result`。本入口与 `npmmanifest`、`npmlock` 可分别调用；默认来源选择由

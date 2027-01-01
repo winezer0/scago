@@ -1,10 +1,11 @@
-# npm 源码项目发现（独立候选）
+# npm 源码项目发现
 
 `npmworkspace` 在调用方明确指定的稳定源码快照内发现 npm 项目，返回既有
 `inventory.Result`。它处理扫描入口与项目归属，依赖方向为
 `npmworkspace → npmlock / npminstalled / npmmanifest / internal/npmdata / inventory`；锁解析、声明解释、
 身份、图、来源重绑定及审计范围规则继续由原包维护。未修改 CLI、公共 schema 1.6、
-模块依赖或 TanSpec；候选保留在 `sca-npm-source`，尚未合并、推送或发布。
+模块依赖或 TanSpec。该能力已本地合并至 main（3dcca71），原候选分支及工作区已清理，
+尚未推送或发布。
 
 ```go
 result, scanErr := npmworkspace.Analyze(ctx, snapshotDirectory, npmworkspace.Options{})
