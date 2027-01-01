@@ -199,7 +199,7 @@ func (s *installationReader) install(key string) error {
 	s.packages++
 	e := &entry{key: key, canonical: key, observed: true}
 	s.b.entries[key] = e // An invalid nearer installation must block ancestor fallback.
-	canonical, err := s.real(key)
+	canonical, err := s.real(key, fs.ModeDir)
 	if err != nil {
 		s.gap(diagnosticLink, key, err)
 		return err
@@ -255,7 +255,7 @@ func (s *installationReader) lookup(owner *entry) error {
 				if _, ok := s.b.entries[candidate]; ok {
 					break
 				}
-				_, err := s.real(candidate)
+				_, err := s.real(candidate, fs.ModeDir)
 				if err == nil {
 					if err = s.install(candidate); err != nil && errors.Is(err, ErrLimit) {
 						return err

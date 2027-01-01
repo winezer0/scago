@@ -14,7 +14,9 @@ import (
 
 // real resolves each component lexically within the supplied filesystem. It
 // never asks the host to evaluate an absolute link or a parent outside the root.
-func (s *installationReader) real(name string) (string, error) {
+// kind is either zero (a regular manifest) or ModeDir (an installation directory).
+// Check the final target using the same metered Lstat walk, before any Open.
+func (s *installationReader) real(name string, kind fs.FileMode) (string, error) {
 	if !safePath(name) {
 		return "", ErrInput
 	}
@@ -23,6 +25,7 @@ func (s *installationReader) real(name string) (string, error) {
 	}
 	pending := strings.Split(name, "/")
 	var done []string
+	mode := fs.ModeDir // The supplied FS root and traversed parents are directories.
 	seen := map[string]bool{}
 	hops := 0
 	for len(pending) > 0 {
@@ -39,6 +42,7 @@ func (s *installationReader) real(name string) (string, error) {
 				return "", fmt.Errorf("%w: link leaves snapshot", ErrInput)
 			}
 			done = done[:len(done)-1]
+			mode = fs.ModeDir
 			continue
 		}
 		current := path.Join(append(append([]string{}, done...), part)...)
@@ -87,6 +91,10 @@ func (s *installationReader) real(name string) (string, error) {
 			return "", fmt.Errorf("%w: non-directory path", ErrInput)
 		}
 		done = append(done, part)
+		mode = info.Mode()
+	}
+	if mode.Type() != kind {
+		return "", fmt.Errorf("%w: unexpected snapshot file type", ErrInput)
 	}
 	if len(done) == 0 {
 		return ".", nil
@@ -95,7 +103,7 @@ func (s *installationReader) real(name string) (string, error) {
 }
 
 func (s *installationReader) manifest(name string) (metadata, error) {
-	canonical, err := s.real(name)
+	canonical, err := s.real(name, 0)
 	if err != nil {
 		return metadata{}, err
 	}
@@ -118,7 +126,7 @@ func (s *installationReader) manifest(name string) (metadata, error) {
 }
 
 func (s *installationReader) directory(name string) ([]fs.DirEntry, error) {
-	canonical, err := s.real(name)
+	canonical, err := s.real(name, fs.ModeDir)
 	if err != nil {
 		return nil, err
 	}
