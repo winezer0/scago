@@ -82,7 +82,10 @@ result, scanErr := npmlock.Resolve(ctx, root.FS(), npmlock.Options{
 这些是输入／工作量限制，不是进程 RSS 保证。每次输入有内容摘要，输出顺序确定，
 证据只记录文件与锁位置，不伪造行列。
 
-暂不支持无锁解析、node_modules 事实读取、安装、pnpm 或 Yarn。
+本单锁入口不读取 node_modules、不执行安装，不支持 pnpm 或 Yarn。源码候选的
+[npmworkspace](../npmworkspace/README.md) 负责锁／安装／清单选择，坏锁不回退。
+锁和安装适配器复用 `internal/npmgraph` 的身份、祖先查找、图、声明及范围规则；
+既有 `npmlock.Resolve` API、错误值、输出及显式读取边界保持不变。
 JSON 回读、范围投影与同输入外部引擎记录见 [验收夹具](../testdata/npm_projects/README.md)。
 
 ```text

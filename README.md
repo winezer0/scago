@@ -4,13 +4,15 @@
 workspace／alias／路径作用域、要求核验分类及共享 Result 输出。
 v1缺失根声明及peer／optional元数据保持partial；锁图已合并并推送，未新增tag，不接入TanSpec。
 主分支已合并并推送 [无锁清单声明入口](npmmanifest/README.md)（9d2e6f3），复用公共结果契约，
-不推断已安装版本。源码扫描以 package.json 和 package-lock 为输入，
-不依赖 node_modules，也不通过安装生成锁文件。安装目录实验已停止，仅保留在独立
-sca-npm-installed 分支，不作为主分支能力或必补缺口。pnpm／Yarn 锁仍未支持。新增 npm 验收见
+不推断已安装版本。主分支源码输入仍为 package.json 和 package-lock，不通过安装生成
+锁文件。安装目录能力已按方案 C 复用到下述源码候选，原实验分支保留；不混称已合并
+或已发布能力。pnpm／Yarn 锁仍未支持。新增 npm 验收见
 [项目内夹具](testdata/npm_projects/README.md)，不改变下述 Maven 交付边界。
 
 独立候选分支 `sca-npm-source` 新增 [npm 源码项目发现](npmworkspace/README.md)：
-在显式快照根内有界发现独立嵌套项目，记录 workspace 归属，复用锁图／无锁声明入口。
+在显式快照根内有界发现独立嵌套项目，记录 workspace 归属，复用锁图／安装快照／清单入口。
+默认优先 npm 锁；无锁且已有 node_modules 时观察实际安装，否则保留清单声明。
+损坏锁不回退，不执行安装或 build；[npminstalled](npminstalled/README.md) 仍可显式单独调用。
 只有可用锁结果确实包含的成员才避免重复解析；未覆盖成员保留独立清单。
 候选未合并或推送，不改变 Maven CLI、公共 schema 或 TanSpec 接入边界。
 

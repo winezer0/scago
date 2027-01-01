@@ -38,8 +38,9 @@ go test -mod=readonly ./npmmanifest ./npmlock ./inventory ./npmsource ./sbom -co
 未配置时该外部用例明确跳过。测试覆盖原始声明保留、优先级、八种范围、JSON、来源
 重绑定、确定性、限额、取消及读取边界；不会获取仓库或安装依赖。
 
-安装目录实验已停止，仅在独立分支保存，不作为源码扫描的必需能力。本入口不发现
-node_modules、不自动选择其他入口。安装策略、pnpm／Yarn 和 TanSpec 接入不属于 P1。
+本入口不发现 node_modules、不自动选择其他入口。源码候选按方案 C 默认优先锁，
+无锁时可观察已有安装目录，否则复用本入口；没有安装或 build 行为。pnpm／Yarn 和
+TanSpec 接入不属于本轮范围。
 
 多项目发现由独立候选 [npmworkspace](../npmworkspace/README.md) 编排，本入口仍仅读取
 一份文件。未展开字段的诊断以 `npm_manifest_field` 标明字段；编排层仅在有界发现和
