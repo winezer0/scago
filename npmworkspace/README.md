@@ -1,10 +1,24 @@
 # npm 源码项目发现（独立候选）
 
-`npmworkspace.Resolve` 在调用方明确指定的稳定源码快照内发现 npm 项目，返回既有
+`npmworkspace` 在调用方明确指定的稳定源码快照内发现 npm 项目，返回既有
 `inventory.Result`。它处理扫描入口与项目归属，依赖方向为
 `npmworkspace → npmlock / npminstalled / npmmanifest / internal/npmdata / inventory`；锁解析、声明解释、
 身份、图、来源重绑定及审计范围规则继续由原包维护。未修改 CLI、公共 schema 1.6、
 模块依赖或 TanSpec；候选保留在 `sca-npm-source`，尚未合并、推送或发布。
+
+```go
+result, scanErr := npmworkspace.Analyze(ctx, snapshotDirectory, npmworkspace.Options{})
+// 同时处理 result 和 scanErr；无需自行打开、断言 FS 接口或关闭目录资源。
+```
+
+`Analyze` 参照 Maven 编排的资源所有权划分：管理自己打开的 `os.Root`，再调用原
+`Resolve`；底层解析、选择和 Result 契约共用同一实现。显式目录不能为空，空的
+`Options.Root` 仅在 `Analyze` 中默认 `"."`；指定相对子根时沿用原核验规则。
+只关闭自己打开的资源，打开失败或清理失败都返回错误；清理失败不丢失既有事实、
+原诊断或错误，结果不能维持 complete。不会复制源码或冻结正在变化的目录，
+调用方仍须在分析期间保持输入稳定。不新增配置层、安装模式或编排报告 schema。
+
+已有自定义 FS／快照的高级调用方继续使用 `Resolve`，并自行保持和释放该快照：
 
 ```go
 root, err := os.OpenRoot(snapshotDirectory)
@@ -16,6 +30,9 @@ result, scanErr := npmworkspace.Resolve(ctx, root.FS(), npmworkspace.Options{
 // scanErr 非空也要检查 result；失败项目不抹掉其他项目的已发布事实。
 // 使用 result.ForScope(...) 选择审计视图，完整 Result JSON 保存发现与归属。
 ```
+
+四个领域入口 `npmlock.Resolve`、`npmmanifest.Resolve`、`npminstalled.Resolve` 和本包
+`Resolve` 的原签名及必填路径规则不变；托管入口不绕过链接检查或将声明当成安装版本。
 
 发现与选择：
 
@@ -84,6 +101,8 @@ go vet -mod=readonly ./npmworkspace ./npminstalled ./npmmanifest ./npmlock ./int
 方案 C 的来源选择、锁／安装版本冲突、坏锁、混合项目、孤立事实、链接、限额、取消、
 指纹、JSON／八范围和 SBOM 已纳入测试。另已只读验收真实安装目录及真实 npm workspace：
 安装目录按实际清单核对，允许安装索引双向漂移；monorepo 的各锁项目独立对照图和范围。
+`Analyze` 与 `Resolve` 在受控原生目录、真实锁视图和真实 monorepo 上对照完整结果；
+关闭失败、预先取消、无效目录、默认／显式子根及外部包调用示例也纳入定向测试。
 输入来源、摘要、结果与复验方式见[真实输入](../testdata/npm_projects/README.md#真实安装目录与-monorepo验收2027-01-01)。
 不执行 npm install，不宣称安装树与锁文件已同步或已达到安装器等价。
 

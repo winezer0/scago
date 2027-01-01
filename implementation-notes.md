@@ -2309,3 +2309,60 @@ Linux读取相同的Windows真实安装目录，仅证明读取协议和解析�
 本轮未执行全仓、race、安装器等价、复杂真实workspace glob／安装链接布局或旧引擎
 新一轮差异采集；不据单一样本宣称覆盖所有安装方式。两个遗留输入专项已完成，
 合理覆盖缺口保留在结果中。所有成果留在独立本地候选，未合并、推送、发布或接入TanSpec。
+
+### 2027-01-01：npmworkspace 托管目录分析入口
+
+在 sca-npm-source 独立工作区、6ad4945 基线上按用户确认的 A 方案实施。
+原 npmworkspace 已集中发现项目、处理 workspace 归属及选择锁／安装／清单，
+调用方缺少的是原生目录资源托管，而不是另一份解析器或来源策略。
+参照 mavenanalysis 的资源所有权划分，增加 Analyze(ctx, directory, options)，
+内部 os.OpenRoot、调用原 Resolve 并关闭资源；不另建 npmanalysis 包、配置层、
+返回包装或执行模式。依赖方向及 inventory.Result／schema1.6 不变。
+源码核对的 OpenSCA 78c11d3、MurphySec 9d48de5 均由顶层扫描入口管理目录和任务，
+各自 npm 解析仍在领域实现中；此次仅借鉴层次划分，不复制安装或宿主发现行为。
+
+新入口显式目录不能为空，仅 Analyze 的空 Options.Root 默认 "."；Resolve 仍要求
+显式相对 Root，其余四个 FS 入口及限额不变。输入选项先验证，已取消调用不打开目录。
+原生目录通过 os.Root.FS 保留链接核验能力，只有本入口打开的资源由本入口关闭。
+打开失败保留底层错误身份；关闭失败与原解析错误合并，保留文档、原诊断及已知事实，
+重新经公共 NewResult 发布 partial／failed，不伪装 complete。关闭错误通过私有
+生命周期函数受控验证，不增加全局替换点。os.OpenRoot 限制访问边界但不会复制／
+冻结磁盘，调用方仍须保持输入稳定，任意阻塞 I/O 不能由 context 强行中断。
+
+来源顺序保持 npm-shrinkwrap > package-lock > 已有 node_modules > 清单声明；
+优先锁损坏时不降级到低优先锁、安装或清单选中版本。当前同项目坏锁也不会额外
+发布一份纯清单声明图，清单仍作为失败入口输入保留；这项既有边界未在本轮改变。
+锁有效而清单漂移／损坏、未知 workspace、安装缺项等仍按原规则保留事实和缺口，
+失败项目不抹掉其他项目结果。未增加安装、联网、命令、宿主配置或 CLI 行为。
+
+新增来源选择矩阵、子根、空路径／目录打开失败、非法根和限额、取消及关闭成功／
+失败组合测试，逐项与原 Resolve 完整结果对照，核验输入字节未改变。复用原夹具、
+JSON／来源重绑定／八范围验证和 SBOM 核验，不引入第二套领域预期。
+外部包 ExampleAnalyze 仅用公开 API 即可执行一行目录分析；受控原生安装目录的
+有效／坏元数据及越界源码链接也与托管入口对照。真实安装样本原始锁视图与新入口
+一致，安装路径另由原只读屏蔽锁视图验证，未将有锁实物错误描述为无锁目录。
+真实 monorepo 新入口与原完整结果一致，全部输入前后摘要不变。
+
+验收初轮的两项测试假设已纠正：JSON 解码后 nil／空切片不能作为原始 Go 结构
+逐值相等的依据，改为复用既有规范 JSON 回读验证；无匹配候选的标准 SBOM 回读
+按既有 ErrEmpty／ErrNoScannableComponent 核验，不能制造版本通过检查。
+两次均属新增测试预期不符合已有契约，未调整生产解析／SBOM 语义。
+
+最终使用 GOWORK=off、无 replace、GOPROXY=off，执行 go test -mod=readonly -p=2
+-cover -json -count=1 -timeout=5m；范围为 npmworkspace、npminstalled、npmlock、
+npmmanifest、internal/npmgraph、internal/npmdata、inventory、npmsource、sbom。
+Windows Go1.25.5／Linux Go1.26.4，8个有测试包分别703／705项测试及子测试通过，
+零失败；npmworkspace 两平台覆盖率91.9%。npmdata 无独立测试，随原解析入口运行；
+不以共享核心自身测试文件覆盖率代表经所有解析入口执行的覆盖率。
+Windows TestActualFilesystemSymlink、TestNativeRelativeLinks 因权限跳过，Linux
+两项均实际通过，零用例跳过。Windows 首次最终输出未完整收集，补跑同范围成功；
+该补跑不是修正功能失败。两平台上述相关包的 go vet、构建（含 cmd/scago）及
+go mod verify 通过，未改变 go.mod／go.sum。
+
+显式真实 v3 仍510匹配身份／568实例／800关系；真实安装636位置／602身份／
+792实例／1828关系；monorepo 17输入／12入口／750身份／906实例／1598关系，
+合理 partial 及原因均未改变。Linux 读取同一 Windows 安装树，不代表 Linux 原生
+安装或平台二进制可用。旧真实 v1 专项未因薄入口再次运行，既有验收记录保留。
+本轮未执行全仓、race、安装器等价、复杂真实链接布局或旧引擎新一轮结果采集。
+原能力表就地更新源码发现及实际安装行；成果仅在独立本地分支分类提交，不合并、
+推送、发布或对接 TanSpec，原实验工作区及已完成成果保留。

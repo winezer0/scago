@@ -11,6 +11,8 @@ v1缺失根声明及peer／optional元数据保持partial；锁图已合并并�
 
 独立候选分支 `sca-npm-source` 新增 [npm 源码项目发现](npmworkspace/README.md)：
 在显式快照根内有界发现独立嵌套项目，记录 workspace 归属，复用锁图／安装快照／清单入口。
+普通调用方可直接使用 `npmworkspace.Analyze(ctx, directory, npmworkspace.Options{})`，
+库托管目录打开和关闭；高级调用方继续提供稳定 FS 给 `Resolve`，来源选择共用原实现。
 默认优先 npm 锁；无锁且已有 node_modules 时观察实际安装，否则保留清单声明。
 损坏锁不回退，不执行安装或 build；[npminstalled](npminstalled/README.md) 仍可显式单独调用。
 只有可用锁结果确实包含的成员才避免重复解析；未覆盖成员保留独立清单。
