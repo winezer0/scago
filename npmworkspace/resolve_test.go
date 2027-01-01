@@ -86,11 +86,11 @@ func TestProjectDiscoveryAndOwnership(t *testing.T) {
 	}{
 		{"independent_without_root_manifest", map[string]string{"frontend/package.json": childManifest, "backend/package-lock.json": independentLock}, 2, 1, 1, inventory.StatusPartial, false},
 		{"covered_workspace_and_independent_project", map[string]string{"package.json": `{"name":"root","version":"1.0.0","workspaces":["packages/*"],"dependencies":{"child":"file:packages/child"}}`, "package-lock.json": workspaceLock, "packages/child/package.json": childManifest, "backend/package-lock.json": independentLock}, 2, 0, 3, inventory.StatusComplete, false},
-		{"bad_lock_keeps_member_and_other_project", map[string]string{"package.json": rootManifest, "package-lock.json": "{", "packages/child/package.json": childManifest, "backend/package-lock.json": independentLock}, 3, 1, 1, inventory.StatusPartial, true},
+		{"bad_lock_keeps_member_and_other_project", map[string]string{"package.json": rootManifest, "package-lock.json": "{", "packages/child/package.json": childManifest, "backend/package-lock.json": independentLock}, 4, 1, 1, inventory.StatusPartial, true},
 		{"missing_lock_keeps_root_and_member", map[string]string{"package.json": rootManifest, "packages/child/package.json": childManifest}, 2, 1, 0, inventory.StatusPartial, false},
 		{"workspace_absent_from_lock", map[string]string{"package.json": rootManifest, "package-lock.json": independentLock, "packages/child/package.json": childManifest}, 2, 2, 1, inventory.StatusPartial, false},
 		{"lock_only", map[string]string{"package-lock.json": independentLock}, 1, 0, 1, inventory.StatusComplete, false},
-		{"bad_lock_is_not_missing_lock", map[string]string{"package.json": childManifest, "package-lock.json": "{"}, 1, 0, 0, inventory.StatusFailed, true},
+		{"bad_lock_is_not_missing_lock", map[string]string{"package.json": childManifest, "package-lock.json": "{"}, 2, 1, 0, inventory.StatusPartial, true},
 		{"bad_manifest_preserves_other_project", map[string]string{"broken/package.json": "{", "good/package-lock.json": independentLock}, 2, 0, 1, inventory.StatusPartial, true},
 		{"shrinkwrap_precedes_package_lock", map[string]string{"package-lock.json": "{", "npm-shrinkwrap.json": independentLock}, 1, 0, 1, inventory.StatusComplete, false},
 		{"other_manager_manifest_only", map[string]string{"package.json": childManifest, "pnpm-lock.yaml": "ignored"}, 1, 1, 0, inventory.StatusPartial, false},

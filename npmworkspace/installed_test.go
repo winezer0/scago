@@ -24,7 +24,7 @@ func TestSourceSelectionPrecedence(t *testing.T) {
 		wantError, wantInstalled          bool
 	}{
 		{"lock_wins", strings.ReplaceAll(strings.ReplaceAll(independentLock, "independent", "app"), "^2.0.0", "*"), "2.1.0", inventory.InputExcluded, inventory.StatusComplete, false, false},
-		{"bad_lock_never_falls_back", "{", "", inventory.InputExcluded, inventory.StatusFailed, true, false},
+		{"bad_lock_never_falls_back", "{", "", inventory.InputExcluded, inventory.StatusPartial, true, false},
 		{"installed_without_lock", "", "1.3.0", inventory.InputModule, inventory.StatusComplete, false, true},
 	} {
 		t.Run(tc.name, func(t *testing.T) {

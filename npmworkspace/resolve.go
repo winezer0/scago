@@ -37,6 +37,7 @@ const (
 	reasonCovered             = "lock_importer"
 	reasonUnsupported         = "unsupported_package_manager"
 	reasonShadowed            = "npm_shrinkwrap_precedence"
+	reasonRetained            = "failed_lock_manifest_declarations"
 	modulesName               = "node_modules"
 )
 
@@ -153,6 +154,7 @@ func (s *scan) names() []string {
 
 func (s *scan) resolveProjects() {
 	covered := map[string][]string{}
+	declarationsOnly := map[string]bool{}
 	cover := func(manifest, entry string) {
 		if s.inputs[manifest] != nil && !slices.Contains(covered[manifest], entry) {
 			covered[manifest] = append(covered[manifest], entry)
@@ -171,6 +173,8 @@ func (s *scan) resolveProjects() {
 			continue
 		}
 		r, err := npmlock.Resolve(s.ctx, s.files, npmlock.Options{Path: name})
+		m := path.Join(path.Dir(name), manifestName)
+		retain := s.canRetainManifest(m, r, err)
 		s.addProject(name, r, err)
 		r = s.results[name]
 		if err == nil && r.Status != inventory.StatusFailed {
@@ -182,23 +186,33 @@ func (s *scan) resolveProjects() {
 				cover(m, name)
 			}
 		}
-		// A root manifest is an input of its own lock even when the lock fails;
-		// failure is explicit, rather than being silently replaced by a manifest.
-		m := path.Join(path.Dir(name), manifestName)
-		cover(m, name)
+		// A failed lock stays authoritative for failure and installation exclusion.
+		// Its readable manifest can independently retain declarations, not versions.
+		if retain {
+			declarationsOnly[m] = true
+		} else {
+			cover(m, name)
+		}
 	}
 	for _, name := range s.names() {
 		if path.Base(name) != manifestName {
 			continue
 		}
-		if entries := covered[name]; len(entries) > 0 {
+		entries := covered[name]
+		if len(entries) > 0 {
 			for _, entry := range entries {
 				s.attach(name, entry)
 			}
 			s.selectInstallation(name, entries[0], false)
-			continue
+			if !declarationsOnly[name] {
+				continue
+			}
 		}
-		for _, owner := range s.inputs[name].Owners {
+		owners := s.inputs[name].Owners
+		if len(entries) > 0 {
+			owners = nil // The ancestor's usable lock already covers this member.
+		}
+		for _, owner := range owners {
 			for _, lock := range []string{lockName, shrinkwrapName} {
 				if _, exists := s.results[path.Join(path.Dir(owner), lock)]; exists {
 					s.issue(diagnosticWorkspace, name, "Declared workspace is not covered by its owner's usable lock result; its manifest is retained independently.", nil)
@@ -206,7 +220,7 @@ func (s *scan) resolveProjects() {
 				}
 			}
 		}
-		installed := s.installations[path.Join(path.Dir(name), modulesName)]
+		installed := !declarationsOnly[name] && s.installations[path.Join(path.Dir(name), modulesName)]
 		var r inventory.Result
 		var err error
 		if installed {
@@ -223,7 +237,15 @@ func (s *scan) resolveProjects() {
 			r, err = inventory.NewResult(r.Document, inventory.Execution{Status: inventory.StatusComplete})
 		}
 		s.addProject(name, r, err)
-		if installed {
+		if declarationsOnly[name] {
+			s.inputs[name].Reason = reasonRetained
+			for i := range s.inputs[name].Selections {
+				if s.inputs[name].Selections[i].Entry == name {
+					s.inputs[name].Selections[i].Reason = reasonRetained
+				}
+			}
+			s.selectInstallation(name, name, false)
+		} else if installed {
 			s.selectInstallation(name, name, true)
 		}
 	}
@@ -261,7 +283,7 @@ func (s *scan) addProject(name string, r inventory.Result, err error) {
 		r, _ = failure(err)
 	}
 	s.inputs[name].Role, s.inputs[name].Reason = inventory.InputEntry, reasonIndependent
-	s.inputs[name].Selections = []inventory.InputSelection{{Entry: name, State: inventory.SelectionActive, Reason: reasonIndependent, Conditions: []string{name}}}
+	s.inputs[name].Selections = append(s.inputs[name].Selections, inventory.InputSelection{Entry: name, State: inventory.SelectionActive, Reason: reasonIndependent, Conditions: []string{name}})
 	s.results[name] = r
 	if err != nil {
 		s.errs = append(s.errs, fmt.Errorf("%s: %w", name, err))

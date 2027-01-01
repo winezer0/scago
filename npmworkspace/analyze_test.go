@@ -28,9 +28,9 @@ func TestAnalyzeSourceSelection(t *testing.T) {
 		{"manifest_only", inventory.StatusPartial, "", map[string]string{manifestName: childManifest}, 1, false},
 		{"lock_without_manifest", inventory.StatusComplete, "2.1.0", map[string]string{lockName: independentLock}, 0, false},
 		{"installed_without_manifest", inventory.StatusPartial, "1.3.0", map[string]string{"node_modules/a/package.json": installedA}, 0, false},
-		{"bad_lock_no_fallback", inventory.StatusFailed, "", map[string]string{manifestName: childManifest, lockName: "{", "node_modules/a/package.json": installedA}, 0, true},
-		{"bad_shrinkwrap_no_fallback", inventory.StatusFailed, "", map[string]string{manifestName: childManifest, shrinkwrapName: "{", lockName: independentLock}, 0, true},
-		{"failed_project_keeps_other", inventory.StatusPartial, "2.1.0", map[string]string{manifestName: childManifest, lockName: "{", "other/package-lock.json": independentLock}, 0, true},
+		{"bad_lock_no_fallback", inventory.StatusPartial, "", map[string]string{manifestName: childManifest, lockName: "{", "node_modules/a/package.json": installedA}, 1, true},
+		{"bad_shrinkwrap_no_fallback", inventory.StatusPartial, "", map[string]string{manifestName: childManifest, shrinkwrapName: "{", lockName: independentLock}, 1, true},
+		{"failed_project_keeps_other", inventory.StatusPartial, "2.1.0", map[string]string{manifestName: childManifest, lockName: "{", "other/package-lock.json": independentLock}, 1, true},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			dir := nativeAnalysisInput(t, tc.files)
