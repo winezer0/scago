@@ -2366,3 +2366,48 @@ go mod verify 通过，未改变 go.mod／go.sum。
 本轮未执行全仓、race、安装器等价、复杂真实链接布局或旧引擎新一轮结果采集。
 原能力表就地更新源码发现及实际安装行；成果仅在独立本地分支分类提交，不合并、
 推送、发布或对接 TanSpec，原实验工作区及已完成成果保留。
+
+### 2027-01-01：坏锁项目独立保留清单声明
+
+在原 sca-npm-source 独立分支、2e7c210 基线上继续。用户确认 A：坏锁入口仍 failed，
+可读 package.json 作为独立声明入口，有事实的整体为 partial；不推断依赖选中版本，
+不读取被锁排除的安装树，也不选择低优先锁。此项替代上一节“坏锁仅记录清单输入”
+的历史边界，不改变原锁／安装／清单领域入口、inventory schema 或模块依赖。
+
+根因为 resolveProjects 在锁失败后仍将同目录清单标记为已覆盖，随后跳过清单入口。
+修改前的四组专项实际复现：语法坏锁、未支持版本、缺根 importer、坏 shrinkwrap
+均为 failed、零声明；可读清单的五条原始声明未发布。现仅在锁结果 failed、原错误
+非取消／限额且清单已成功解码时，复用 npmmanifest.Resolve 解析共享缓存，创建
+failed_lock_manifest_declarations 声明入口。原锁错误及 failed 项目记录完整保留，
+最终继续通过原 addProject、容量检查、Merge、来源重绑定及 NewResult 发布。
+已有 partial 锁结果仍保留自身事实及声明，不重复产生声明入口；无效／缺失清单、
+取消、截止或限额不触发该保留路径。未知锁版本报告失败而非猜测兼容性。
+
+同一成员已有可用父锁覆盖而自己的锁失败时，保留父锁成员和独立声明两种选择。
+addProject 改为追加自身选择，避免覆盖已存在的父锁归属；没有跨项目制造依赖边。
+四类依赖的原始表达式、alias、optional 遮蔽声明、来源及归属复用清单契约。
+依赖不产生匹配候选，项目自身声明的版本不等于依赖安装版本；空清单可保留项目事实，
+原锁失败仍使整体 partial。仅坏锁、坏清单或清单读取失败继续 failed。
+
+新增12项测试及子测试通过事件覆盖四类坏锁、四种中断错误、实际累计字节超限、
+缺失／损坏／读取失败／空清单，以及父锁和成员坏锁同时存在。断言清单物理读取
+只有一次、不打开安装及低优先锁、原错误可追踪、五条原始声明保留、八范围不能
+隐藏锁失败；复用已有 JSON、来源重绑定、SBOM 回读。原目录托管测试同步新的
+声明与整体状态预期，仍对照 Analyze／Resolve 完整结果，不放宽坏锁或版本断言。
+
+最终 GOWORK=off、GOPROXY=off、无 replace，执行 go test -mod=readonly -p=2 -cover
+-json -count=1 -timeout=5m；范围为 npmworkspace、npminstalled、npmlock、npmmanifest、
+internal/npmgraph、internal/npmdata、inventory、npmsource、sbom。Windows Go1.25.5／
+Linux Go1.26.4，8个有测试包分别715／717项测试及子测试通过，零失败；共享 npmdata
+通过解析入口执行，无独立测试文件。npmworkspace 两平台覆盖率92.2%。Windows
+TestActualFilesystemSymlink、TestNativeRelativeLinks 因权限跳过，Linux 均实际通过，
+零用例跳过。相关 vet、构建（含原 cmd/scago）及 go mod verify 均通过。
+最终补充父锁节点／关系／声明与显式单锁入口逐项对照，两平台该用例再次通过；
+此后仅更新文档，没有改变已验收的生产代码。
+
+显式真实 v3 仍510身份／568实例／800关系，真实安装仍636位置／602身份／792实例／
+1828关系，真实 monorepo 仍17输入／12入口／750身份／906实例／1598关系，均保留
+原 partial 原因，前后摘要未变。Linux 只读相同 Windows 安装树，不代表平台安装等价。
+本轮未执行全仓、race、npm 安装器或旧引擎新一轮采集；未修改 TanSpec、CLI、领域包、
+schema、go.mod 或 go.sum。原能力表就地更新坏锁声明保留能力；分类提交仅留在本地
+独立分支，未合并、推送或发布，原实验分支与已有成果保持。
