@@ -68,4 +68,9 @@ result, err := npminstalled.Resolve(ctx, root.FS(), npminstalled.Options{
 嵌套、多版本、alias、共享生产／开发路径、循环、无根／孤立事实、范围诊断、限额、
 取消、JSON／来源重绑定／CycloneDX，以及内部／中间／虚拟存储／坏链接边界。
 原生 `os.Root` 链接测试在无创建权限时明确跳过；合成 FS 链接规则仍实际执行。
-真实锁快照回归不等于真实安装树验收；后者尚缺可溯源输入。未运行全仓或 race。
+真实锁快照回归不等于真实安装树验收。2027-01-01已只读验收本机真实安装目录，
+636个物理安装位置、602个匹配身份全部与实际清单核对，MaxRelations=1仍保留；
+42条仅在安装索引存在的记录未冒充安装，6个未被索引记录的实际位置也保留。
+持续入口为npmworkspace/TestExternalInstalledSnapshot，对照本公开入口及默认来源选择。
+来源、摘要、partial原因和两平台范围见[真实输入](../testdata/npm_projects/README.md#真实安装目录与-monorepo验收2027-01-01)。
+未运行全仓或race，不表示安装器等价或所有安装布局已验收。

@@ -2260,3 +2260,52 @@ Windows的TestActualFilesystemSymlink、TestNativeRelativeLinks因权限跳过�
 真实安装快照、真实monorepo及npm安装器等价仍未验证；未执行全仓、race或新增
 Maven原生命令验收。候选只在本地提交，等待后续确认再合并／清理，不推送、不发布、
 不接入TanSpec；默认读取只针对调用方提供的稳定快照，不代表磁盘安装与锁已同步。
+
+### 2027-01-01：补齐真实安装树与真实monorepo定向验收
+
+按用户授权，在原sca-npm-source独立工作区、17225c8基线上继续；保留已有五个候选
+提交和原安装实验分支。复用本机现有输入，不下载、不安装、不执行项目脚本。
+本轮只新增npmworkspace的两份真实输入持续测试，更新既有README、输入说明及原能力表；
+生产解析器、公开API、inventory schema1.6、go.mod和go.sum均未改变，不改造或接入TanSpec。
+
+安装样本为TanSpec web的已有node_modules，清单／锁来自干净依赖输入，固定Git提交
+319767214572aa4f0ac2edae5c36796df4c46185；安装目录不受Git跟踪，不能仅凭提交复原。
+monorepo为公开CodeGraph固定提交aedff9ab7515656b0dc7e21e500f0a28a6c68fe5。
+详细来源、路径、文件和集合SHA256见testdata/npm_projects/README.md的真实输入节，
+不把第三方输入或原始结果复制到公共夹具。原项目所有权和宿主配置不变。
+
+首轮安装验收按安装器隐藏索引建立期望值，遇到实际docx未被索引记录而失败。
+这不是生产解析器漏报：索引672条包含42条磁盘缺失，另有6个实际位置没有索引。
+最终改为独立枚举普通／作用域／嵌套安装清单，以真实名称和版本核对每个物理位置，
+索引只作旁证；增加最小测试固定索引双向漂移，未放宽生产身份或来源判断。
+该oracle不复制要求解析、祖先查找或图构建规则；此真实样本是普通目录，真实链接
+布局仍待其他样本，受控链接边界测试保留。
+
+真实安装共636个物理位置、602个匹配身份，结果792实例／1828关系；MaxRelations=1
+仍保留全部位置与身份，仅发布不超过1条关系并报告partial。正常结果也合理partial：
+docx缺少可核验的importer路径，@tailwindcss/oxide-wasm32-wasi的bundled闭包未知。
+101项optional_absent和12项非根override忽略为独立信息，不能当作必需依赖缺失数量。
+默认来源选择通过只读FS隐藏根锁后与显式npminstalled逐项对照；原始视图继续验证
+锁优先，并与显式npmlock对照，不删除锁、改写输入或触发安装。
+
+真实monorepo共17份依赖输入，四个锁项目独立保留；ui由根workspace声明并由根锁覆盖，
+不会重复成为独立清单入口。另8个仓库自带的夹具清单按既有发现规则保留，总入口12个，
+不能计为8个真实业务子项目。结果750匹配身份／906实例／1598关系，workspace链接
+node_modules/@colbymchenry/codegraph-ui的消费路径未知，保留partial，不制造根依赖边。
+每个锁项目对照单锁公开入口，核验节点、边、声明及八范围语义，身份数量不替代图核对。
+两真实入口均复用已有Result验证、JSON、来源重绑定，新增八范围SBOM候选／覆盖回读、
+重复解析确定性和前后输入摘要检查。安装索引与实际目录不一致，不影响已知事实保留。
+
+GOWORK=off、无replace，运行go test -mod=readonly -p=2 -json -count=1 -timeout=5m，
+范围为npmworkspace、npminstalled、npmlock、npmmanifest、internal/npmgraph、internal/npmdata、
+inventory、npmsource、sbom。Windows Go1.25.5／Linux Go1.26.4（UID1000），8个有测试的
+包分别678／680项测试及子测试通过事件，零失败；npmdata经解析入口运行，无独立测试文件。
+Windows两项TestActualFilesystemSymlink、TestNativeRelativeLinks因权限跳过，Linux实际
+通过且零测试跳过；跳过不计为通过。两平台相关go vet、构建、go mod verify通过。
+Linux显式复用现有模块缓存并关闭模块网络，未替换模块或引入临时Go workspace。
+Linux读取相同的Windows真实安装目录，仅证明读取协议和解析一致性，不代表Linux
+原生npm安装或平台二进制可用。既有真实v3结果仍510匹配身份／568实例／800关系。
+
+本轮未执行全仓、race、安装器等价、复杂真实workspace glob／安装链接布局或旧引擎
+新一轮差异采集；不据单一样本宣称覆盖所有安装方式。两个遗留输入专项已完成，
+合理覆盖缺口保留在结果中。所有成果留在独立本地候选，未合并、推送、发布或接入TanSpec。

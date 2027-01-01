@@ -78,7 +78,62 @@ v1 peer／optional 元数据未知诊断，数量不是原始安装数。
 回读及来源重绑定。Windows Go1.25.5／Linux Go1.26.4（UID1000），GOWORK=off，
 npmlock 各 147 项测试及子测试通过事件、零失败／跳过，覆盖率94.9%，相关 vet 通过。
 另复验原真实 v3，仍510候选／800关系、直接视图complete且33候选／33关系。
+
+## 真实安装目录与 monorepo验收，2027-01-01
+
+均复用已有本机输入，不下载、不安装、不执行项目脚本；原文件不改写，不复制第三方
+或私有项目输入到公共夹具。测试只通过显式环境变量读取，命令见[npmworkspace](../../npmworkspace/README.md)。
+
+**真实安装目录**：`C:/ISEC/Deving/tanspec/web`，来源仓库 `winezer0/tanspec`，
+Git提交 `319767214572aa4f0ac2edae5c36796df4c46185`；清单和锁文件工作副本干净。
+已有安装目录不是Git跟踪内容，不能仅凭该提交重建；另以安装清单及索引字节摘要标识。
+根清单SHA256为 `becd6d5bda5a51fafb128822185ff345b7ea0dafd3f82205599b6d26a6708f80`，
+根锁为 `4d18131f792e3621ae8f886cd07124e7e03196554d0bbc5320b1369d04f7db71`，
+安装器索引为 `573e5dd928f1c04d677a444e64bc9c8da3ee2a63a579f37253193a76d63a9a35`。
+
+独立枚举磁盘实际清单共636个安装位置、602个包名／版本身份，结果792实例、1828关系。
+安装索引672条中有42条磁盘缺失，另有6个实际位置未被索引记录。首轮仅按索引建立
+期望值，因真实存在但索引未记的docx而误报；最终验收改为独立枚举实际目录，不放宽
+解析器。辅助索引的缺项不成为安装节点，未索引的实际身份仍保留，增加最小回归固定
+双向漂移检查。结果partial：docx没有可验证的importer路径，直接性保持未知；
+`@tailwindcss/oxide-wasm32-wasi`的bundled闭包未建立。可选项缺失和非根override忽略
+另有记录，不把信息级数量当作缺失必需依赖。关系限额1仍保留全部636位置及602身份。
+
+**真实monorepo**：`C:/ISEC/Deving/codegraph-ref/codegraph-colbymchenry`，来源仓库
+`colbymchenry/codegraph`，固定提交 `aedff9ab7515656b0dc7e21e500f0a28a6c68fe5`；
+依赖输入均为该提交的干净工作副本，根清单声明workspace `ui`。
+根清单SHA256为 `abe0310b8aa0bf7f0e9b25b7fada31f71341fe138c88f5e80fd5bf553596153a`，
+根锁为 `e065d8249dab34685976fc7aa95e91806740060edef907af0aa74a793f016cf2`，
+`ui/package.json`为 `c655ebedae57b763f294114bab29ed9c71d6d175af7d1b7d91551faeaf19587f`。
+共17份真实依赖文件；根、site、telemetry-dashboard、telemetry-worker四个锁项目独立
+保留，ui归属根workspace且由根锁覆盖，不重复变成独立清单入口。另8份仓库自带的
+测试夹具清单按源码发现规则保留，不能计为8个真实业务子项目；总入口12个。
+结果750个匹配身份、906实例、1598关系，partial仅对应锁表中workspace链接
+`node_modules/@colbymchenry/codegraph-ui`没有已核验的消费路径，未伪造根依赖边。
+
+两份输入均核验重复解析、前后文件摘要、完整Result的JSON／来源重绑定、八种范围、
+CycloneDX匹配候选及覆盖摘要。安装默认组合与显式安装入口一致，原始锁优先路径
+与单锁入口一致；monorepo每个锁项目的节点、关系、声明和作用域与其单入口一致。
+仅为安装路径选择而隐藏根锁的FS视图不改写原文件；目录仍保持调用方所有。
+
+独立输入摘要算法：按相对路径排序，将“路径→文件SHA256或absent”的映射编码为
+无空白JSON，再计算SHA256。安装样本681项（3份根／索引文件、636份安装清单、42个
+缺失标记）的摘要为 `8c85bd5a563e2809a8c370a565f292c792aafddf9b8b4fd0a873c4d111bd58b1`；
+monorepo的17项摘要为 `e7f2309dacd804461d80deb010edb0581efca9d3593bce489b604b0ef4ed8ca4`。
+测试前后核对同一内容集合；安装器索引摘要不能替代真实清单集合摘要。
+
+Windows与Linux读取的是同一份既有Windows安装目录，只验证解析及FS协议的一致性，
+不加载平台二进制，不冒充Linux原生安装验收。复杂workspace模式、真实安装链接／
+虚拟存储、pnpm／Yarn和安装器等价仍不在本轮验证范围；不接入或改造TanSpec。
 未执行全仓／race、npm 安装器或两旧引擎对该公开项目的新一轮验收。
+
+实际定向结果：GOWORK=off，Windows Go1.25.5／Linux Go1.26.4（UID1000），
+npmworkspace、npminstalled、npmlock、npmmanifest、internal/npmgraph、internal/npmdata、
+inventory、npmsource、sbom范围，8个有测试的包分别678／680项测试及子测试通过事件，
+零失败；npmdata经解析入口执行，没有单独测试文件。Windows的TestActualFilesystemSymlink、
+TestNativeRelativeLinks因创建权限跳过，Linux均实际通过且无测试跳过；不将跳过计为通过。
+上述相关包的go vet、构建和go mod verify两平台均通过。既有真实v3回归仍510候选／
+568实例／800关系。本轮仅新增验收代码与既有文档，未修改生产解析器、公共API或模块依赖。
 
 ## 三引擎独立采集，2026-12-31
 

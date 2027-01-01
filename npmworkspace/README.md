@@ -80,7 +80,24 @@ go vet -mod=readonly ./npmworkspace ./npminstalled ./npmmanifest ./npmlock ./int
 使用 `GOWORK=off`。`TestRepositoryFixture` 复用项目内 lock-graph，无第二份锁解析夹具。
 显式 `SCAGO_NPM_PROJECT_ROOT` 启用 `TestExternalSourceSnapshot`，对照原锁入口核验
 身份、实例／边／声明数量、八种范围状态与 JSON／来源重绑定；未配置时明确跳过。
-真实 v1／v3 输入不能代替真实 monorepo workspace 或 npm 安装器等价验收。
+真实 v1／v3 单项目输入不能代替真实 monorepo workspace 或 npm 安装器等价验收。
 方案 C 的来源选择、锁／安装版本冲突、坏锁、混合项目、孤立事实、链接、限额、取消、
-指纹、JSON／八范围和 SBOM 已纳入测试；真实安装树仍缺可溯源输入，使用受控临时目录
-与安装适配器对照验收。不执行 npm install，不宣称安装树与锁文件已同步。
+指纹、JSON／八范围和 SBOM 已纳入测试。另已只读验收真实安装目录及真实 npm workspace：
+安装目录按实际清单核对，允许安装索引双向漂移；monorepo 的各锁项目独立对照图和范围。
+输入来源、摘要、结果与复验方式见[真实输入](../testdata/npm_projects/README.md#真实安装目录与-monorepo验收2027-01-01)。
+不执行 npm install，不宣称安装树与锁文件已同步或已达到安装器等价。
+
+真实输入持续验收（目录由调用方选择，缺少环境变量时明确跳过）：
+
+```powershell
+$env:GOWORK = 'off'
+$env:SCAGO_NPM_INSTALLED_ROOT = '<包含 package.json、package-lock.json 和真实 node_modules 的项目目录>'
+$env:SCAGO_NPM_MONOREPO_ROOT = '<包含根 workspace、独立嵌套 npm 项目的源码目录>'
+$env:SCAGO_NPM_MONOREPO_MEMBER = 'ui/package.json' # 已知由根 workspace 声明的成员
+go test -mod=readonly ./npmworkspace -run '^TestExternal(Installed|Monorepo)Snapshot$' -count=1 -v -timeout=5m
+```
+
+安装验收独立枚举普通、作用域及嵌套目录的真实清单，安装器索引只作辅助证据；当前
+真实样本为普通目录，真实安装链接／虚拟存储仍需其他样本，现有链接规则由受控测试验证。
+测试仅通过只读 FS 视图隐藏根锁，验证无锁时的安装选择；原始视图仍验证锁优先，
+不会删除锁或改变原项目。前后核验全部已读输入摘要与重复解析指纹，变动时失败。
