@@ -10,6 +10,32 @@ import (
 	"strings"
 )
 
+// BudgetFS meters actual bytes even when a read or close fails. Callers retain
+// ownership of bounded reading and may share Remaining across parser adapters.
+type BudgetFS struct {
+	fs.FS
+	Remaining *int
+}
+
+func (s BudgetFS) Open(name string) (fs.File, error) {
+	f, err := s.FS.Open(name)
+	if err != nil {
+		return nil, err
+	}
+	return &budgetFile{File: f, remaining: s.Remaining}, nil
+}
+
+type budgetFile struct {
+	fs.File
+	remaining *int
+}
+
+func (f *budgetFile) Read(p []byte) (int, error) {
+	n, err := f.File.Read(p)
+	*f.remaining -= min(n, *f.remaining)
+	return n, err
+}
+
 func Read(ctx context.Context, sources fs.FS, name string, limit int, inputErr, limitErr error) ([]byte, error) {
 	if err := ctx.Err(); err != nil {
 		return nil, err

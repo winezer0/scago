@@ -1,6 +1,6 @@
-// Package npmlock reads explicit npm package-lock v1/v2/v3 snapshots without
-// executing commands, discovering host configuration or accessing the network.
-package npmlock
+// Package npmgraph shares installation graph construction between explicit
+// lockfile and filesystem observation adapters.
+package npmgraph
 
 import (
 	"encoding/json"
@@ -41,8 +41,7 @@ const (
 	reasonMismatch        = "npm_manifest_not_reconciled"
 )
 
-// ContextInstallPath identifies the lock-relative installation/importer path
-// on an occurrence. The root importer has an empty value.
+// ContextInstallPath identifies a root-relative installation position on a node.
 const ContextInstallPath = contextInstall
 
 var (
@@ -71,6 +70,8 @@ type lockfile struct {
 }
 
 type entry struct {
+	observed      bool
+	manifest      string
 	key           string
 	meta          metadata
 	canonical     string

@@ -1,4 +1,4 @@
-package npmlock
+package npmgraph
 
 import (
 	"fmt"
@@ -48,13 +48,21 @@ func (b *builder) declaration(owner work, req requirement) inventory.Declaration
 }
 
 func (b *builder) missing(owner work, req requirement, d inventory.Declaration) {
-	d = b.unresolved(owner, req, d, reasonMissing)
+	reason := reasonMissing
+	if b.installed {
+		reason = "npm_installed_not_observed"
+	}
+	d = b.unresolved(owner, req, d, reason)
 	code := diagnosticMissing
 	if req.optional {
 		code = diagnosticOptional
 	}
 	o := inventory.DiagnosticOccurrence{DeclarationRef: d.ID, Scope: d.Scope}
-	b.issue(code, owner.entry.key, fmt.Sprintf("Dependency %q (%s) is absent from the lock installation map.", req.name, req.kind), !req.optional, &o)
+	source := "lock"
+	if b.installed {
+		source = "observed"
+	}
+	b.issue(code, owner.entry.key, fmt.Sprintf("Dependency %q (%s) is absent from the %s installation map.", req.name, req.kind, source), !req.optional, &o)
 }
 
 func (b *builder) unresolved(owner work, req requirement, d inventory.Declaration, reason string) inventory.Declaration {

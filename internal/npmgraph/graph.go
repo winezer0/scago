@@ -1,4 +1,4 @@
-package npmlock
+package npmgraph
 
 import (
 	"context"
@@ -22,6 +22,8 @@ type work struct {
 }
 
 type builder struct {
+	installed                 bool
+	rootKey                   string
 	legacy                    bool
 	ctx                       context.Context
 	options                   Options
@@ -47,6 +49,9 @@ func (b *builder) component(e *entry) *inventory.Component {
 		name = installedName(e.key)
 	}
 	knownName := name != ""
+	if b.installed && meta.Name == "" {
+		knownName = false
+	}
 	if name == "" && isImporter(e.key) {
 		name = path.Base(e.key)
 		if name == "." || name == "" {
@@ -54,7 +59,7 @@ func (b *builder) component(e *entry) *inventory.Component {
 		}
 	}
 	aliasName, aliasVersion, alias := aliasTarget(version)
-	if alias {
+	if alias && !b.installed {
 		name, version = aliasName, aliasVersion
 		knownName = true
 	}
@@ -62,7 +67,7 @@ func (b *builder) component(e *entry) *inventory.Component {
 		knownName = false
 		version = ""
 	}
-	c := inventory.Component{Name: name, Version: version, Ecosystem: ecosystem, BOMRef: b.options.Path + ":" + e.key, VersionSource: lockVersionSource, SourceEngines: []string{analyzer}, Evidence: b.evidence(e.key, "")}
+	c := inventory.Component{Name: name, Version: version, Ecosystem: ecosystem, BOMRef: b.options.Path + ":" + e.key, VersionSource: b.versionSource(), SourceEngines: []string{b.engine()}, Evidence: b.evidence(e.key, "")}
 	if knownName && validName(name) {
 		concrete := npmsource.ValidIdentity(name, version)
 		if !concrete {
@@ -93,6 +98,12 @@ func (b *builder) add(state visit) inventory.Node {
 	c := b.component(e)
 	context := map[string]string{inventory.ContextEntry: b.options.Path, inventory.ContextModule: path.Dir(b.options.Path), contextInstall: e.key, contextRecord: e.canonical, contextScope: state.scope}
 	ref := "packages:" + e.key
+	if b.installed {
+		ref = "installed:" + e.key
+		delete(context, contextRecord)
+		context["npm_real_path"] = e.canonical
+		context["npm_manifest_path"] = b.manifestPath(e.key)
+	}
 	if state.project {
 		ref = "project:" + e.key
 		b.projects[c.ID] = true
@@ -121,7 +132,7 @@ func (b *builder) build() error {
 			return err
 		}
 		e := b.entries[key]
-		if e.valid && !e.meta.Link && isImporter(key) {
+		if e.valid && !e.meta.Link && b.projectEntry(key) {
 			b.add(visit{key: key, scope: runtimeScope, project: true})
 		}
 	}
@@ -134,7 +145,7 @@ func (b *builder) build() error {
 			return err
 		}
 		e := b.entries[key]
-		if !e.valid || b.touched[key] {
+		if !e.valid || b.touched[key] || b.installed && !e.observed {
 			continue
 		}
 		b.add(visit{key: key}) // No project path establishes an effective scope.
@@ -181,10 +192,50 @@ func (b *builder) document() inventory.Document {
 }
 
 func (b *builder) evidence(key, name string) []inventory.Reference {
-	return []inventory.Reference{{Kind: inventory.EvidenceLockfile, AnalyzerID: analyzer, OriginalName: name, NodeID: key, Location: &inventory.Location{Path: b.options.Path, LineBase: -1, ColumnBase: -1}}}
+	kind, source := inventory.EvidenceLockfile, b.options.Path
+	if b.installed {
+		kind, source = inventory.EvidenceManifest, b.manifestPath(key)
+	}
+	return []inventory.Reference{{Kind: kind, AnalyzerID: b.engine(), OriginalName: name, NodeID: key, Location: &inventory.Location{Path: source, LineBase: -1, ColumnBase: -1}}}
+}
+func (b *builder) engine() string {
+	if b.installed {
+		return "scago-npm-installed"
+	}
+	return analyzer
+}
+func (b *builder) versionSource() string {
+	if b.installed {
+		return "installed_manifest"
+	}
+	return lockVersionSource
+}
+func (b *builder) projectEntry(key string) bool {
+	if b.installed {
+		return key == b.rootKey
+	}
+	return isImporter(key)
+}
+func (b *builder) manifestPath(key string) string {
+	e := b.entries[key]
+	if e != nil {
+		if target := b.entries[e.canonical]; target != nil && target.manifest != "" {
+			return target.manifest
+		}
+		if e.manifest != "" {
+			return e.manifest
+		}
+	}
+	if key == b.rootKey {
+		return b.options.Path
+	}
+	return path.Join(key, manifestName)
 }
 
 func (b *builder) issue(code, key, message string, incomplete bool, occurrence *inventory.DiagnosticOccurrence) *inventory.Diagnostic {
+	if b.installed {
+		code = strings.Replace(code, "npm_lock_", "npm_installed_", 1)
+	}
 	impact := inventory.CoverageNone
 	if incomplete {
 		impact = inventory.CoverageIncomplete
